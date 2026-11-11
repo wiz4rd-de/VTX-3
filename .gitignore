@@ -1,0 +1,28 @@
+# Build trees
+/build/
+/build-*/
+/out/
+CMakeUserPresets.json
+compile_commands.json
+
+# Node / UI
+node_modules/
+/ui/dist/
+/ui/public/*.wasm
+/ui/public/*.js
+/ui/public/*.wasm.map
+/test-results/
+/playwright-report/
+
+# Python
+__pycache__/
+*.pyc
+
+# Editors / OS
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Tool caches
+.cache/

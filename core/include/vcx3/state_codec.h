@@ -1,0 +1,30 @@
+// State blob encoding and decoding (§4.7, R-D1, R-D4). Implemented in core/panel/state_codec.cpp (slice
+// S7); layout documented in docs/STATE.md. Pure functions, safe on any thread, allocation-free.
+#pragma once
+
+#include "vcx3/state.h"
+
+namespace vcx3 {
+
+enum class LoadResult {
+  Ok,               // version 1: loaded
+  OkNewerVersion,   // newer version: the version-1 prefix was loaded, no notice
+  Empty,            // zero-length blob: first-run state, no notice
+  Corrupt,          // bad magic / CRC / truncation / version 0: first-run state + notice "State was reset."
+};
+
+// Decodes `blob` into `out` (valid for Ok and OkNewerVersion). Fields outside their range read as their
+// INIT / default value (§4.1).
+LoadResult decodeState(const StateBlob& blob, CoreState& out);
+
+// Encodes the saved part of `s` (everything except Expression) as a version-1 blob.
+void encodeState(const CoreState& s, StateBlob& blob);
+
+// R-D4 first-run state: the default bank (§15.3), slot 1 loaded, CLEAN, the §4.2/§4.4 defaults and default
+// trims; KeyboardPlay = keyboardPlayDefault (§4.4: on for standalone and web, off for the plugin).
+void firstRunState(CoreState& out, bool keyboardPlayDefault);
+
+// The INIT registration (R-P4) with the name `INIT`.
+NamedRegistration initRegistration();
+
+}  // namespace vcx3
