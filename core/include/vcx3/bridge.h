@@ -3,10 +3,11 @@
 // standalone and the web build. Implemented in core/panel/bridge.cpp.
 //
 // Threading: every method runs on the one thread that owns Instrument::post() and pollEvent() (desktop:
-// the message thread; web: the worklet's port handler). Never on the audio thread of the native builds.
+// the message thread; web: the page's main thread, which shares the WASM instance with the AudioWorklet).
+// Never on an audio thread.
 //
 // Allocation: the event path (handleEvent, flush, notice, setStatus) encodes into buffers allocated at
-// construction and never allocates (the web build runs it on the AudioWorklet thread). Decoding UI
+// construction and never allocates. Decoding UI
 // messages reuses a node array; imports, exports and a command the queue refuses may allocate.
 //
 // Platform duties: feed every polled Event to handleEvent() (the plugin also forwards ParamChanged to the
@@ -30,7 +31,7 @@ enum class Platform { Standalone, Plugin, Web };
 // Status messages (§5.3), in priority order: the UI shows the first active one when no notice shows.
 enum class StatusKind { NotSavedInBrowser = 0, NoAudioOutput = 1, CouldNotSaveState = 2 };
 
-// Implemented by the platform layer (plugin/standalone glue, web worklet glue).
+// Implemented by the platform layer (plugin/standalone glue, web main-thread glue).
 class BridgeHost {
 public:
   virtual ~BridgeHost() = default;

@@ -114,8 +114,8 @@ tests/run_wasm_tests.sh "AC-E5.1*"         # a test spec
 | Role | Calls | Typical thread |
 | --- | --- | --- |
 | audio | `render`, `midi`, `postFromAudio` | plugin `processBlock`, JUCE device callback, AudioWorklet `process` |
-| producer | `post` (exactly one thread) | message thread (UI bridge), worklet port handler |
-| consumer | `pollEvent`, `idle` (exactly one thread) | message-thread timer (30–60 Hz), worklet |
+| producer | `post` (exactly one thread) | message thread (UI bridge); web: the page's main thread |
+| consumer | `pollEvent`, `idle` (exactly one thread) | message-thread timer (30–60 Hz); web: main-thread timer |
 | host | `saveState`, `loadState` (not concurrently with each other) | plugin host thread, standalone save timer |
 | setup | constructor, `prepare` (audio stopped) | host thread |
 
@@ -382,14 +382,15 @@ strings.
 
 **Transport.** Every message is one JSON object serialised as a UTF-8 string. Desktop (plugin and standalone,
 JUCE `WebBrowserComponent` native integration): UI → native `window.__JUCE__.backend.emitEvent("vcx3", json)`,
-native → UI `emitEventIfBrowserIsVisible("vcx3", json)`, the payload being the JSON string. Web: the
-`AudioWorkletNode`'s `port.postMessage(json)` in both directions. `ui/src/bridge.ts` hides the transport.
+native → UI `emitEventIfBrowserIsVisible("vcx3", json)`, the payload being the JSON string. Web: a
+page-owned `MessageChannel` port, `postMessage(json)` in both directions; the bridge, `post()` and `pollEvent()`
+run on the page's main thread against the same WASM instance whose AudioWorklet thread calls `render()` and
+`midi()` (shared memory, `-sAUDIO_WORKLET -sWASM_WORKERS`). `ui/src/bridge.ts` hides the transport.
 Messages are processed in order. The core side may wrap several messages as `{"t":"batch","m":[...]}`
 (one per 60 Hz tick); the UI must accept both forms. Platform side (`bridge.h`): feed every polled `Event` to
 `Bridge::handleEvent()`, then call `Bridge::flush()` once per poll tick (30–60 Hz, R-S3): everything queued
 since the last flush goes out through `BridgeHost::sendToUi(std::string_view)` as one message, or as one batch
-when there are several. The event path encodes into buffers allocated at construction (no allocation; the web
-build runs it on the AudioWorklet thread). Messages are only sent while a UI is connected (`uiConnected()` /
+when there are several. The event path encodes into buffers allocated at construction (no allocation). Messages are only sent while a UI is connected (`uiConnected()` /
 `hello` until `uiDisconnected()`).
 
 **Fields** are the bridge keys of §8. Values are always the stored integers. Every `param` object is
