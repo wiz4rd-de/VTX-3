@@ -1107,9 +1107,10 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   to link the VST3 (`VCX3.so`): `libvcx3_core.a` was compiled as PIE (Ubuntu's GCC default), and a shared object
   cannot use its PC-relative references to default-visibility symbols ("relocation R_X86_64_PC32 ... recompile
   with -fPIC"). macOS (PIC by default) and Windows (DLLs) never showed it. `core/CMakeLists.txt` now sets
-  `POSITION_INDEPENDENT_CODE ON` on `vcx3_core` for every native build (not Emscripten), so the plugin and the
-  benchmark compile the same core. Addressing only, no change to any floating-point operation: the goldens and
-  hashes are unchanged on every platform. Spec: §9.2, AC-B1, AC-PL1.
+  `POSITION_INDEPENDENT_CODE ON` on `vcx3_core` and `vcx3_core_test` for every native build (not Emscripten),
+  so the tests, the benchmark and the plugin run the same code. It changes addressing only, no floating-point
+  operation: the AC-E1.3 goldens and every determinism hash still match with it (macOS arm64 and x86_64, Linux
+  GCC and clang). Spec: §9.2, AC-B1, AC-PL1.
 - **Ubuntu packages:** the README list gains `curl` and `unzip`, which `tools/run_pluginval.sh` needs to fetch and
   unpack pluginval; the GitHub runner images have both, so `ci.yml` is unchanged. Spec: §15.1.
 - **Web-only files stay out of the desktop UI bundle.** `web/build.sh` writes `vcx3-core.js`, `vcx3-core.wasm`
