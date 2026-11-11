@@ -1,0 +1,121 @@
+<script lang="ts">
+  // Registration bar (§5.3): ◀ ▶, slot number and name with the EDITED dot, STORE, MANAGER, SETTINGS, and the
+  // right-aligned notice area. While the manager is open, notices show inside it instead.
+  import { BOXES } from '../layout';
+  import { useApp } from '../ctx';
+
+  const { store, ui, actions } = useApp();
+  const box = BOXES.bar;
+  const message = $derived(ui.overlay === 'manager' ? store.statusMessage : (store.notice ?? store.statusMessage));
+</script>
+
+<div
+  class="bar"
+  data-testid="registration-bar"
+  style:left={`${box.x}px`}
+  style:top={`${box.y}px`}
+  style:width={`${box.w}px`}
+  style:height={`${box.h}px`}
+>
+  <button type="button" tabindex="0" class="b arrow" aria-label="◀" data-testid="bar-prev" onclick={() => actions.prevSlot()}>
+    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M9 1.5 L2.5 6 L9 10.5 Z" /></svg>
+  </button>
+  <button type="button" tabindex="0" class="b arrow" aria-label="▶" data-testid="bar-next" onclick={() => actions.nextSlot()}>
+    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 1.5 L9.5 6 L3 10.5 Z" /></svg>
+  </button>
+  <button
+    type="button"
+    tabindex="0"
+    class="b slot"
+    data-testid="bar-slot"
+    onclick={() => ui.open('manager', store.slot)}
+  >
+    <span class="slot-text" data-testid="slot-label">{store.slotLabel}</span>
+    {#if store.edited}<span class="dot" data-testid="edited-dot" aria-hidden="true"></span>{/if}
+  </button>
+  <button type="button" tabindex="0" class="b text" data-testid="bar-store" onclick={() => actions.store()}>STORE</button>
+  <button type="button" tabindex="0" class="b text" data-testid="bar-manager" onclick={() => ui.open('manager', store.slot)}>MANAGER</button>
+  <button type="button" tabindex="0" class="b text" data-testid="bar-settings" onclick={() => ui.open('settings', store.slot)}>SETTINGS</button>
+  <div class="notice" role="status" aria-live="polite" data-testid="bar-notice">{message ?? ''}</div>
+</div>
+
+<style>
+  .bar {
+    position: absolute;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 6px;
+    border: 1px solid rgb(236 232 220 / 0.12);
+    border-radius: 4px;
+    background: var(--overlay);
+    color: var(--legend);
+  }
+  .b {
+    height: 28px;
+    box-sizing: border-box;
+    border: 1px solid rgb(236 232 220 / 0.18);
+    border-radius: 3px;
+    background: rgb(236 232 220 / 0.05);
+    color: var(--legend);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    outline: none;
+    flex: none;
+  }
+  .b:hover {
+    background: rgb(236 232 220 / 0.11);
+  }
+  .b:focus-visible {
+    outline: 2px solid var(--legend);
+    outline-offset: 2px;
+  }
+  .arrow {
+    width: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+  .arrow path {
+    fill: var(--legend);
+  }
+  .slot {
+    width: 280px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 10px;
+    text-align: left;
+    font-size: 17px;
+    letter-spacing: 0.06em;
+    font-variant-numeric: tabular-nums;
+    white-space: pre;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--legend);
+    flex: none;
+  }
+  .text {
+    padding: 0 14px;
+  }
+  .notice {
+    flex: 1;
+    min-width: 0;
+    text-align: right;
+    padding-right: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--legend);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+</style>
