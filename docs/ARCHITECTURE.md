@@ -210,9 +210,9 @@ plugin) and before the first `loadState`; post `ReleaseMidiKeys` when a MIDI inp
 | `RenameSlot` | `value` = slot, `payload.text` (raw UTF-8, ≤ 48 bytes) | §4.3 normalisation in the core; slot name; also the panel name if it is the current slot. Never sets EDITED. | `SlotName`, `PanelName` |
 | `CopySlot` | `value` = from, `value2` = to | §5.4 row drag: registration + name copied; panel state and current slot unchanged; from == to does nothing. | `SlotName` |
 | `LoadRegistration` | `payload.reg` | F-5 `.vcx3`: panel state + name, EDITED, current slot unchanged. | `ParamChanged` (source File), `PanelName`, `EditedChanged` |
-| `LoadBankBegin` / `LoadBankPart` / `LoadBankCommit` | Part: `value` = slot, `payload.reg` | F-5 `.vcx3bank`, staged: Begin clears the staging area, 64 Parts fill it, Commit replaces all 64 slots atomically if every part arrived (otherwise nothing). Panel state, current slot and EDITED unchanged. Post all 66 in sequence (retry a failed `post`). | `SlotName` ×64 |
+| `LoadBankBegin` / `LoadBankPart` / `LoadBankCommit` | Part: `value` = slot, `payload.reg` | F-5 `.vcx3bank`, staged: Begin clears the staging area, 64 Parts fill it, Commit replaces all 64 slots atomically if every part arrived (otherwise nothing). Panel state, current slot and EDITED unchanged. Post all 66 in sequence (retry a failed `post`). | `SlotName` per changed slot |
 | `ResetState` | `value` = 1 with notice | First-run state (R-D4). | changes, `Notice` StateReset |
-| `RequestSnapshot` | — | Emits the complete state. | `SnapshotBegin`, `ParamChanged` ×46 (source Snapshot), `EditedChanged`, `CurrentSlot`, `PanelName`, `SlotName` ×64, `SnapshotEnd` |
+| `RequestSnapshot` | `value` = token (echoed in `SnapshotBegin` / `SnapshotEnd`; 0 = none) | Emits the complete state. | `SnapshotBegin`, `ParamChanged` ×46 (source Snapshot), `EditedChanged`, `CurrentSlot`, `PanelName`, `SlotName` ×64, `SnapshotEnd` |
 | `ConfigurePlatform` | `value` = KeyboardPlay first-run default | Sets the first-run default (§4.4); if the state is still the untouched first-run state, also sets KeyboardPlay. | `ParamChanged` |
 
 A bank load is a staged sequence of ordinary commands rather than a large command or a second mailbox: it
@@ -229,12 +229,12 @@ consumes 1–4 bytes, invalid bytes one each, §4.3); the bridge truncates befor
 | `ParamChanged` | `param`, `value`, `source` | One per actual change, from any source (R-S1). The plugin reports it to the host unless `source` is Host (R-S3). `source` Snapshot inside a snapshot burst. |
 | `EditedChanged` | `value` 1/0 | EDITED / CLEAN changed. |
 | `CurrentSlot` | `value` | Current slot changed (host program = slot − 1). |
-| `SlotName` | `value` = slot, `text` | A slot name changed (also host program names). |
+| `SlotName` | `value` = slot, `text` | A slot's name **or registration** changed (also host program names). `text[0, textLen)` is the name; `text[16, 46)` carries the slot's 30 registration fields (`panel::readSlotEvent`), so the bridge mirrors the bank for exports. |
 | `PanelName` | `text` | The panel-state name changed. |
 | `Notice` | `value` = `NoticeKind` (1 StoredTo, 2 StateReset), `value2` = slot | Core notices; texts from `text::noticeText`. |
 | `StateChanged` | — | A value saved in state changed (at most one per render/idle): schedule a save. |
 | `GestureBegin` / `GestureEnd` | `param` | Forwarded panel drag gestures. |
-| `SnapshotBegin` / `SnapshotEnd` | — | Brackets a complete-state burst. |
+| `SnapshotBegin` / `SnapshotEnd` | `value` = the `RequestSnapshot` token | Brackets a complete-state burst. |
 | `EventsLost` | — | The event queue overflowed; post `RequestSnapshot`. |
 
 Sources: `Panel`, `Host`, `Midi` (CC), `Keyboard` (footswitch), `Slot` (slot selection by any means),
@@ -385,18 +385,25 @@ JUCE `WebBrowserComponent` native integration): UI → native `window.__JUCE__.b
 native → UI `emitEventIfBrowserIsVisible("vcx3", json)`, the payload being the JSON string. Web: the
 `AudioWorkletNode`'s `port.postMessage(json)` in both directions. `ui/src/bridge.ts` hides the transport.
 Messages are processed in order. The core side may wrap several messages as `{"t":"batch","m":[...]}`
-(one per 60 Hz tick); the UI must accept both forms.
+(one per 60 Hz tick); the UI must accept both forms. Platform side (`bridge.h`): feed every polled `Event` to
+`Bridge::handleEvent()`, then call `Bridge::flush()` once per poll tick (30–60 Hz, R-S3): everything queued
+since the last flush goes out through `BridgeHost::sendToUi(std::string_view)` as one message, or as one batch
+when there are several. The event path encodes into buffers allocated at construction (no allocation; the web
+build runs it on the AudioWorklet thread). Messages are only sent while a UI is connected (`uiConnected()` /
+`hello` until `uiDisconnected()`).
 
 **Fields** are the bridge keys of §8. Values are always the stored integers. Every `param` object is
 `{"value":int,"display":string,"typed":string,"buttons":[string,...]?}`:
 
 - `display`: knobs and drawbars: the R-P3 tooltip `<legend> <v> = <engine value>` (also the host string);
-  buttons (`perc_4 perc_223 rot_on rot_fast`): `<legend>: <state>`; trims: the "Shown as" text (`0.70 Hz`);
-  settings: their label (`Single`, `Mono`, `on`, `Fit` / `120 %`, `ALL` / `3`); `expression`, `window_scale`: "".
+  buttons (`perc_4 perc_223 rot_on rot_fast`): `<legend>: <state>` — `4': on`, `2 2/3': off`,
+  `ROTARY ON: off`, `SLOW/FAST: FAST` (legend = the printed `SLOW/FAST`, §5.2; DECISIONS.md); selectors
+  (`u_sel l_sel`): the selected choice name (`II`); trims: the "Shown as" text (`0.70 Hz`); settings: their
+  label (`Single`, `Mono`, `on`, `Fit` / `120 %`, `ALL` / `3`); `expression`, `window_scale`: "".
 - `typed`: the "v shown and typed" text that pre-fills a type-in field (`7.9`, `+10.2`, `4`, trims `0.70`);
   "" where typing is not offered.
 - `buttons` (only `u_sel`, `l_sel`): the four selector-button tooltips in order DRAWBAR, I, II, III
-  (`II: selected`).
+  (`II: selected`; the others `DRAWBAR: off`, `I: off`, `III: off`).
 
 When the drawbar-law trim changes, the core side sends `param` messages for all 18 drawbars (their `display`
 changes).
@@ -406,7 +413,7 @@ changes).
 | Message | Meaning |
 | --- | --- |
 | `{"t":"hello","v":1}` | The UI is ready (page load, editor open). The core answers with `snapshot` (R-S3); the UI shows values only after it. |
-| `{"t":"set","field":"u_8","value":4}` | Set a param (drawbar/knob/button/selector, Volume, Tune, settings, trims). Drag values are computed by the UI from the last received `value` with the R-U1 rules; out-of-range values are clamped by the core. |
+| `{"t":"set","field":"u_8","value":4}` | Set a param (drawbar/knob/button/selector, Volume, Tune, settings, trims). Drag values are computed by the UI from the last received `value` with the R-U1 rules; out-of-range values are clamped by the core. `value` must be a JSON integer (a fraction or a string: the message is ignored). |
 | `{"t":"gesture","field":"u_8","phase":"begin"\|"end"}` | Drag start / end (host gestures). |
 | `{"t":"type","field":"click","text":"12"}` | Typed entry; the core parses (R-U1, §5.5) and sets the value; a non-number changes nothing (the UI then shows the unchanged value = revert). |
 | `{"t":"reset_trim","field":"trim_am"}` · `{"t":"reset_all_trims"}` | Service Reset / Reset all. |
@@ -414,9 +421,10 @@ changes).
 | `{"t":"store"}` · `{"t":"store_here","slot":9}` | F-4. |
 | `{"t":"rename","slot":9,"text":"raw"}` | Rename commit (raw text; the core normalises; lone surrogates count as one U+FFFD character). |
 | `{"t":"copy_slot","from":2,"to":9}` | Row drag. |
-| `{"t":"import","name":"x.vcx3","data":"<base64>"}` | File bytes from the web file picker or any drop (first file only). The core replies with a `notice` (`Loaded …`, `Bank loaded from …`, `Not a VCX3 file: …`, `Could not read …`). |
+| `{"t":"import","name":"x.vcx3","data":"<base64>"}` | File bytes from the web file picker or any drop (first file only). `data` is standard base64 (RFC 4648, padding optional). The core replies with a `notice` (`Loaded …`, `Bank loaded from …`, `Not a VCX3 file: …`; undecodable `data`: `Could not read …`). |
+| `{"t":"file_read_error","name":"x.vcx3"}` | **(added by S6/S7)** The browser could not open or read a picked or dropped file (the bytes never reach the core). The core replies with the notice `Could not read ‹file name›` (directory removed, a name over 40 characters shortened in the middle with `…`, §5.4). The UI sends this instead of formatting the notice itself. Desktop native code calls `Bridge::fileReadError(name)` for the same case. |
 | `{"t":"open_file"}` | Desktop "Load file…": the native side shows the OS open dialog (Cancel: nothing). |
-| `{"t":"export","what":"bank"\|"registration"}` | Desktop: native save dialog with the §4.5 export name; web: the core replies with `download`. |
+| `{"t":"export","what":"bank"\|"registration"}` | Exports the state as it is after every message the UI sent before this one. Desktop: `BridgeHost::saveFile` (native save dialog with the §4.5 export name); web: the bridge replies with `download`. |
 | `{"t":"key","note":60,"on":true}` | Computer-keyboard note (R-K1: the UI maps keys to notes). |
 | `{"t":"footswitch"}` | Computer-keyboard Space (toggles SLOW/FAST). |
 | `{"t":"release_keys"}` | Release all computer-keyboard notes (blur, play off, text focus, editor close). |
@@ -428,10 +436,10 @@ changes).
 | Message | Meaning |
 | --- | --- |
 | `{"t":"snapshot","platform":"standalone"\|"plugin"\|"web","params":{"u_16":{...},... all 46},"edited":false,"slot":1,"panel_name":"INIT","slots":["INIT",... 64],"status":[...],"notice":"…"?}` | The complete state; sent after `hello`, after a resync and whenever the UI (re)connects. `notice` carries a notice raised while no UI was connected (shown for 4 s). |
-| `{"t":"param","field":"u_8","value":4,"display":"…","typed":"…","buttons":[...]?,"source":"panel"\|"host"\|"midi"\|"keyboard"\|"slot"\|"file"\|"state"\|"platform"}` | One param changed. |
+| `{"t":"param","field":"u_8","value":4,"display":"…","typed":"…","buttons":[...]?,"source":"panel"\|"host"\|"midi"\|"keyboard"\|"slot"\|"file"\|"state"\|"platform"\|"test"}` | One param changed. |
 | `{"t":"edited","value":true}` | EDITED dot. |
 | `{"t":"slot","slot":4}` | Current slot. |
-| `{"t":"slot_name","slot":4,"name":"GOSPEL"}` · `{"t":"panel_name","name":"GOSPEL"}` | Names (already normalised; may be empty). |
+| `{"t":"slot_name","slot":4,"name":"GOSPEL"}` · `{"t":"panel_name","name":"GOSPEL"}` | Names (already normalised; may be empty). `slot_name` is sent when a slot's name changes. |
 | `{"t":"notice","text":"Stored to 3"}` | A notice (4 s; the UI shows it in the manager while the manager is open, else in the registration bar, §5.3). File names are already shortened. |
 | `{"t":"status","items":[{"kind":"not_saved"\|"no_audio"\|"save_failed","text":"…"}]}` | The complete list of active status messages in §5.3 priority order (empty list: none). The Settings status line shows the `save_failed` text. |
 | `{"t":"download","name":"VCX3 bank.vcx3bank","text":"…"}` | Web export: the UI triggers a download. |
@@ -440,7 +448,11 @@ changes).
 Mapping to the core: `set` → `SetParam` (source Panel); `gesture` → `GestureBegin/End`; `type` →
 `text::parseTyped` + `SetParam`; slot messages → the slot commands; `rename` → `Command::rename` (UTF-8,
 first 48 bytes); `import` → `files::parse` + `LoadRegistration` or the bank sequence; `key` → `KeyboardNote`;
-`footswitch` → `KeyboardFootswitch`; `release_keys` → `ReleaseKeyboardKeys`. Events map back as `param`
-(`ParamChanged`), `edited`, `slot`, `slot_name`, `panel_name`, `notice` (`text::noticeText`), and the snapshot
-burst becomes one `snapshot`. `StateChanged`, gestures and `EventsLost` are not sent to the UI (the bridge
-resyncs with `RequestSnapshot` on `EventsLost`).
+`footswitch` → `KeyboardFootswitch`; `release_keys` → `ReleaseKeyboardKeys`; `hello` and `export` →
+`RequestSnapshot` with a token (`value`), answered on the `SnapshotEnd` carrying it: `hello` with the
+`snapshot` message, `export` by writing the file from the bridge's mirror of the state (the bank is mirrored
+from the registration fields every `SlotName` event carries, §7). A command the queue refuses is kept and
+re-posted, in order, by the next `flush()`. Events map back as `param` (`ParamChanged`), `edited`, `slot`,
+`slot_name`, `panel_name`, `notice` (`text::noticeText`), and a snapshot burst requested for the UI (or by
+the platform itself, token 0) becomes one `snapshot`. `StateChanged`, gestures and `EventsLost` are not sent
+to the UI (the bridge resyncs with `RequestSnapshot` on `EventsLost`).
