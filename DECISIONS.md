@@ -203,6 +203,85 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   desktop and the AudioWorklet port on the web; raw intents in, values + display strings out; the snapshot is
   produced from the core's snapshot event burst so it is ordered with every other change. Spec: §9.4, R-P3,
   R-S3, §14.
+- CONFLICT: the rotary speed button. §5.2 (a rule table) names it the "SLOW/FAST button"; the R-P3 example shows
+  `SPEED: FAST`. Rule over example (KICKOFF), and the legend of a button is its printed text (§2): the core's
+  button strings are `SLOW/FAST: SLOW` / `SLOW/FAST: FAST`. Host value strings of `rot_fast` stay the Choice names
+  `SLOW` / `FAST` (R-P3). Spec: §2, §5.2, R-P3.
+- Other button strings: `4': on|off`, `2 2/3': on|off` (the printed 4′ / 2⅔′ in the ASCII form of the host names),
+  `ROTARY ON: on|off`; selector buttons `<choice>: selected` / `<choice>: off`; the `display` of `u_sel`/`l_sel`
+  is the selected choice name. Spec: R-P3, §12.
+- R-P3 numbers are exact where the formula is rational: knob v = round(100 v / 127) tenths, Tune
+  round((v − 64) × 125 / 16) tenths, drawbar dB = −law × (8 − p) tenths, OD round(1000 (127 − OD) / 127) kΩ,
+  BA/TR round(120 d / 63) tenths, all in integers with §2 rounding. Volume-type dB (20 log10(v/127)) and the
+  percussion τ use `dmath::gainToDb` / `dmath::pow10`, so every build formats identically. τ shows in ms when it
+  rounds to under 1000 ms, else in s (no PD value is near 1 s: PD 60 = 971 ms, PD 61 = 1.01 s). Spec: R-P3, R-E14.
+- Typed entry (R-U1, §5.5, §4.6 host text): a number is optional blanks, an optional sign and decimal digits with
+  an optional point (`7.9`, `.5`, `+10.`; no exponent, no unit); the commit value is computed exactly on the typed
+  decimal (digits after the ninth decimal place are ignored; magnitudes ≥ 10^6 saturate, then clamp). Trims are
+  typed in their "Shown as" unit without the unit (`1.50`), rounded to the step, then clamped. Host text entry
+  also accepts `ON`/`OFF` and the choice names (any case) or a number for Bool/Choice parameters. Settings have no
+  typed entry. Spec: R-U1, §5.5, §4.6.
+- Name decoding (§4.3): strict UTF-8 (RFC 3629: overlong forms, surrogates and code points above U+10FFFF are
+  invalid). At an invalid sequence its first byte counts as one character and decoding resumes at the next byte,
+  so every byte of an invalid sequence is one `?`. JSON `\u` escapes of lone surrogates decode to U+FFFD (one
+  `?`). Spec: §4.3.
+- File-name notices (§5.4): the directory is removed (after the last `/` or `\`); a name of more than 40
+  characters becomes its first 20 characters, `…`, its last 19 (40 characters). Characters are counted as in
+  §4.3. Spec: §5.4.
+- JSON: an in-repo strict RFC 8259 reader/writer (`core/panel/json.{h,cpp}`, no third-party code). Duplicate keys
+  are rejected in every object, including the values of unknown keys; nesting deeper than 64 levels is malformed (a
+  stack bound; VCX3 files need 3); the whole file must be valid UTF-8; an integer is a number token without `.`,
+  `e`, `E` (`-0` reads as 0; huge tokens saturate and fail the range check). A `"vcx3"` key inside a bank's
+  registration is an unknown key (ignored). The file type comes from the extension of the base name. Spec: §4.5,
+  §14.
+- Export names: the reserved-name check compares the whole replaced name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`,
+  `LPT1`–`LPT9`, any case); `COM0` is not reserved. Spec: §4.5.
+- State blob (`docs/STATE.md`): magic, u16 version, a u32 prefix length (2827, the size of the version-1 fields),
+  the fields, CRC32. Later versions keep the prefix length and append after the prefix. A version-1 blob must end
+  exactly after prefix + CRC (extra bytes are corrupt). Out-of-range values read as INIT/default; a name length
+  above 12 reads as `INIT`; stored names are normalised; an EDITED byte other than 0/1 reads as CLEAN; a slot
+  outside 1–64 as 1. Spec: §4.7, R-D1.
+- The default bank is parsed once, on first use, from the embedded `banks/vcx3-default.vcx3bank` (the Instrument
+  constructor makes that call); later calls (e.g. `ResetState` on the audio thread) never allocate. A build without
+  the file gets an all-INIT bank. Spec: §15.3, R-E14.
+- Default bank programming (§15.3; sound quality not gated; every slot has upper 8′ or a preset so key 25 sounds):
+  2 JAZZ upper 888000000, perc 2⅔′ fast decay (PD 30), click 50, rotary on slow. 3 GOSPEL 888800008, click 70,
+  OD 24, bass/treble +, rotary on fast. 4 ROCK 888800000, OD 90, click 60, bass/treble boost, rotary on slow.
+  5 BALLAD 008740000, soft click 15, treble cut, rotary on slow. 6 PERC 008000000 with both percussion switches,
+  PV 120, PD 24, rotary off. 7 FULL all nine at 8 with selector III (lower II), OD 40, rotary on fast.
+  8 FLUTES 008604000, click 10, treble cut, rotary on slow. 9 REGGAE 608800004, perc 4′ very short (PD 10),
+  click 80, bass cut, treble boost, rotary off. Lower manuals carry a matching accompaniment registration.
+  Sources: `banks/default/NN-name.json` (each a loadable `.vcx3`); slots without a file are INIT. Spec: §15.3, §14.
+- Slot events: `SlotName` is emitted when a slot's name or registration changes (one per changed slot, also for
+  host program names) and carries the 30 fields in `text[16, 46)`, so the bridge mirrors the bank exactly for
+  exports; `RequestSnapshot.value` is a token echoed by `SnapshotBegin` / `SnapshotEnd`. A STORE of unchanged
+  content emits no `SlotName` (still CLEAN and the notice). Spec: R-S1, §4.6, §14.
+- Every slot selection (◀ ▶, manager, MIDI program change, host program) reports its field changes with source
+  `Slot`, so the plugin reports them to the host (R-S3); `EditedChanged` carries the cause as its source. A
+  `.vcx3` load always sets EDITED, even with identical content (R-P2 "loading a .vcx3 file"). A bank load or row
+  copy over the current slot leaves the panel state and EDITED as they are (F-5). Spec: F-3, F-5, R-P2, R-S3.
+- R-M1 controllers: CCs on any accepted channel (including the Dual lower channel) use the same table; only
+  CC120/CC123 use the routed manual, released at the frame boundary at which the message is applied. CC64 and CC1
+  are registration changes (EDITED). Messages on no accepted channel (also CC64) are ignored and leave the CC64
+  last value alone. Spec: R-M1, R-S2.
+- Bridge (`core/panel/bridge.cpp`, ARCHITECTURE §12): messages queued by `handleEvent` go out on `flush()` (one
+  per poll tick) as one message or one batch; an export waits for a snapshot round trip so it includes every
+  earlier UI command; on the web the bridge itself sends `download` (`BridgeHost::saveFile` is desktop only);
+  `sendToUi` takes a `std::string_view` (allocation-free event path); a notice raised while no UI is connected is
+  kept (latest only) and sent inside the next `snapshot`; notice and status texts are cut at 2048 bytes; `set`
+  needs a JSON integer; the file notices (`Loaded`, `Bank loaded from`, `Not a VCX3 file`, `Could not read`)
+  come from the bridge, which parses imports. Spec: §5.3, §5.4, R-S3, §14.
+- `{"t":"file_read_error","name":…}` (UI → core, added on the orchestrator's request): the browser could not read
+  a picked or dropped file; the core raises "Could not read ‹file name›" with the §5.4 shortening, so no notice
+  text is formatted in the UI. Desktop code calls `Bridge::fileReadError`. Spec: §5.4, R-P3 ("one set of
+  functions in the core").
+- AC-S1.1's plugin-side host path is left as a hook: `tests/panel/test_p_sync_hook.h` defines the seed-1 field
+  values, the expected state blob and the expected event counts for the S10 processor test; the core part (Host
+  commands through `postFromAudio`) is tested in `test_p_sync.cpp`. AC-D6.1 passes with the current engine
+  (stubbed stages included), so it carries no `[needs-engine]` tag. Spec: §13.4, §13.3.
+- Foundation edit: `tests/run_wasm_tests.sh` writes `build-wasm/package.json` = `{"type":"commonjs"}` after the
+  build, because the root `package.json` (UI slice) declares `"type": "module"`, which made Node load the emitted
+  CommonJS test runner as an ES module. Spec: §13.
 
 ## UI
 
