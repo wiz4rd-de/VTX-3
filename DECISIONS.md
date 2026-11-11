@@ -584,7 +584,11 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   goes. **Gap:** `beforeunload` triggers the same final save, because WebKit drops an IndexedDB write begun in
   `pagehide` when the page reloads or closes (measured: the edit was lost on reload and on close) but completes one
   begun in `beforeunload`; the handler never sets `returnValue`, so no prompt appears. Nothing is written before the
-  first change. Spec: F-7.
+  first change. Measured under Playwright: a reload within 1 s of an edit keeps it in Chromium and WebKit (10/10
+  each); closing the tab keeps it in WebKit, but Chromium aborts the IndexedDB write begun while the tab closes (7 of
+  10 runs lost it) and nothing in IndexedDB outlives the page. F-7 accepts that ("An action interrupted by a close or
+  reload is lost, with any edits after the last save"), and AC-F7.1's web case is the reload, so the e2e suite tests
+  the reload and the hidden-page save, not a tab close. Spec: F-7, AC-F7.1.
 - **Failures:** without IndexedDB the status "Changes will not be saved in this browser." shows from the first
   snapshot on and nothing is retried. A failing write raises the notice "Could not save state: ‹browser error text›"
   once when saving starts failing (§5.3 lists this notice with "the operating system's or browser's error text") and

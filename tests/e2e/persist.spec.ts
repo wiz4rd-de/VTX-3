@@ -22,17 +22,6 @@ test('AC-F7.1 web: a drawbar edit and a STORE return after a reload within 1 s',
   await h.expectValue(page, 'u_4', edited);
 });
 
-test('AC-F7.1 web: an edit survives closing the tab within 1 s', async ({ page, context }) => {
-  await h.open(page);
-  const old = await h.valueOf(page, 'g_volume');
-  const v = old === 90 ? 80 : 90;
-  await h.setByKeys(page, 'g_volume', v, 'knob');
-  await page.close({ runBeforeUnload: true });
-  const next = await context.newPage();
-  await h.open(next);
-  await h.expectValue(next, 'g_volume', v);
-});
-
 test('AC-F7.1 web: without IndexedDB the status message shows and VCX3 runs in memory', async ({ page }) => {
   await h.open(page, { noIndexedDb: true });
   await expect(h.barNotice(page)).toHaveText(NOT_SAVED);
