@@ -5,6 +5,7 @@ project(VCX3 VERSION 0.1.0 LANGUAGES C CXX)
 option(VCX3_BUILD_PLUGIN "Build the JUCE plugin (VST3/AU) and the standalone app" OFF)
 option(VCX3_BUILD_WEB "Build the web AudioWorklet module (Emscripten only)" OFF)
 option(VCX3_BUILD_TESTS "Build the Catch2 test binary vcx3_tests" ON)
+option(VCX3_BUILD_BENCH "Build the render benchmark vcx3_bench (tools/bench, §9.1)" ${VCX3_BUILD_TESTS})
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -25,6 +26,10 @@ add_subdirectory(core)
 if(VCX3_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests)
+endif()
+
+if(VCX3_BUILD_BENCH)
+  add_subdirectory(tools/bench)
 endif()
 
 if(VCX3_BUILD_PLUGIN)

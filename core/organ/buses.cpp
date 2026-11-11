@@ -46,6 +46,42 @@ void HarpBuses::setLatched(KeyMask keys) {
   }
 }
 
+namespace {
+
+// One pass of up to four terms over the samples: o = [o +] c0 x0 + c1 x1 + ... (left to right) [x A_S].
+template <int K, bool First, bool Last>
+void busPass(double* o, const double* const* x, const double* c, int n) {
+  const double* x0 = x[0];
+  const double* x1 = x[K > 1 ? 1 : 0];
+  const double* x2 = x[K > 2 ? 2 : 0];
+  const double* x3 = x[K > 3 ? 3 : 0];
+  const double c0 = c[0], c1 = c[K > 1 ? 1 : 0], c2 = c[K > 2 ? 2 : 0], c3 = c[K > 3 ? 3 : 0];
+  for (int i = 0; i < n; ++i) {
+    double v = First ? c0 * x0[i] : o[i] + c0 * x0[i];
+    if (K > 1) v = v + c1 * x1[i];
+    if (K > 2) v = v + c2 * x2[i];
+    if (K > 3) v = v + c3 * x3[i];
+    o[i] = Last ? v * kBusAmplitudeV : v;
+  }
+}
+
+template <int K>
+void busPassK(bool first, bool last, double* o, const double* const* x, const double* c, int n) {
+  if (first) {
+    if (last) busPass<K, true, true>(o, x, c, n);
+    else busPass<K, true, false>(o, x, c, n);
+  } else {
+    if (last) busPass<K, false, true>(o, x, c, n);
+    else busPass<K, false, false>(o, x, c, n);
+  }
+}
+
+}  // namespace
+
+// bus = A_S x (((c_1 t_1 + c_2 t_2) + c_3 t_3) + ...) over the bus's terms in ascending tone order. The terms
+// are accumulated up to four per pass over the samples and the last pass also scales; every sample sees
+// exactly the sequence of operations of one term at a time (the sum is formed left to right, then scaled),
+// so the result does not depend on the grouping.
 void HarpBuses::render(const ToneBlock& tones, BusBlock& out, int n) const {
   for (int b = 0; b < kNumBuses; ++b) {
     double* o = out.b[b];
@@ -55,17 +91,23 @@ void HarpBuses::render(const ToneBlock& tones, BusBlock& out, int n) const {
       continue;
     }
     const Term* tm = terms_[b];
-    {
-      const double* x = tones.t[tm[0].tone];
-      const double c = tm[0].count;
-      for (int i = 0; i < n; ++i) o[i] = c * x[i];
+    for (int j = 0; j < tc; j += 4) {
+      const int k = tc - j < 4 ? tc - j : 4;
+      const double* x[4];
+      double c[4];
+      for (int q = 0; q < k; ++q) {
+        x[q] = tones.t[tm[j + q].tone];
+        c[q] = tm[j + q].count;
+      }
+      const bool first = j == 0;
+      const bool last = j + k == tc;
+      switch (k) {
+        case 4: busPassK<4>(first, last, o, x, c, n); break;
+        case 3: busPassK<3>(first, last, o, x, c, n); break;
+        case 2: busPassK<2>(first, last, o, x, c, n); break;
+        default: busPassK<1>(first, last, o, x, c, n); break;
+      }
     }
-    for (int j = 1; j < tc; ++j) {
-      const double* x = tones.t[tm[j].tone];
-      const double c = tm[j].count;
-      for (int i = 0; i < n; ++i) o[i] += c * x[i];
-    }
-    for (int i = 0; i < n; ++i) o[i] *= kBusAmplitudeV;
   }
 }
 

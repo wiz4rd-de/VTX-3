@@ -25,7 +25,10 @@ constexpr int kNumManuals = 2;                      // 0 = upper, 1 = lower
 constexpr int kNumSelectors = 4;                    // DRAWBAR, I, II, III
 
 struct alignas(64) ToneBlock {
-  double t[kNumTones][kVoiceChunk];                 // t[tone][sample]
+  // t[tone][sample] for samples 0 .. n-1. Each row has kToneRowSpare more entries that the tone generator
+  // uses as scratch for its band-limiting look-ahead (their values mean nothing to other stages).
+  static constexpr int kToneRowSpare = 4;
+  double t[kNumTones][kVoiceChunk + kToneRowSpare];
 };
 struct alignas(64) BusBlock {
   double b[kNumBuses][kVoiceChunk];                 // b[busIndex(footage, bus)][sample]

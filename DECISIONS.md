@@ -161,6 +161,42 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   change; the AC-E9.1 level test now runs in the default suite (tag `[calibration]`, no longer hidden). The
   Engine A determinism hash (which includes CLICK) was re-pinned to the retuned value (native = WASM).
   Spec: R-E9, preface (precedence), AC-E9.1.
+- Bit-exact speed-ups (S8, §9.1 / AC-N1.1; the benchmark load measured 9.24 % of real time on an Apple M4 Max
+  before, about 4 % after): every change keeps each sample's sequence of IEEE operations, so the rendered bits are
+  unchanged (the AC-E1.3 goldens were computed before the changes and still match natively, under WASM, on
+  x86_64 and with the vector extensions disabled; the Engine A, Engine B and tone-generator hashes too).
+  (1) Fixed filters: run in groups of 8 filters of one kind, interleaved per sample, two buses per vector
+  register (`core/organ/simd.h`: GCC/Clang vector extensions, element-wise IEEE operations; MSVC and
+  `-DVCX3_NO_VECTOR_EXT` builds use the same loops on scalars). (2) Footage summers: the weighted input sums
+  first (a plain loop over the samples), then the nine coupling high-passes interleaved, in vector pairs.
+  (3) Tone generator: the top-octave counters jump straight to their next threshold crossing (exact integer
+  arithmetic: steps = max(1, ceil((threshold - count) / d))); the naive levels are filled as constant runs
+  between edges and written straight into the output rows, which carry 4 spare entries (`ToneBlock`) for the
+  BLEP look-ahead instead of a work buffer plus copy. (4) Buses: up to four terms per pass over the samples,
+  the A_S scaling folded into the last pass (same left-to-right sum). (5) Overdrive: the Newton solver runs 8
+  samples in lockstep (lanes that converged keep their u; at most 64 steps each), in vector pairs, with
+  dmath::expm1 inlined through `core/organ/dmath_kernels.h` (the exp kernels now shared by dmath.cpp; the
+  reduction path alone equals dmath::expm1 on [0, 40], tested bit for bit; outside it dmath::expm1 itself).
+  `tests/engine/test_s8_optim.cpp` checks the inline expm1 and the batched overdrive against their scalar
+  definitions bit for bit. The determinism lint treats `dmath_kernels.h` as part of dmath. Spec: R-E14, §9.1,
+  §14 (internal architecture).
+- Cross-platform review for the AC-E1.3 goldens (Linux GCC/Clang x86_64, Windows MSVC x64 vs macOS arm64 and
+  WASM), results: no platform transcendental call or `long double` in core (lint); every double -> integer
+  conversion is of a bounded value (decimator order, delay-line index, dmath reductions after their range
+  checks; rates and tones go through dmath::lround with saturation); `char` is only compared within ASCII
+  ranges and UTF-8 is decoded as `unsigned char`; no unordered containers (the one `std::sort` is the JSON
+  duplicate-key check, order-insensitive); no unsequenced side effects (only nested calls); rounding is
+  dmath::round/lround everywhere; 32-bit x86 is forced to SSE2; hashes and state are explicitly
+  little-endian; no uninitialised state is read in the render path. Fixes: (a) the text embedder emitted bytes
+  above 0x7F as plain integers into `const char[]`, a narrowing error on every signed-`char` platform (x86,
+  Apple arm64, MSVC): it now writes `char(0xNN)`; (b) `.gitattributes` keeps `banks/**` and `tests/golden/**`
+  LF on Windows checkouts with `core.autocrlf` (the GitHub Windows runners enable it), so the embedded default
+  bank and the golden files are the same bytes on every OS (the golden reader also strips a trailing CR);
+  (c) CMake refuses MSVC older than VS 2022 (19.30), whose `/fp:precise` may contract into FMA under AVX2;
+  (d) a native test renders the 16 goldens with flush-to-zero / denormals-are-zero set (as hosts and JUCE's
+  ScopedNoDenormals do on the audio thread) and gets the same hashes (no subnormal arises, AC-E14.1).
+  Verified here: macOS arm64, WASM (Node), an x86_64 build run under Rosetta 2 (SSE2 code generation), and a
+  build without vector extensions (the MSVC code path) all produce the committed hashes. Spec: R-E14, AC-E1.3.
 
 ## Engine output stages (decimator, overdrive, tone, rotary, output)
 
