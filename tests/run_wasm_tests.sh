@@ -30,6 +30,9 @@ NODE="${NODE:-${EMSDK_NODE:-node}}"
 
 emcmake cmake -S "$ROOT" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DVCX3_BUILD_TESTS=ON >/dev/null
 cmake --build "$BUILD" --target vcx3_tests -j "$CPUS"
+# The emitted test runner is CommonJS; the repository's root package.json declares "type": "module", which
+# Node would otherwise apply to every .js below the root.
+printf '{"type":"commonjs"}\n' >"$BUILD/package.json"
 
 TESTJS="$BUILD/tests/vcx3_tests.js"
 SPEC=("~[native]")
