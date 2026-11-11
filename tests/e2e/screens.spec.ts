@@ -1,7 +1,9 @@
 // AC-SC1: screenshots of the web build at 50 / 100 / 200 % in both modes, the registration manager, Settings and
 // Service, compared with committed baselines (≤ 0.1 % differing pixels, playwright.config.ts). The panel shows the
 // first-run state (slot 1 INIT of the default bank). Baselines live in tests/e2e/__screenshots__/<project>-<os>/;
-// SPEC §13.4 names Chromium on Linux, so CI generates and keeps the linux set (`--update-snapshots` once).
+// SPEC §13.4 names Chromium on Linux: chromium-linux/ was generated in Playwright's Ubuntu 24.04 x86_64 image
+// (tests/e2e/linux-docker.sh --update-sc1), the OS and Chromium build of CI's ubuntu-24.04 job; chromium-darwin/
+// serves local runs on macOS.
 import { expect, test, type Page } from '@playwright/test';
 import * as h from './helpers';
 
