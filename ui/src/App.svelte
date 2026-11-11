@@ -104,6 +104,7 @@
   });
 </script>
 
+<main aria-label="VCX3">
 <div class="viewport" bind:clientWidth={vw} bind:clientHeight={vh} data-testid="viewport">
   <div class="stage" style:width={`${CANVAS_W * scale}px`} style:height={`${CANVAS_H * scale}px`}>
     <div class="canvas" style:transform={`scale(${scale})`} data-testid="canvas" data-scale={scale}>
@@ -131,6 +132,7 @@
 {#if web && !store.started}
   <StartCard onstart={() => actions.start()} />
 {/if}
+</main>
 
 <style>
   .viewport {
