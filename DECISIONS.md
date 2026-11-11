@@ -477,7 +477,8 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   Spec: §14, R-L2.
 - **One npm project at the repository root** (`package.json`, lock file); Vite root is `ui/`, output `ui/dist`. Scripts:
   `build` (vite build → `ui/dist`), `test` (Vitest), `check` (svelte-check with `--fail-on-warnings`),
-  `test:contrast`, `ui:harness`, `ui:screenshots`. `npm run web` is left to the web-build slice. Spec: §15.1, §15.2.
+  `test:contrast`, `ui:harness`, `ui:screenshots`; the web-build slice added `web`, `preview`, `test:e2e`,
+  `check:web` and `check:dist` ("Web build"). Spec: §15.1, §15.2.
 - **Bundle:** `base: './'` (relative asset paths, so JUCE's resource provider and Vite serve the same files),
   `assetsInlineLimit: 0` (fonts stay files), no module-preload polyfill, one JS and one CSS chunk. No raster files and no
   `data:image/` URIs exist anywhere in `ui/` (AC-SC3). The Vite config already sends COOP/COEP on `vite` and
