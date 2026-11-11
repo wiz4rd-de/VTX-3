@@ -8,6 +8,7 @@
 
 #include "organ/constants.h"
 #include "organ/dmath.h"
+#include "organ/state_visitor.h"
 
 namespace vcx3::organ {
 
@@ -51,6 +52,15 @@ public:
   double value() const { return cur_; }
   double target() const { return target_; }
   bool ramping() const { return k_ < n_; }
+#if VCX3_TEST_BUILD
+  void forEachState(StateVisitor& v, const char* name) const {
+    v.visit(name, start_);
+    v.visit(name, target_);
+    v.visit(name, cur_);
+    v.visit(name, delta_);
+    v.visit(name, inv_);
+  }
+#endif
 
 private:
   double start_ = 0.0, target_ = 0.0, cur_ = 0.0, delta_ = 0.0, inv_ = 0.0;
@@ -77,6 +87,13 @@ public:
   double target() const { return target_; }
   double coefficient() const { return a_; }
   bool settled() const { return y_ == target_; }
+#if VCX3_TEST_BUILD
+  void forEachState(StateVisitor& v, const char* name) const {
+    v.visit(name, a_);
+    v.visit(name, y_);
+    v.visit(name, target_);
+  }
+#endif
 
 private:
   double a_ = 1.0, y_ = 0.0, target_ = 0.0;

@@ -13,6 +13,7 @@
 
 #include "organ/blocks.h"
 #include "organ/probe.h"
+#include "organ/state_visitor.h"
 
 namespace vcx3::organ {
 
@@ -30,6 +31,17 @@ public:
   double clockHz() const { return clockHz_; }
   double frequency(int tone) const;         // nominal frequency of tone t at the current tune
   uint64_t delta() const { return delta_; } // clock cycles per voice sample, 32.32 fixed point
+#if VCX3_TEST_BUILD
+  // AC-E14.1: the floating-point state (band-limiting history and spill, zero-mean offsets, clock).
+  void forEachState(StateVisitor& v) const {
+    v.visit("tonegen.clock", clockHz_);
+    for (int t = 0; t < kNumTones; ++t) {
+      v.visitAll("tonegen.hist", hist_[t], 2);
+      v.visitAll("tonegen.spill", spill_[t], 2);
+      v.visit("tonegen.dc", dc_[t]);
+    }
+  }
+#endif
 
 private:
   struct Edge {

@@ -5,9 +5,11 @@
 #pragma once
 
 #include <cstddef>
+#include <initializer_list>
 #include <vector>
 
 #include "organ/dmath.h"
+#include "organ/state_visitor.h"
 
 namespace vcx3::organ::b {
 
@@ -17,6 +19,11 @@ struct Biquad {
   double x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0;
 
   void clear() { x1 = x2 = y1 = y2 = 0.0; }
+#if VCX3_TEST_BUILD
+  void forEachState(StateVisitor& v, const char* name) const {
+    for (double s : {b0, b1, b2, a1, a2, x1, x2, y1, y2}) v.visit(name, s);
+  }
+#endif
   double process(double x, double denorm) {
     const double y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2 + denorm;
     x2 = x1;
@@ -33,6 +40,11 @@ struct FirstOrder {
   double x1 = 0.0, y1 = 0.0;
 
   void clear() { x1 = y1 = 0.0; }
+#if VCX3_TEST_BUILD
+  void forEachState(StateVisitor& v, const char* name) const {
+    for (double s : {b0, b1, a1, x1, y1}) v.visit(name, s);
+  }
+#endif
   double process(double x, double denorm) {
     const double y = b0 * x + b1 * x1 - a1 * y1 + denorm;
     x1 = x;
@@ -105,6 +117,11 @@ public:
     return lm * pm + l0 * p0 + l1 * p1 + l2 * p2;
   }
   std::size_t capacity() const { return buf_.size(); }
+#if VCX3_TEST_BUILD
+  void forEachState(StateVisitor& v, const char* name) const {
+    v.visitAll(name, buf_.data(), static_cast<int>(buf_.size()));
+  }
+#endif
 
 private:
   std::vector<double> buf_;

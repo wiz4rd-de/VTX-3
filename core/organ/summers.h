@@ -4,6 +4,7 @@
 
 #include "organ/blocks.h"
 #include "organ/probe.h"
+#include "organ/state_visitor.h"
 
 namespace vcx3::organ {
 
@@ -13,6 +14,18 @@ public:
   void reset();                     // zero state (prepare(), Single -> Dual for the lower manual)
   // p.p[f] = (P) output of footage f from the five filtered buses of f, n = 1..kVoiceChunk.
   void process(const BusBlock& filtered, FootageBlock& p, int n, const FrameCtx& ctx);
+#if VCX3_TEST_BUILD
+  // AC-E14.1: the high-pass states and coefficients.
+  void forEachState(StateVisitor& v) const {
+    for (int f = 0; f < kNumFootages; ++f) {
+      v.visitAll("summer.conductance", foot_[f].conductance, kBusesPerFootage);
+      v.visit("summer.rf", foot_[f].rf);
+      v.visit("summer.g", foot_[f].g);
+      v.visit("summer.a", foot_[f].a);
+      v.visit("summer.s", state_[f]);
+    }
+  }
+#endif
 
 private:
   struct Footage {

@@ -197,6 +197,46 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   ScopedNoDenormals do on the audio thread) and gets the same hashes (no subnormal arises, AC-E14.1).
   Verified here: macOS arm64, WASM (Node), an x86_64 build run under Rosetta 2 (SSE2 code generation), and a
   build without vector extensions (the MSVC code path) all produce the committed hashes. Spec: R-E14, AC-E1.3.
+- AC-E14.1 state visitor: in test builds every stage has `forEachState(StateVisitor&)` (`core/organ/state_visitor.h`)
+  that hands over each floating-point state value: filter, summer, shelf and rotary-filter states and
+  coefficients, ramps and 1-pole smoothers (all their members), percussion envelope and decay table, cached
+  overdrive terms, rotor rates/phases/delays, both delay-line buffers, the decimator history and taps, the tone
+  generator's BLEP history/spill; `Organ::forEachState` also visits the signal buffers between the stages (both
+  manuals, rendered or not, about 43 000 values). `TestAccess::forEachState(f)` exposes it. The test plays a
+  chord on both manuals with every recursive path in use (and a second registration on the bypass paths), then
+  renders 60 s of silence at 44.1/48/96 kHz and scans once per second: no subnormal, no NaN/Inf, and no
+  subnormal float in the output. A check of the check injects 1e-310 V at X and finds it. Native only
+  (`[native]`), as §13 says. Spec: R-E14, AC-E14.1.
+- AC-E14.2 hooks: `core/include/vcx3/rt_check.h` is the one lock/log facility for project code (`rt::Mutex`,
+  `rt::LockGuard`, `rt::logMessage`; release builds: std::mutex and a stderr line). In test builds
+  render(), midi() and postFromAudio() open an `rt::RealtimeScope` (a process-wide depth counter, lock-free) and
+  locks/logs inside it are counted. The test binary replaces every form of global operator new/delete and
+  interposes malloc: glibc by symbol interposition forwarding to `__libc_*`, macOS by wrapping the entries of
+  the first registered malloc zone (including the version-16 typed-malloc entries and try_free_default, which
+  modern macOS uses); Windows has operator new only. A check of the check proves each hook counts inside a
+  scope and not outside. The 10 s workload (notes on both manuals, every R-M1 CC, program changes, SysEx,
+  running status, host changes through postFromAudio, mode switches every ~1 s, Mono/Stereo and rotary
+  changes, slot selection, store, store-here, rename, copy, .vcx3 loads, two 66-command bank loads, snapshots,
+  trims, tune, receive channels, ResetState, a loadState) measured 0 allocations, 0 frees, 0 locks, 0 logs; no
+  fix was needed. CTest `rt_lint` (`tests/check_rt.cmake`) rejects direct mutexes and console output in core/
+  outside rt_check (plugin/ and web/ are not scanned; they should use the same header). Spec: R-E14, AC-E14.2.
+- AC-E14.3 is checked beyond the render: after prepare() with a chord held, every engine state value (the
+  visitor above, without the inter-stage scratch buffers, which every render writes before reading) is
+  bit-identical to a new instance loaded with the same state blob; the save blob is unchanged, expression is
+  127, rotor phases 0; the following render with a new chord matches, and the next click burst equals the
+  session's first burst bit for bit. Spec: R-E14, AC-E14.3.
+- AC-E1.2 full stream (`tests/engine/test_s8_determinism.cpp`): Dual, 150 000 samples at 48 and 44.1 kHz, notes on
+  both manuals (on/off inside a frame, velocity-0 note-offs, running status, F8, SysEx, pitch bend), every
+  R-M1 CC (CC16-24, 70-78, 80-90, 1, 64 toggles, 7, 11, 120, 123, an unlisted one), program changes 2, 6, 64,
+  and commands stamped with absolute positions (`TestAccess::postAt`: mode switches, Mono/Stereo, tune, trims,
+  footswitch, store-here, slot selections, a .vcx3 load, MIDI key release). Commands posted through `post()`
+  are stamped with the block start (R-E1), so only position-stamped commands can be block-size independent.
+  Spec: R-E1, AC-E1.2.
+- AC-E1.3 golden set-up: each render starts from a new instance in the first-run state (default bank, Single,
+  Mono, volume 100, tune 64, default trims), `SelectSlot` and for the "fast" variant RO 1 and RF 1 posted and
+  applied by `idle()` before `prepare(48000)`; the notes are MIDI on channel 1 (upper, receive ALL). Slots 3
+  (GOSPEL) and 7 (FULL) store rotary on/fast, so both variants hash the same. `tests/golden/ac_e1_3_hashes.txt`
+  holds the 16 hashes. Spec: AC-E1.3, §15.3.
 
 ## Engine output stages (decimator, overdrive, tone, rotary, output)
 

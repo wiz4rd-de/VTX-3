@@ -2,6 +2,7 @@
 #include "organ/organ.h"
 
 #include <cstring>
+#include <initializer_list>
 
 namespace vcx3::organ {
 
@@ -199,5 +200,38 @@ double Organ::readState(test::Point p, int idx) const {
 #endif
   return 0.0;
 }
+
+#if VCX3_TEST_BUILD
+void Organ::forEachState(StateVisitor& v) const {
+  tonegen_.forEachState(v);
+  for (int m = 0; m < kNumManuals; ++m) {
+    filters_[m].forEachState(v);
+    summers_[m].forEachState(v);
+    mixers_[m].forEachState(v);
+  }
+  perc_.forEachState(v);
+  click_.forEachState(v);
+  overdrive_.forEachState(v);
+  tone_.forEachState(v);
+  decim_.forEachState(v);
+  rotary_.forEachState(v);
+  output_.forEachState(v);
+  // Signal buffers (the last chunk's samples).
+  for (int t = 0; t < kNumTones; ++t) v.visitAll("buffer.tone", tones_->t[t], kVoiceChunk + ToneBlock::kToneRowSpare);
+  for (int m = 0; m < kNumManuals; ++m) {
+    for (int b = 0; b < kNumBuses; ++b) {
+      v.visitAll("buffer.bus", bus_[m]->b[b], kVoiceChunk);
+      v.visitAll("buffer.filterOut", fout_[m]->b[b], kVoiceChunk);
+    }
+    for (int f = 0; f < kNumFootages; ++f) v.visitAll("buffer.pOut", pout_[m]->p[f], kVoiceChunk);
+  }
+  const Lines& ln = *lines_;
+  for (int m = 0; m < kNumManuals; ++m) v.visitAll("buffer.m", ln.m[m], kVoiceChunk);
+  for (const double* p : {ln.perc, ln.click, ln.x, ln.y, ln.t}) v.visitAll("buffer.voice", p, kVoiceChunk);
+  v.visitAll("buffer.rotaryIn", ln.rin, kHostChunk);
+  for (int c = 0; c < 2; ++c)
+    for (const double* p : {ln.out[c], ln.wetLow[c], ln.wetHigh[c], ln.node[c]}) v.visitAll("buffer.host", p, kHostChunk);
+}
+#endif
 
 }  // namespace vcx3::organ

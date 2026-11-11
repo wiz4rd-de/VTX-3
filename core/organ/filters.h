@@ -9,9 +9,12 @@
 // as on its own, so the result is bit-identical to filtering one bus after the other.
 #pragma once
 
+#include <initializer_list>
+
 #include "organ/blocks.h"
 #include "organ/probe.h"
 #include "organ/simd.h"
+#include "organ/state_visitor.h"
 
 namespace vcx3::organ {
 
@@ -23,13 +26,14 @@ public:
   void process(const BusBlock& in, BusBlock& out, int n, const FrameCtx& ctx);
 
 #if VCX3_TEST_BUILD
-  // Test builds (AC-E14.1): visits every recursive state value.
-  template <typename Visitor>
-  void forEachState(Visitor&& v) const {
+  // AC-E14.1: every recursive state value and coefficient.
+  void forEachState(StateVisitor& v) const {
     for (int b = 0; b < kNumBuses; ++b) {
-      v("filter.y0", state_[b].y0);
-      v("filter.z1", state_[b].z1);
-      v("filter.z2", state_[b].z2);
+      const Coeffs& c = coef_[b];
+      for (double x : {c.q0, c.c0, c.n0, c.n1, c.d1, c.d2, c.g, c.gBeta, c.a}) v.visit("filter.coef", x);
+      v.visit("filter.y0", state_[b].y0);
+      v.visit("filter.z1", state_[b].z1);
+      v.visit("filter.z2", state_[b].z2);
     }
   }
 #endif

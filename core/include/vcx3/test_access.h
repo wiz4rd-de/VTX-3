@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 #include "vcx3/command.h"
@@ -109,6 +110,11 @@ public:
 
   // Renders n host samples into internal scratch (outputs discarded); convenience for long pre-rolls.
   void renderDiscard(int64_t n, int block = 512);
+
+  // AC-E14.1: calls f(name, value) for every floating-point state value of the engine: every stage's
+  // recursive states, smoothers, coefficients, delay lines and decimator history (both manuals, rendered or
+  // not) and the signal buffers between the stages. `name` names the stage and field.
+  void forEachState(const std::function<void(const char* name, double value)>& f) const;
 
 private:
   Instrument& inst_;

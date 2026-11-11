@@ -27,6 +27,10 @@ public:
   uint32_t noiseState() const;  // xorshift32 state
 
   int gateSamples() const { return gateSamples_; }
+#if VCX3_TEST_BUILD
+  // AC-E14.1: the KC ramp (the gate and the noise generator are integers).
+  void forEachState(StateVisitor& v) const { kc_.forEachState(v, "click.kc"); }
+#endif
 
 private:
   int voiceRate_ = 192000;

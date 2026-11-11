@@ -49,6 +49,11 @@ public:
   void attachProbe(Probe* p);
   // Test interface value(): state points from the stage getters, signal points from the probe.
   double readState(test::Point p, int idx) const;
+#if VCX3_TEST_BUILD
+  // AC-E14.1: every floating-point state value of every stage (both manuals, rendered or not) and the
+  // signal buffers between the stages.
+  void forEachState(StateVisitor& v) const;
+#endif
 
 private:
   void renderChunk(float* L, float* R, int h, const FrameCtx& ctx);

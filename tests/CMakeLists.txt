@@ -75,4 +75,6 @@ else()
   catch_discover_tests(vcx3_tests DISCOVERY_MODE PRE_TEST)
   add_test(NAME determinism_lint
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P "${CMAKE_CURRENT_SOURCE_DIR}/check_determinism.cmake")
+  add_test(NAME rt_lint
+    COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P "${CMAKE_CURRENT_SOURCE_DIR}/check_rt.cmake")
 endif()

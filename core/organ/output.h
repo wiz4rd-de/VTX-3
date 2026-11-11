@@ -20,6 +20,13 @@ public:
 
   double volumeGain() const;       // smoothed volume/127
   double expressionGain() const;   // smoothed expression/127 (before squaring)
+#if VCX3_TEST_BUILD
+  // AC-E14.1: volume and expression ramps.
+  void forEachState(StateVisitor& v) const {
+    volume_.forEachState(v, "output.volume");
+    expression_.forEachState(v, "output.expression");
+  }
+#endif
 
 private:
   int hostRate_ = 48000;
