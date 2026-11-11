@@ -1,0 +1,155 @@
+// Editor support: §4.4 zoom arithmetic, the embedded UI bundle (§9.4, AC-SC3), and editor close (R-K2).
+#include <catch2/catch_test_macros.hpp>
+
+#include <cmath>
+#include <cstring>
+
+#include "UiResources.h"
+#include "Zoom.h"
+#include "plugin_support.h"
+
+using namespace vcx3plug;
+using vcx3plugtest::pumpIdle;
+
+TEST_CASE("Zoom (SPEC 4.4): percentage x 1400 x 480, fixed limits, Fit on first open", "[plugin][zoom]") {
+  CHECK(zoom::sizeFor(1000).w == 1400);
+  CHECK(zoom::sizeFor(1000).h == 480);
+  CHECK(zoom::sizeFor(500).w == 700);
+  CHECK(zoom::sizeFor(500).h == 240);
+  CHECK(zoom::sizeFor(2000).w == 2800);
+  CHECK(zoom::sizeFor(2000).h == 960);
+  CHECK(zoom::sizeFor(1200).w == 1680);
+  CHECK(zoom::sizeFor(1200).h == 576);
+  CHECK(zoom::sizeFor(3000).w == 2800);  // clamped
+  // First open with Fit: 100 % if it fits, else the largest 10 % step that fits, never below 50 %.
+  CHECK(zoom::firstOpenScale(2560, 1400) == 1000);
+  CHECK(zoom::firstOpenScale(1400, 480) == 1000);
+  CHECK(zoom::firstOpenScale(1366, 720) == 900);
+  CHECK(zoom::firstOpenScale(1024, 700) == 700);
+  CHECK(zoom::firstOpenScale(300, 200) == 500);
+  // A manual resize sets the scale from the width.
+  CHECK(zoom::scaleForWidth(2100) == 1500);
+  CHECK(zoom::scaleForWidth(1234) == 881);
+  CHECK(zoom::scaleForWidth(100) == 500);
+  // The window reopens at its last scale; a zoom percentage without a saved scale; else first-open Fit.
+  CHECK(zoom::openingScale(1234, 0, 1366, 720) == 1234);
+  CHECK(zoom::openingScale(0, 150, 1366, 720) == 1500);
+  CHECK(zoom::openingScale(0, 0, 1366, 720) == 900);
+}
+
+TEST_CASE("AC-SC3 the embedded UI bundle is served by the resource provider", "[plugin][ui]") {
+  REQUIRE(ui::fileCount() > 0);
+  const auto index = ui::resource("/");
+  REQUIRE(index.has_value());
+  CHECK(index->mimeType == "text/html");
+  const std::string html(reinterpret_cast<const char*>(index->data.data()), index->data.size());
+  CHECK(html.find("<title>VCX3</title>") != std::string::npos);
+  // Every asset the page references is in the bundle, with a usable MIME type.
+  for (const char* needle : {"src=\"./", "href=\"./"}) {
+    for (std::size_t pos = html.find(needle); pos != std::string::npos; pos = html.find(needle, pos + 1)) {
+      const std::size_t start = pos + std::strlen(needle);
+      const std::string path = html.substr(start, html.find('"', start) - start);
+      const auto r = ui::resource("/" + juce::String(path));
+      INFO(path);
+      REQUIRE(r.has_value());
+      CHECK(r->mimeType != "application/octet-stream");
+    }
+  }
+  CHECK(ui::resource("/index.html?x=1").has_value());
+  CHECK_FALSE(ui::resource("/does-not-exist.js").has_value());
+  CHECK(ui::mimeTypeFor("a.js") == "text/javascript");
+  CHECK(ui::mimeTypeFor("a.css") == "text/css");
+  CHECK(ui::mimeTypeFor("a.woff2") == "font/woff2");
+  CHECK(ui::mimeTypeFor("a.svg") == "image/svg+xml");
+}
+
+TEST_CASE("R-K2 closing the editor releases computer-keyboard notes and leaves the engine running", "[plugin]") {
+  Processor p(Processor::Kind::Plugin);
+  p.prepareToPlay(48000.0, 512);
+  p.handleUiMessage(R"({"t":"set","field":"u_8","value":8})");
+  p.handleUiMessage(R"({"t":"key","note":60,"on":true})");
+  juce::AudioBuffer<float> buf(2, 512);
+  juce::MidiBuffer midi;
+  float peak = 0.0f;
+  for (int i = 0; i < 20; ++i) {
+    p.processBlock(buf, midi);
+    p.pump();
+    peak = std::max(peak, buf.getMagnitude(0, 512));
+  }
+  REQUIRE(peak > 0.001f);  // the keyboard note sounds
+#if !(JUCE_LINUX || JUCE_BSD)
+  {
+    // (On Linux the web view runs in a child process that a test executable cannot host.)
+    std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditorAndMakeActive());
+    REQUIRE(editor != nullptr);
+    CHECK(editor->getWidth() >= zoom::kMinW);
+    CHECK(std::abs(editor->getWidth() * 480 - editor->getHeight() * 1400) <= 1400);
+  }  // closed
+#else
+  p.postCommand(vcx3::Command::simple(vcx3::CommandType::ReleaseKeyboardKeys));  // what closing posts
+#endif
+  p.pump();
+  for (int i = 0; i < 20; ++i) {
+    p.processBlock(buf, midi);
+    p.pump();
+  }
+  CHECK(buf.getMagnitude(0, 512) < 1.0e-4f);  // released (only filter tails remain); the engine kept rendering
+  // MIDI still plays after the editor closed.
+  midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+  p.processBlock(buf, midi);
+  midi.clear();
+  peak = 0.0f;
+  for (int i = 0; i < 20; ++i) {
+    p.processBlock(buf, midi);
+    peak = std::max(peak, buf.getMagnitude(0, 512));
+  }
+  CHECK(peak > 0.001f);
+}
+
+#if !(JUCE_LINUX || JUCE_BSD)
+TEST_CASE("Zoom (SPEC 4.4): the editor applies a selected percentage, a manual resize selects Fit, reopen at last scale",
+          "[plugin][zoom]") {
+  Processor p(Processor::Kind::Plugin);
+  REQUIRE(p.coreValue(vcx3::Param::WindowScale) == 0);
+  {
+    std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditorAndMakeActive());
+    editor->addToDesktop(0);
+    editor->setVisible(true);
+    pumpIdle(p);
+    // First open with Fit: a 10 % step that fits the screen, recorded as the window scale.
+    const int first = p.coreValue(vcx3::Param::WindowScale);
+    CHECK(first >= 500);
+    CHECK(first % 100 == 0);
+    CHECK(editor->getWidth() == zoom::sizeFor(first).w);
+
+    // A percentage selected in Settings sets the size immediately.
+    p.handleUiMessage(R"({"t":"set","field":"zoom","value":120})");
+    pumpIdle(p);
+    CHECK(editor->getWidth() == 1680);
+    CHECK(editor->getHeight() == 576);
+    CHECK(p.coreValue(vcx3::Param::Zoom) == 120);
+    CHECK(p.coreValue(vcx3::Param::WindowScale) == 1200);
+
+    // Resizing by hand sets the scale directly and selects Fit.
+    editor->setSize(2100, 720);
+    pumpIdle(p);
+    CHECK(p.coreValue(vcx3::Param::WindowScale) == 1500);
+    CHECK(p.coreValue(vcx3::Param::Zoom) == vcx3::kZoomFit);
+
+    // Teardown sizes are not a choice of scale.
+    editor->setVisible(false);
+    editor->setSize(10, 10);
+    pumpIdle(p);
+    CHECK(p.coreValue(vcx3::Param::WindowScale) == 1500);
+  }
+  // The window reopens at its last scale (saved in state).
+  juce::MemoryBlock state;
+  p.getStateInformation(state);
+  Processor q(Processor::Kind::Plugin);
+  q.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  pumpIdle(q);
+  std::unique_ptr<juce::AudioProcessorEditor> reopened(q.createEditorAndMakeActive());
+  CHECK(reopened->getWidth() == 2100);
+  CHECK(reopened->getHeight() == 720);
+}
+#endif
