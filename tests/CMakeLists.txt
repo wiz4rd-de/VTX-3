@@ -75,4 +75,19 @@ else()
   catch_discover_tests(vcx3_tests DISCOVERY_MODE PRE_TEST)
   add_test(NAME determinism_lint
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P "${CMAKE_CURRENT_SOURCE_DIR}/check_determinism.cmake")
+
+  # AC-L1.1, AC-L4.1, AC-L5.1 (SPEC §7.8): tools/check_licences.py and tools/check_branding.py, driven by
+  # tests/compliance/test_compliance.py (Python 3.10+, standard library, git). With the plugin, AC-L5.1 also
+  # checks the plugin metadata of this build tree.
+  find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+  set(vcx3_compliance "${CMAKE_CURRENT_SOURCE_DIR}/compliance/test_compliance.py")
+  add_test(NAME "AC-L1.1 licence check passes on the repo and fails on a GPL title planted in a copy"
+    COMMAND Python3::Interpreter "${vcx3_compliance}" -v AC_L1_1_Titles)
+  add_test(NAME "AC-L4.1 docs/LICENSES.md lists every shipped component"
+    COMMAND Python3::Interpreter "${vcx3_compliance}" -v AC_L4_1_LicensesMd)
+  set(vcx3_branding_test "AC-L5.1 no R-L5 word in ui/src or plugin/ or the built plugin metadata")
+  add_test(NAME "${vcx3_branding_test}" COMMAND Python3::Interpreter "${vcx3_compliance}" -v AC_L5_1_Branding)
+  if(VCX3_BUILD_PLUGIN)
+    set_tests_properties("${vcx3_branding_test}" PROPERTIES ENVIRONMENT "VCX3_BUILD_DIR=${CMAKE_BINARY_DIR}")
+  endif()
 endif()
