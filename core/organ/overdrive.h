@@ -1,10 +1,14 @@
 // R-E10 overdrive stage: inverting stage R_i = 500 kOhm, feedback 1 MOhm || (R_p + anti-parallel diodes),
-// memoryless, hard clip +-4.5 V; R_p = 1 MOhm x (1 - OD/127) ramps (5 ms). Voice-path rate. Interface final;
-// implementation filled by slice S4 (Engine B).
+// memoryless, hard clip +-4.5 V; R_p = 1 MOhm x (1 - OD/127) ramps (5 ms). Voice-path rate.
+//
+// Solver (§14 latitude): Newton's method per sample on the diode voltage, started from an upper bound
+// that depends on X and R_p only, so the output is a pure function of (X, R_p): with u = v_d / (n V_T),
+// the R-E10 equations reduce to  n V_T u + 2 I_s (R_p + 1 MOhm) sinh(u) = -(1 MOhm / R_i) X.
 #pragma once
 
 #include "organ/blocks.h"
 #include "organ/probe.h"
+#include "organ/smoothers.h"
 
 namespace vcx3::organ {
 
@@ -18,8 +22,18 @@ public:
 
   double potResistance() const;   // smoothed R_p in ohms
 
+  // The static transfer curve Y(X) at pot resistance rp (ohms), hard clip included.
+  static double transfer(double x, double rp);
+
 private:
+  void setPot(double rp);
+
   int voiceRate_ = 192000;
+  int rampLen_ = 960;
+  LinearRamp rp_;
+  double curRp_ = -1.0;   // R_p the cached terms below belong to
+  double a_ = 0.0;        // 2 I_s (R_p + R_f)
+  double rho_ = 0.0;      // R_p / (R_p + R_f)
 };
 
 }  // namespace vcx3::organ
