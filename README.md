@@ -153,8 +153,27 @@ npm run test:e2e                            # npm run build, then the suite agai
 VCX3_E2E_PREVIEW=1 npx playwright test -c tests/e2e/playwright.config.ts   # against the production bundle
 ```
 
-The AC-SC1 screenshot baselines live per browser and OS in `tests/e2e/__screenshots__/`; SPEC §13.4 names
-Chromium on Linux. Results go to `test-results/`.
+The AC-SC1 screenshot baselines live per browser and OS in `tests/e2e/__screenshots__/<project>-<os>/`
+(`chromium-linux`, `chromium-darwin`); SPEC §13.4 names Chromium on Linux. Results go to `test-results/`.
+
+### The Linux run on macOS (Docker)
+
+SPEC §13 runs the UI criteria in Chromium and WebKit on Linux. On a Mac, `tests/e2e/linux-docker.sh` runs them
+in Playwright's own image for the pinned version (`mcr.microsoft.com/playwright:v1.65.0-noble`, pinned by digest,
+as `linux/amd64` like CI's runners; Docker Desktop emulates it on Apple silicon):
+
+```sh
+web/build.sh                                 # on the host: the WASM build is platform-independent
+tests/e2e/linux-docker.sh                    # dev server and production bundle, Chromium and WebKit, check:dist
+tests/e2e/linux-docker.sh --update-sc1       # regenerate the chromium-linux AC-SC1 baselines that changed
+tests/e2e/linux-docker.sh -- -g AC-F5.1      # extra arguments go to every `playwright test` run
+```
+
+The script copies the working tree (tracked and untracked files that are not ignored, plus the WASM build in
+`ui/public/`; no `node_modules`, whose native binaries belong to the host) into a fresh container, runs `npm ci`
+there and copies the Playwright results to `test-results/linux-docker/` (`VCX3_DOCKER_OUT`) and, with
+`--update-sc1`, the baselines to `tests/e2e/__screenshots__/chromium-linux/`. Network access is needed for the
+image pull and `npm ci` only. `VCX3_E2E_WORKERS` sets the Playwright workers.
 
 ## Licence and branding checks
 

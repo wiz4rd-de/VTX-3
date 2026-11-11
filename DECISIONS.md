@@ -881,9 +881,35 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   Web MIDI, §9.2). Spec: §13, §10.
 - **AC-SC1 baselines:** Chromium only, stored per project and OS in `tests/e2e/__screenshots__/<project>-<os>/`
   (`toHaveScreenshot`, at most 0.1 % differing pixels, animations off, caret hidden); viewports 700 × 240, 1400 × 480
-  and 2800 × 960 give 50 / 100 / 200 % with Fit. §13.4 names Chromium on Linux: the macOS set is committed from this
-  machine; the Linux set is generated once on the CI runner (`--update-snapshots`) and committed from there.
-  Spec: AC-SC1.
+  and 2800 × 960 give 50 / 100 / 200 % with Fit. §13.4 names Chromium on Linux: the Linux set
+  (`chromium-linux/`) is generated in Playwright's Ubuntu image by `tests/e2e/linux-docker.sh --update-sc1` (below)
+  and committed; the macOS set (`chromium-darwin/`) is kept for local runs on a Mac. The path template
+  `{projectName}-{platform}` keeps both apart. Spec: AC-SC1.
+
+### Linux run in Docker (macOS)
+- **`tests/e2e/linux-docker.sh`** runs the e2e suite on Linux from a Mac (the only way to check the §13 "on Linux"
+  UI criteria there): image `mcr.microsoft.com/playwright:v1.65.0-noble` (Playwright 1.65.0 = the pinned
+  `@playwright/test`, Ubuntu 24.04, Chromium 1254 and WebKit 2388), pinned by its multi-platform index digest
+  `sha256:6e3fb709361521eb27161606e6da6d2674e5e89fa16516cb37d6fdd91372273d` and run as `linux/amd64` (manifest
+  `sha256:bc4fbb329a25287ed23e9216c97063646abdd1bf2da669a9895fa3e2078b2302`), because CI runners are x86_64; Docker
+  Desktop emulates it on Apple silicon. The WASM comes from `web/build.sh` on the host (its output is
+  platform-independent); the working tree is copied into a fresh container (`docker create` / `docker cp`, no bind
+  mount) without `node_modules`, `npm ci` runs inside, and the same commands as CI's `web` job follow (dev server,
+  production bundle, `check:dist`). Container user root, `--ipc=host` and `--init` as Playwright recommends.
+  Spec: §13, AC-SC1, KICKOFF "Operating systems you are not running on".
+- **WebKit on Linux runs a new AudioContext by itself** about 120 ms after construction (measured in the image),
+  while the page is still opening IndexedDB; the page attached its `statechange` listener only after that, so the
+  context kept running before the start gesture (AC-SC2 failed there). The page now watches the context from
+  construction on and suspends it whenever it runs before the gesture; an e2e test forces that order in both
+  browsers (a self-starting context, IndexedDB answering 500 ms late). Spec: §5.6, F-1, AC-SC2.
+- **Browsers adjust download names.** The web export proposes the §4.5 export name as the `download` attribute;
+  WebKit on Linux replaces every space in it with `_` (`VCX3 bank.vcx3bank` arrives as `VCX3_bank.vcx3bank`),
+  and Chromium replaces a leading space with `_`. That is the browser's file naming, outside VCX3, so AC-F5.1
+  checks the proposed name exactly and the browser's suggestion against it (spaces → `_` on WebKit/Linux only).
+  Spec: §4.5, §5.4, AC-F5.1.
+- The F-7 test "at least every 5 s while changes continue" now changes the value in one direction only: with
+  alternating Up/Down the 5 s save could store exactly the earlier blob (an even number of steps) and the test missed
+  it whenever its loop period put the save there, as it did on every Linux run. Spec: F-7.
 
 ## CI, licences, benchmarks
 
