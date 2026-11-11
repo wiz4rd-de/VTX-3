@@ -1,5 +1,6 @@
 // Front panel through the real web build: AC-P1.1 (control map, both modes), AC-P2.1 (EDITED, UI part),
-// AC-P3.1 (tooltips per R-P3; expected strings computed here from the SPEC formulas).
+// AC-P3.1 (tooltips per R-P3; expected strings computed here from the SPEC formulas), and the rest of R-P3:
+// button tooltips and drawbar strings under a changed drawbar law.
 import { expect, test, type Page } from '@playwright/test';
 import * as h from './helpers';
 
@@ -103,4 +104,67 @@ test('AC-P3.1 tooltips of every knob at 0, 64, 127 and every drawbar at 0, 4, 8 
   expect(h.expectedTooltip('g_tune', 'Tune', 77)).toBe('Tune +10.2 = +10.2 cents');
   expect(h.expectedTooltip('perc_decay', 'Percussion decay', 0)).toBe('Percussion decay 0.0 = 103 ms');
   expect(h.expectedTooltip('perc_decay', 'Percussion decay', 64)).toBe('Percussion decay 5.0 = 1.12 s');
+});
+
+test('R-P3 button tooltips are `<legend>: <state>` (4′, 2⅔′, ROTARY ON, SLOW/FAST, selectors), both manuals', async ({
+  page,
+}) => {
+  await h.open(page);
+  await h.setMode(page, 'dual');
+  const tooltip = page.getByTestId('tooltip');
+  const tipOf = async (key: string, want: string) => {
+    await page.mouse.move(1, 1);
+    await h.ctl(page, key).hover();
+    await expect(tooltip, key).toHaveText(want);
+  };
+  // First run: INIT (§4.1), every toggle off, SLOW. The legends are the printed texts in the host-string spelling
+  // of the R-P3 examples (`4': on`); the speed button's printed legend is SLOW/FAST (DECISIONS.md, UI).
+  for (const [key, legend] of [
+    ['perc_4', "4'"],
+    ['perc_223', "2 2/3'"],
+    ['rot_on', 'ROTARY ON'],
+  ] as const) {
+    await tipOf(key, `${legend}: off`);
+    await h.ctl(page, key).click();
+    await h.expectPressed(page, key, true);
+    await tipOf(key, `${legend}: on`);
+  }
+  await tipOf('rot_fast', 'SLOW/FAST: SLOW');
+  await h.ctl(page, 'rot_fast').click();
+  await tipOf('rot_fast', 'SLOW/FAST: FAST');
+  for (const p of ['u', 'l']) {
+    for (const [i, legend] of ['I', 'II', 'III', 'DRAWBAR'].entries()) {
+      const key = `${p}_sel_${(i + 1) % 4}`;
+      await h.ctl(page, key).click();
+      await expect(h.ctl(page, key)).toHaveAttribute('aria-checked', 'true');
+      await tipOf(key, `${legend}: selected`);
+    }
+  }
+});
+
+test('R-P3 drawbar tooltips follow the current drawbar law of the Service overlay', async ({ page }) => {
+  await h.open(page);
+  await h.setMode(page, 'dual');
+  await h.setByKeys(page, 'u_8', 4, 'drawbar');
+  await h.setByKeys(page, 'l_4', 7, 'drawbar');
+  const tooltip = page.getByTestId('tooltip');
+  // R-P3: dB with one decimal and sign per the current law, i.e. −law × (8 − position).
+  for (const [law, upper, lower] of [
+    ['2.0', '-8.0', '-2.0'],
+    ['4.0', '-16.0', '-4.0'],
+    ['3.0', '-12.0', '-3.0'],
+  ] as const) {
+    await h.openSettings(page);
+    await page.getByTestId('settings-service').click();
+    const field = page.getByTestId('trim-input-trim_law');
+    await field.fill(law);
+    await page.keyboard.press('Enter');
+    await page.getByTestId('service-back').focus();
+    await expect(field).toHaveValue(`${law} dB/step`);
+    await h.closeOverlay(page);
+    await page.mouse.move(1, 1);
+    await h.ctl(page, 'u_8').hover();
+    await expect(tooltip).toHaveText(`Upper 8' 4 = ${upper} dB`);
+    await expect(h.ctl(page, 'l_4')).toHaveAttribute('aria-valuetext', `Lower 4' 7 = ${lower} dB`);
+  }
 });

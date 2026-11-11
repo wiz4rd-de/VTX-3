@@ -73,11 +73,33 @@ async function loadFile(page: Page, files: { name: string; text: string }[]): Pr
   await (await chooser).setFiles(files.map((f) => ({ name: f.name, mimeType: 'application/octet-stream', buffer: Buffer.from(f.text) })));
 }
 
+/**
+ * A web export is a download whose file name VCX3 proposes as the `download` attribute of the link it clicks
+ * (ui/src/bridge.ts); this records every proposed name. The browser may still adjust the name it suggests:
+ * WebKit on Linux replaces spaces with `_`. So the §4.5 export name is checked on the proposed name, and the
+ * browser's suggestion against that.
+ */
+async function recordExportNames(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __vcx3Exports: string[] };
+    w.__vcx3Exports = [];
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+      if (this.download) w.__vcx3Exports.push(this.download);
+      return click.call(this);
+    };
+  });
+}
+
 async function exportFile(page: Page, button: 'bank' | 'registration'): Promise<{ name: string; text: string }> {
   const download = page.waitForEvent('download');
   await page.getByTestId(`manager-export-${button}`).click();
   const d = await download;
-  return { name: d.suggestedFilename(), text: await h.readDownload(d) };
+  const names = await page.evaluate(() => (window as unknown as { __vcx3Exports: string[] }).__vcx3Exports);
+  const name = names[names.length - 1] ?? '';
+  const webkitLinux = page.context().browser()?.browserType().name() === 'webkit' && process.platform === 'linux';
+  expect(d.suggestedFilename(), "the browser's suggested file name").toBe(webkitLinux ? name.split(' ').join('_') : name);
+  return { name, text: await h.readDownload(d) };
 }
 
 async function dropFiles(page: Page, files: { name: string; text: string }[]): Promise<void> {
@@ -93,6 +115,7 @@ async function dropFiles(page: Page, files: { name: string; text: string }[]): P
 test('AC-F5.1 registration manager: files, rename, row drag, exports, a .wav, two dropped files, Cancel', async ({
   page,
 }) => {
+  await recordExportNames(page);
   await h.open(page);
   await h.selectSlot(page, 2);
   await expect(h.slotLabel(page)).toHaveText('2 JAZZ');
@@ -176,6 +199,16 @@ test('AC-F5.1 registration manager: files, rename, row drag, exports, a .wav, tw
   await h.openManager(page);
   await loadFile(page, [{ name: 'organ.wav', text: 'RIFF....WAVEfmt ' }]);
   await expect(page.getByTestId('manager-notice')).toHaveText('Not a VCX3 file: organ.wav');
+  // §5.4: a file name longer than 40 characters is shortened in the middle with `…`.
+  const longName = 'a-registration-file-name-longer-than-forty-characters.wav';
+  await loadFile(page, [{ name: longName, text: 'RIFF' }]);
+  await expect(page.getByTestId('manager-notice')).toHaveText(/^Not a VCX3 file: .*…/);
+  const shown = ((await page.getByTestId('manager-notice').textContent()) ?? '').slice('Not a VCX3 file: '.length);
+  const [head, tail, ...rest] = shown.split('…');
+  expect(rest, shown).toEqual([]);
+  expect(shown.length, shown).toBeLessThanOrEqual(40);
+  expect(longName.startsWith(head) && longName.endsWith(tail), shown).toBe(true);
+  expect(Math.abs(head.length - tail.length), `${shown}: cut in the middle`).toBeLessThanOrEqual(1);
 
   // Two files dropped: only the first is used, and the manager opens to show the result.
   await h.closeOverlay(page);

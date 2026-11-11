@@ -1,6 +1,6 @@
-// Web MIDI through the §10 double: AC-S3.3 (update rate), the §5.5 web device section and R-M1 (an input that
-// disappears releases the MIDI-held keys). Safari has no Web MIDI (§9.2); in WebKit these tests exercise the
-// page's code through the double, which stands in for the API.
+// Web MIDI through the §10 double: AC-S3.3 (update rate), the §5.5 web device section, F-3 by program change and
+// R-M1 (an input that disappears releases the MIDI-held keys). Safari has no Web MIDI (§9.2); in WebKit these
+// tests exercise the page's code through the double, which stands in for the API.
 import { expect, test } from '@playwright/test';
 import * as h from './helpers';
 
@@ -98,4 +98,32 @@ test('R-M1 web: notes from MIDI channels play with sample offsets and release cl
   await h.midiIn(page, [0x80, 60, 0]);
   await h.midiIn(page, [0x90, 64, 0]);
   await h.expectSilence(page);
+});
+
+test('F-3 web: a MIDI program change selects slot pc + 1, reloads the current slot, ignores 64–127 (both modes)', async ({
+  page,
+}) => {
+  await h.open(page);
+  await h.audioRunning(page);
+  await h.midiIn(page, [0xc0, 2]); // program change 2 on channel 1 (upper receive channel ALL)
+  await expect(h.slotLabel(page)).toHaveText('3 GOSPEL');
+  await expect(h.editedDot(page)).toHaveCount(0);
+  const u1 = await h.valueOf(page, 'u_1');
+  await h.setByKeys(page, 'u_1', u1 === 8 ? 7 : 8, 'drawbar');
+  await expect(h.editedDot(page)).toBeVisible();
+  await h.midiIn(page, [0xc0, 2]); // the current slot by program change reloads it, discarding the edit (F-3)
+  await expect(h.editedDot(page)).toHaveCount(0);
+  await h.expectValue(page, 'u_1', u1);
+  await h.midiIn(page, [0xc0, 64]); // 64–127 are ignored (R-M1)
+  await h.midiIn(page, [0xc0, 127]);
+  await page.waitForTimeout(300);
+  await expect(h.slotLabel(page)).toHaveText('3 GOSPEL');
+  await h.midiIn(page, [0xc0, 63]);
+  await expect(h.slotLabel(page)).toHaveText('64 INIT');
+
+  await h.setMode(page, 'dual');
+  await h.midiIn(page, [0xc1, 3]); // on the lower receive channel 2 (§4.2 default): handled as below in R-M1
+  await expect(h.slotLabel(page)).toHaveText('4 ROCK');
+  await h.midiIn(page, [0xc0, 0]);
+  await expect(h.slotLabel(page)).toHaveText('1 INIT');
 });

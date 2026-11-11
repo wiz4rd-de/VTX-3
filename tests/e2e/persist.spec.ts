@@ -84,13 +84,14 @@ test('F-7 web: saved 1 s after the last change, at least every 5 s while changes
   expect(await h.storedState(page), 'not saved before 1 s').toEqual(s0);
   await expect.poll(() => h.storedState(page), { timeout: 2500 }).not.toEqual(s0);
 
-  // Continuous changes every 400 ms: a save still happens within 5 s of the first change.
+  // Continuous changes every 400 ms: a save still happens within 5 s of the first change. Every press moves the
+  // value further up (≤ 16 steps from about 90), so whenever the save falls, the stored blob differs from s1.
   await page.waitForTimeout(1200);
   const s1 = await h.storedState(page);
   const t0 = Date.now();
   let savedAfter: number | null = null;
   for (let i = 0; i < 16 && savedAfter === null; i++) {
-    await page.keyboard.press(i % 2 === 0 ? 'ArrowUp' : 'ArrowDown');
+    await page.keyboard.press('ArrowUp');
     await page.waitForTimeout(400);
     if (JSON.stringify(await h.storedState(page)) !== JSON.stringify(s1)) savedAfter = Date.now() - t0;
   }
