@@ -4,7 +4,7 @@
 #pragma once
 
 #include <memory>
-#include <string>
+#include <string_view>
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_extra/juce_gui_extra.h>
@@ -22,7 +22,7 @@ public:
   void resized() override;
 
   // One JSON message to the UI.
-  void sendToUi(const std::string& json);
+  void sendToUi(std::string_view json);
   // A zoom percentage was selected in Settings (0 = Fit, which keeps the current size).
   void zoomSelected(int percent);
   // Sets the window to a scale (per mille) without treating it as a manual resize.

@@ -501,6 +501,180 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
 
 ## Plugin and standalone
 
+### Build
+- `plugin/CMakeLists.txt` carries the §9.3 `juce_add_plugin` block verbatim. JUCE itself drops AU on non-Apple
+  platforms, so the block needs no per-OS edits. macOS universal binaries come from
+  `-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"` (CI); local builds may use the host architecture. JUCE's
+  recommended config and warning flags are used, but not its LTO flags: LTO could inline core code across the
+  R-E14 flag boundary. Spec: §9.2, §9.3.
+- **The UI bundle from a clean checkout:** the build runs `npm ci` whenever `package.json` or
+  `package-lock.json` changes (stamp `node_modules/.package-lock.json`) and `npm run build` whenever a file under
+  `ui/` changes. This needs Node ≥ 22.12 and npm at build time. `-DVCX3_UI_DIST_DIR=<dir>` uses an already built
+  bundle instead, with no npm (e.g. a CI job that builds the UI once). `plugin/cmake/pack_ui.cmake` packs the
+  bundle into one zip (`file(ARCHIVE_CREATE)`, sorted paths, MTIME 0, and it fails on raster files, AC-SC3).
+  `juce_add_binary_data` embeds that zip: the bundle's file names carry content hashes, so they are not known when
+  CMake configures, but the zip's name is fixed. At run time the zip is unpacked once (`juce::ZipFile`) and
+  served by the `WebBrowserComponent` resource provider, with the MIME type taken from the extension. There is no
+  HTTP server and no file path. Spec: §9.4, R-L2.
+- **WebView2 SDK (Windows):** NuGet `Microsoft.Web.WebView2` **1.0.3485.44** (the version JUCE 9.0.5's
+  `FindWebView2` names), SHA-256 `bc09150b179246ac90189649b13be8e6b11b3ac200e817e18df106e1f3cf489e`. CMake
+  downloads it into `<build>/_deps/webview2/` at configure time and hands it to JUCE through
+  `JUCE_WEBVIEW2_PACKAGE_LOCATION`. The loader is static (`JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1`).
+  WebView2 keeps its user data in `%TEMP%\VCX3-WebView2`, because the host's folder may not be writable. Its
+  background is `--body`. Spec: R-L2, §9.2.
+- **pluginval:** **v1.0.4**, the latest stable release; the v2.0.0 betas are not used. `tools/run_pluginval.sh`
+  downloads the release zip into `.cache/pluginval/` (git-ignored) and checks its SHA-256 (macOS `3c4c533b…`,
+  Linux `c01c49d8…`, Windows `c08e61ce…`, pinned in full in the script). It then runs
+  `--strictness-level 5 --validate-in-process`. Spec: AC-PL1, R-L2 (pluginval is GPL-3: never committed or
+  linked).
+  - VST3 is validated from the build's artefacts.
+  - AU is validated from `~/Library/Audio/Plug-Ins/Components`, where hosts and `auval` find it
+    (`COPY_PLUGIN_AFTER_BUILD`).
+- **`vcx3_plugin_tests`** is a `juce_add_console_app` target that compiles the plugin sources, without a format
+  wrapper, together with Catch2 v3.9.1 (custom `main` with `ScopedJuceInitialiser_GUI`). It is discovered by
+  ctest with the prefix `plugin: `.
+  - Time is simulated: tests render blocks and call the 60 Hz timer body (`Processor::pump`) themselves, so
+    "within 2 s" means 2 s of rendered samples.
+  - On Linux the tests that create an editor are compiled out: WebKitGTK runs in a child process that a test
+    executable's own `main` cannot host.
+  - Spec: §13, AC-S3.1.
+
+### Host parameters, programs, state (§4.6, R-S1–R-S3)
+- The 32 parameters come from the core's parameter table:
+  - IDs are the bridge keys, with `juce::ParameterID` version hint 1; names are the legends; ranges and defaults
+    are the INIT values.
+  - Types are as §4.6: Bool for `perc_4`, `perc_223`, `rot_on`; Choice for `u_sel`, `l_sel`, `rot_fast`, with
+    the §4.6 choice names; Int for the rest.
+  - Every value string is `text::hostValue`: R-P3 for Int, `OFF`/`ON`, and the choice names. Drawbar strings
+    follow the current drawbar-law trim.
+  - **Host text entry:** first `text::parseTyped` (the panel's typed entry). If that fails, an exact value
+    string is accepted, because a host may write back a string it displayed. Bool and Choice parameters also
+    accept their strings case-insensitively, or the stored integer. Anything else keeps the current value (the
+    revert rule of R-U1).
+  - Spec: §4.6, R-P3, R-U1.
+- **Host writes:**
+  - A write may arrive on any thread. It is parked in one atomic slot per parameter (latest wins).
+  - `processBlock` forwards it with `postFromAudio(SetParam, Host)`. While no `processBlock` has run for
+    200 ms, the message-thread timer forwards it with `post()` instead (a host that sets parameters while
+    stopped).
+  - A write equal to the value both sides last agreed on is dropped. This is the "unchanged value has no effect"
+    rule of §4.6, and it also absorbs hosts that echo a reported value back.
+  - Spec: §4.6, R-E1.
+- **Core-originated changes** (panel, CC, program change, slot selection, file, state) are reported with
+  `setValueNotifyingHost` on the message thread, only when the parameter's value differs. That gives one
+  notification per changed parameter, and a snapshot or reload that changes nothing reports nothing.
+  - A thread-local guard stops the processor's own parameter listener from seeing the report, so nothing is
+    applied back to the core.
+  - `ParamChanged` events with source Host are never reported.
+  - Panel `GestureBegin`/`GestureEnd` events become `begin`/`endChangeGesture`, kept balanced per parameter.
+  - Spec: R-S3.
+- **`setStateInformation`** decodes the blob on the calling thread as well, so that host parameters and program
+  names follow at once: a host may read them right after loading. It uses `setValueNotifyingHost` on the message
+  thread and the raw `setValue` elsewhere. The core's events for the same load then change nothing.
+  - A blob longer than `StateBlob::kCapacity` is truncated, fails its CRC and resets (§4.7 unreadable).
+  - `getStateInformation` calls `idle()` first, so commands queued while audio is stopped are included.
+  - Spec: §4.7, R-D1, AC-PL3.
+- **Host programs:**
+  - `setCurrentProgram` (any thread) parks the index (latest wins) and `getCurrentProgram` returns it at once.
+    The selection enters as `SelectSlot` with source Host, so the core does nothing when it is the current slot.
+  - Program names and the current program follow `SlotName`/`CurrentSlot` events.
+    `updateHostDisplay(programChanged)` is sent at most once per timer tick.
+  - `changeProgramName` from the host is ignored: §4.3 allows no other way to rename.
+  - Spec: §4.6, F-3, §4.3.
+- **Audio:**
+  - Buses: no input, stereo output or mono (the left channel); extra channels are cleared.
+  - Output samples below `FLT_MIN` are flushed to 0, because hosts and pluginval reject subnormal output.
+    `ScopedNoDenormals` is not used, because FTZ/DAZ flags would change the core's arithmetic (R-E14).
+  - The tail is 0 s (keying is instantaneous).
+  - `setLatencySamples(latencySamples())` is called in the constructor and in `prepareToPlay`.
+  - Spec: §9.3, R-E1, R-E14.
+- **Build kind:** standalone or plugin follows the processor's `wrapperType`. `ConfigurePlatform` is posted in
+  the constructor and applied by `idle()` before anything else, so the plugin starts with keyboard play off.
+  Spec: §4.4, AC-K2.2.
+
+### Editor (§4.4, §5.1, §5.4, §5.6, R-K2, R-S3)
+- **Bridge connection:** the bridge marks the UI connected on `hello` and answers with the snapshot, which
+  carries the build kind and any pending notice.
+  - Every timer tick polls all events, then calls `Bridge::flush()` once (at most 60 Hz, batched).
+  - Closing the editor posts `ReleaseKeyboardKeys` and calls `uiDisconnected()`; the engine keeps running.
+  - A hidden web view is blanked and reloaded by JUCE (its default), and the reloaded page connects again with
+    `hello`.
+  - Spec: R-S3, §5.3, F-7, R-K2.
+- **Zoom:**
+  - The window opens at the saved window scale, or at the zoom percentage when no window scale has been saved.
+    Otherwise Fit applies the first-open rule against the primary display's user area, less 48 px for the title
+    bar or the host's frame. The chosen scale is then saved (`WindowScale`).
+  - A percentage selected in Settings resizes the editor at once and saves the scale.
+  - A resize by hand sets `WindowScale` from the width and selects Fit. A resize counts as "by hand" when it
+    does not come from the editor's own `setSize`, happens while the editor is showing, and stays within
+    700 × 240 … 2800 × 960. Teardown and hide resizes are therefore ignored; without this, quitting saved 50 %.
+  - The editor has no corner resizer, because the native web view would cover it. The host's frame, or the
+    standalone window, resizes the editor through a fixed-aspect constrainer.
+  - Spec: §4.4, §5.1.
+- **§5.6 fallback:** the web view counts as missing when the WebView2 runtime fails to start
+  (`areOptionsSupported` with the WebView2 backend), and on Linux when `libgtk-3.so.0` or
+  `libwebkit2gtk-4.1.so.0`/`-4.0.so.37` cannot be loaded. The editor then shows the §5.6 sentence verbatim in a
+  JUCE `Label`. Spec: §5.6.
+- **File dialogs** are native `FileChooser`s, launched asynchronously and starting in the user's Documents
+  folder (§14).
+  - Open: `*.vcx3;*.vcx3bank`. The message thread reads at most 1 MiB + 1 byte, so that the core itself rejects
+    a larger file, and hands the bytes to `Bridge::importFile`. A file that cannot be read goes to
+    `Bridge::fileReadError`.
+  - Save: proposes the core's export name and writes with `File::replaceWithData`. A failure raises "Could not
+    write ‹full path›". Cancel changes nothing.
+  - Spec: §5.4, F-5.
+
+### Standalone (§9.4, F-1, F-7, R-D2, §5.5)
+- **Own device holder:** the app has its own small holder (`AudioDeviceManager`, `AudioProcessorPlayer` and a
+  `PropertiesFile`) instead of `StandalonePluginHolder`. That holder reloads JUCE's own saved plugin state
+  (`filterState`), and its MIDI auto-open re-enables every device at each start.
+  - The properties file is JUCE's standard standalone one (`VCX3.settings` under
+    `~/Library/Application Support`, `%APPDATA%`, or `~/.config` on Linux). It holds the device setup
+    (`audioSetup`) and the identifiers of every MIDI input seen so far (`knownMidiInputs`).
+  - A MIDI input seen for the first time is enabled; the user's choices for known inputs are kept.
+  - Any key `filterState` is removed, so JUCE's state saving is off.
+  - Spec: §4.4, §9.4.
+- **MIDI devices:** when an enabled MIDI input disappears, or is switched off in the selector,
+  `ReleaseMidiKeys` is posted: switching an input off must not leave notes hanging. The list is watched with
+  `MidiDeviceListConnection`. Spec: R-M1.
+- **Settings "Audio/MIDI devices…"** opens JUCE's `AudioDeviceSelectorComponent` (output, rate, buffer, MIDI
+  inputs) in a non-modal dialog window titled "Audio/MIDI devices"; a second request brings it to the front.
+  - The status message "No audio output available." shows while there is no current device or it has no active
+    output channel. Everything else keeps working.
+  - Spec: §5.5, §5.3, §10.
+- **Window:** a `DocumentWindow` with a native title bar, minimise and close buttons, and the editor as its only
+  content. The editor's fixed-aspect limits apply to the content area inside the native frame
+  (`BorderedComponentBoundsConstrainer`). Close quits the app. Spec: §9.4, §5.1.
+- **F-1:** the processor is created and `state.bin` is loaded before the audio device starts, so MIDI works from
+  the first render.
+  - At most 64 KiB + 1 byte is read.
+  - A missing file means first run.
+  - A path that is not a regular file, or a read error, renames it to `state.bad` (replacing an older one) and
+    raises "State was reset.".
+  - Bytes that fail §4.7 are reset by the core with the notice, and the file is renamed to `state.bad`.
+  - A zero-length `state.bin` is the §4.7 zero-length blob: first-run state, no notice, not renamed.
+  - The notice reaches the UI through the bridge's "raised while no UI is connected" slot.
+  - Spec: F-1, §4.7, §5.3.
+- **F-7 save:**
+  - Timing: 1 s after the last `StateChanged`, or 5 s after the first unsaved one while changes continue. A
+    failed save counts as a new change, so retries follow the same 1 s / 5 s schedule.
+  - Write: a per-process temporary file `state.bin.tmp-<pid>` (two processes may save at once, §3), then a
+    rename over `state.bin`. A failure removes the temporary file and leaves `state.bin` untouched.
+  - Reason: the operating system's error text (`std::error_code` / `errno`).
+  - On failure the notice shows once when saving starts failing; the status message and the Settings line show
+    while it keeps failing and clear on the next success.
+  - Quit: the editor closes (keyboard notes released) and the audio device stops. Then `prepare()` plus
+    `idle()` apply every command still queued (a STORE in the last moment), and the state is saved.
+  - Spec: F-7, AC-F7.1.
+- **Test builds:** the CMake option `VCX3_STANDALONE_TEST_BUILD` (default: `VCX3_BUILD_TESTS`) enables two
+  environment variables; release builds (tests off) ignore both.
+  - `VCX3_STATE_DIR` (R-D2) holds `state.bin`, `state.bad` and `VCX3.settings`, so tests never touch the user's
+    files.
+  - `VCX3_LAUNCH_CHECK_MS=N` makes the app print the window, web-view, UI-connection and audio-device status to
+    stdout after N ms, quit through `JUCEApplication::quit()`, and print whether `state.bin` was written. The
+    launch check thus needs no OS permission: no UI scripting, no Apple Events, no screen capture.
+  - Spec: R-D2, KICKOFF "How to work" 5.3.
+
 ## Web build
 
 ## CI, licences, benchmarks

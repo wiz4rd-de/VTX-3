@@ -4,6 +4,7 @@
 
 #include <map>
 
+#include "panel/test_p_sync_hook.h"
 #include "plugin_support.h"
 #include "vcx3/state_codec.h"
 
@@ -41,14 +42,11 @@ struct EventLog {
   }
 };
 
-// Seed 1 random values for every registration field (AC-S1.1).
+// Seed 1 random values for every registration field: the shared AC-S1.1 definition of the core tests
+// (tests/panel/test_p_sync_hook.h), in §4.1 order = host parameter order.
 std::vector<int> randomRegistration() {
-  Lcg rng(1);
   std::vector<int> v;
-  for (int i = 0; i < vcx3::kNumRegistrationFields; ++i) {
-    const vcx3::ParamInfo& info = vcx3::paramInfo(vcx3::paramAt(i));
-    v.push_back(rng.range(info.min, info.max));
-  }
+  for (const auto& f : vcx3test::acs11::randomFields()) v.push_back(f.value);
   return v;
 }
 
@@ -57,6 +55,7 @@ std::vector<int> randomRegistration() {
 TEST_CASE("AC-S1.1 host path: the real AudioProcessor reaches the same core state as commands, one event per change",
           "[plugin]") {
   const std::vector<int> values = randomRegistration();
+  REQUIRE(values.size() == static_cast<std::size_t>(vcx3::kNumRegistrationFields));
   auto init = std::make_unique<vcx3::CoreState>();
   vcx3::firstRunState(*init, false);
 
@@ -75,6 +74,7 @@ TEST_CASE("AC-S1.1 host path: the real AudioProcessor reaches the same core stat
   runFor(viaHost, 0.1);
 
   CHECK(stateOf(viaHost) == stateOf(viaCommand));
+  CHECK(stateOf(viaHost) == vcx3test::acs11::expectedBlob(false));  // the plugin's first run: keyboard play off
   int changes = 0;
   for (int i = 0; i < vcx3::kNumRegistrationFields; ++i) {
     INFO("field " << i);
@@ -84,6 +84,7 @@ TEST_CASE("AC-S1.1 host path: the real AudioProcessor reaches the same core stat
     const bool changed = v != init->get(vcx3::paramAt(i));
     changes += changed ? 1 : 0;
     CHECK(log.count(i) == (changed ? 1 : 0));
+    CHECK(log.count(i) == vcx3test::acs11::expectedEvents(vcx3::paramAt(i)));
     CHECK(log.countHost(i) == (changed ? 1 : 0));
   }
   REQUIRE(changes > 0);

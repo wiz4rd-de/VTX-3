@@ -133,10 +133,11 @@ TEST_CASE("AC-S3.1 a UI that connects first receives the complete state, then ch
   // A CC from the host's MIDI reaches the UI as a param message (R-S3: within 100 ms).
   juce::AudioBuffer<float> buf(2, 512);
   juce::MidiBuffer midi;
-  midi.addEvent(juce::MidiMessage::controllerEvent(1, 18, 127), 0);
+  midi.addEvent(juce::MidiMessage::controllerEvent(1, 18, 64), 0);  // U3 8 -> 4 (INIT is 8)
   p.processBlock(buf, midi);
   p.pump();
-  CHECK(contains(ui, R"("field":"u_8")"));
+  CHECK(contains(ui, R"("field":"u_8","value":4)"));
+  CHECK(p.hostParams().currentInt(vcx3::index(Param::U3)) == 4);  // and to the host (R-S3)
 }
 
 TEST_CASE("AC-F1.1 a notice raised while no UI is connected is shown when the UI connects", "[plugin]") {

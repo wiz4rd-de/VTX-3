@@ -9,7 +9,9 @@ juce_add_console_app(vcx3_plugin_tests
 
 file(GLOB VCX3_PLUGIN_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
 target_sources(vcx3_plugin_tests PRIVATE ${VCX3_PLUGIN_TEST_SOURCES} ${VCX3_PLUGIN_SHARED_SOURCES})
-target_include_directories(vcx3_plugin_tests PRIVATE "${VCX3_PLUGIN_INCLUDE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}")
+# tests/ for the core tests' shared AC definitions (tests/panel/test_p_sync_hook.h).
+target_include_directories(vcx3_plugin_tests PRIVATE "${VCX3_PLUGIN_INCLUDE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}"
+                                                     "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(vcx3_plugin_tests PRIVATE ${VCX3_PLUGIN_DEFINITIONS})
 target_compile_features(vcx3_plugin_tests PRIVATE cxx_std_17)
 target_link_libraries(vcx3_plugin_tests

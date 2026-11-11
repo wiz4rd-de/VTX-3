@@ -94,7 +94,11 @@ void Editor::resized() {
   if (browser_ != nullptr) browser_->setBounds(getLocalBounds());
   fallback_.setBounds(getLocalBounds().reduced(16));
   if (applyingSize_) return;
-  // A resize by hand sets the scale directly and selects Fit (§4.4).
+  // A resize by hand sets the scale directly and selects Fit (§4.4). The constrainer keeps a resize by hand
+  // within the limits; anything else (a window being torn down or hidden) is not a choice of scale.
+  if (!isShowing() || getWidth() < zoom::kMinW || getHeight() < zoom::kMinH || getWidth() > zoom::kMaxW ||
+      getHeight() > zoom::kMaxH)
+    return;
   const int s = zoom::scaleForWidth(getWidth());
   if (s == scale_) return;
   scale_ = s;
@@ -103,7 +107,7 @@ void Editor::resized() {
     proc_.postCommand(vcx3::Command::setParam(vcx3::Param::Zoom, vcx3::kZoomFit));
 }
 
-void Editor::sendToUi(const std::string& json) {
+void Editor::sendToUi(std::string_view json) {
   if (browser_ != nullptr)
     browser_->emitEventIfBrowserIsVisible(kEventId, juce::var(juce::String::fromUTF8(json.data(), static_cast<int>(json.size()))));
 }

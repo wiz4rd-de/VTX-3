@@ -92,8 +92,9 @@ public:
   std::function<void(const vcx3::Event&)> onCoreEvent;
   std::function<void(const std::string&)> onUiMessage;
 
-  // Test probes.
+  // Probes (tests, the standalone's launch check).
   int hostWritesForwarded() const { return hostWritesForwarded_.load(); }
+  uint64_t blocksProcessed() const { return blocksProcessed_.load(); }
 
 private:
   // juce::Timer
@@ -102,7 +103,7 @@ private:
   void parameterValueChanged(int parameterIndex, float newValue) override;
   void parameterGestureChanged(int, bool) override {}
   // vcx3::BridgeHost
-  void sendToUi(const std::string& json) override;
+  void sendToUi(std::string_view json) override;
   void saveFile(const std::string& proposedName, const std::string& content) override;
   void openFileDialog() override;
   void openDeviceSettings() override;
@@ -141,6 +142,7 @@ private:
   std::vector<float> scratchL_, scratchR_;
   std::atomic<bool> processing_{false};
   std::atomic<uint32_t> lastProcessMs_{0};
+  std::atomic<uint64_t> blocksProcessed_{0};
   double rate_ = 48000.0;
   int maxBlock_ = 512;
 

@@ -84,17 +84,6 @@ void pumpIdle(vcx3plug::Processor& p, int times = 3);
 // The core's current state as a decoded blob (via getStateInformation).
 std::vector<uint8_t> stateOf(vcx3plug::Processor& p);
 
-// Simple deterministic generator (identical on every platform).
-struct Lcg {
-  uint32_t s;
-  explicit Lcg(uint32_t seed) : s(seed) {}
-  uint32_t next() {
-    s = s * 1664525u + 1013904223u;
-    return s >> 8;
-  }
-  int range(int lo, int hi) { return lo + static_cast<int>(next() % static_cast<uint32_t>(hi - lo + 1)); }
-};
-
 // A unique empty directory below the system temp folder.
 juce::File freshTempDir(const juce::String& name);
 

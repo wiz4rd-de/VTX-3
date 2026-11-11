@@ -111,8 +111,10 @@ set(VCX3_PLUGIN_SHARED_SOURCES
   )
 set(VCX3_PLUGIN_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
-# Test builds (VCX3_BUILD_TESTS) honour VCX3_STATE_DIR (R-D2); release builds ignore it.
-option(VCX3_STATE_DIR_FROM_ENV "Standalone reads its state directory from VCX3_STATE_DIR (test builds)"
+# Test builds (default: when VCX3_BUILD_TESTS is ON) honour two environment variables in the standalone;
+# release builds ignore both: VCX3_STATE_DIR (R-D2: the state directory, also holding the device settings
+# file) and VCX3_LAUNCH_CHECK_MS (log window/UI/audio status to stdout, then quit cleanly after N ms).
+option(VCX3_STANDALONE_TEST_BUILD "Standalone honours VCX3_STATE_DIR and VCX3_LAUNCH_CHECK_MS (test builds)"
        ${VCX3_BUILD_TESTS})
 
 # Compile definitions of every target that compiles the plugin sources.
@@ -122,7 +124,7 @@ set(VCX3_PLUGIN_DEFINITIONS
   JUCE_DISPLAY_SPLASH_SCREEN=0
   JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1
   JUCE_MODAL_LOOPS_PERMITTED=0
-  VCX3_STATE_DIR_FROM_ENV=$<BOOL:${VCX3_STATE_DIR_FROM_ENV}>
+  VCX3_STANDALONE_TEST_BUILD=$<BOOL:${VCX3_STANDALONE_TEST_BUILD}>
   $<$<PLATFORM_ID:Windows>:JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1>
   )
 set(VCX3_PLUGIN_JUCE_MODULES

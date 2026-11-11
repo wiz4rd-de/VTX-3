@@ -45,7 +45,7 @@ long processId() {
 }  // namespace
 
 fs::path stateDirectory() {
-#if VCX3_STATE_DIR_FROM_ENV
+#if VCX3_STANDALONE_TEST_BUILD
   const juce::String env = juce::SystemStats::getEnvironmentVariable("VCX3_STATE_DIR", {});
   if (env.isNotEmpty()) return fromJuce(env);
 #endif

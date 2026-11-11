@@ -9,6 +9,7 @@
 #include "plugin_support.h"
 
 using namespace vcx3plug;
+using vcx3plugtest::pumpIdle;
 
 TEST_CASE("Zoom (SPEC 4.4): percentage x 1400 x 480, fixed limits, Fit on first open", "[plugin][zoom]") {
   CHECK(zoom::sizeFor(1000).w == 1400);
@@ -92,7 +93,7 @@ TEST_CASE("R-K2 closing the editor releases computer-keyboard notes and leaves t
     p.processBlock(buf, midi);
     p.pump();
   }
-  CHECK_FALSE(buf.getMagnitude(0, 512) > 0.0f);  // released; the engine kept rendering
+  CHECK(buf.getMagnitude(0, 512) < 1.0e-4f);  // released (only filter tails remain); the engine kept rendering
   // MIDI still plays after the editor closed.
   midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
   p.processBlock(buf, midi);
@@ -104,3 +105,51 @@ TEST_CASE("R-K2 closing the editor releases computer-keyboard notes and leaves t
   }
   CHECK(peak > 0.001f);
 }
+
+#if !(JUCE_LINUX || JUCE_BSD)
+TEST_CASE("Zoom (SPEC 4.4): the editor applies a selected percentage, a manual resize selects Fit, reopen at last scale",
+          "[plugin][zoom]") {
+  Processor p(Processor::Kind::Plugin);
+  REQUIRE(p.coreValue(vcx3::Param::WindowScale) == 0);
+  {
+    std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditorAndMakeActive());
+    editor->addToDesktop(0);
+    editor->setVisible(true);
+    pumpIdle(p);
+    // First open with Fit: a 10 % step that fits the screen, recorded as the window scale.
+    const int first = p.coreValue(vcx3::Param::WindowScale);
+    CHECK(first >= 500);
+    CHECK(first % 100 == 0);
+    CHECK(editor->getWidth() == zoom::sizeFor(first).w);
+
+    // A percentage selected in Settings sets the size immediately.
+    p.handleUiMessage(R"({"t":"set","field":"zoom","value":120})");
+    pumpIdle(p);
+    CHECK(editor->getWidth() == 1680);
+    CHECK(editor->getHeight() == 576);
+    CHECK(p.coreValue(vcx3::Param::Zoom) == 120);
+    CHECK(p.coreValue(vcx3::Param::WindowScale) == 1200);
+
+    // Resizing by hand sets the scale directly and selects Fit.
+    editor->setSize(2100, 720);
+    pumpIdle(p);
+    CHECK(p.coreValue(vcx3::Param::WindowScale) == 1500);
+    CHECK(p.coreValue(vcx3::Param::Zoom) == vcx3::kZoomFit);
+
+    // Teardown sizes are not a choice of scale.
+    editor->setVisible(false);
+    editor->setSize(10, 10);
+    pumpIdle(p);
+    CHECK(p.coreValue(vcx3::Param::WindowScale) == 1500);
+  }
+  // The window reopens at its last scale (saved in state).
+  juce::MemoryBlock state;
+  p.getStateInformation(state);
+  Processor q(Processor::Kind::Plugin);
+  q.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  pumpIdle(q);
+  std::unique_ptr<juce::AudioProcessorEditor> reopened(q.createEditorAndMakeActive());
+  CHECK(reopened->getWidth() == 2100);
+  CHECK(reopened->getHeight() == 720);
+}
+#endif

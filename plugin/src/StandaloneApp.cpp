@@ -14,6 +14,9 @@ juce::JUCEApplicationBase* juce_CreateApplication();
 
 #include <juce_audio_plugin_client/detail/juce_CreatePluginFilter.h>
 
+#include <cstdio>
+
+#include "Editor.h"
 #include "Processor.h"
 #include "StateFile.h"
 #include "Zoom.h"
@@ -29,20 +32,39 @@ constexpr const char* kKnownMidiInputs = "knownMidiInputs";
 
 int64_t nowMs() { return static_cast<int64_t>(juce::Time::getMillisecondCounterHiRes()); }
 
+// The window shows only the editor. Its resize limits are the editor's (fixed aspect ratio, 700 x 240 ...
+// 2800 x 960 for the content, §5.1), applied to the content area inside the native frame.
 class MainWindow final : public juce::DocumentWindow {
 public:
   MainWindow() : DocumentWindow("VCX3", kBody, DocumentWindow::minimiseButton | DocumentWindow::closeButton) {
     setUsingNativeTitleBar(true);
-    constrainer_.setFixedAspectRatio(static_cast<double>(zoom::kCanvasW) / zoom::kCanvasH);
-    constrainer_.setSizeLimits(zoom::kMinW, zoom::kMinH, zoom::kMaxW, zoom::kMaxH);
+    constrainer_.window = this;
     setConstrainer(&constrainer_);
     setResizable(true, false);
+  }
+
+  void setEditor(juce::AudioProcessorEditor* e) {
+    constrainer_.editor = e;
+    setContentNonOwned(e, true);
   }
 
   void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
 
 private:
-  juce::ComponentBoundsConstrainer constrainer_;
+  struct ContentConstrainer final : juce::BorderedComponentBoundsConstrainer {
+    juce::ResizableWindow* window = nullptr;
+    juce::AudioProcessorEditor* editor = nullptr;
+    juce::ComponentBoundsConstrainer* getWrappedConstrainer() const override {
+      return editor != nullptr ? editor->getConstrainer() : nullptr;
+    }
+    juce::BorderSize<int> getAdditionalBorder() const override {
+      juce::BorderSize<int> frame;
+      if (auto* peer = window->getPeer())
+        if (const auto f = peer->getFrameSizeIfPresent()) frame = *f;
+      return frame.addedTo(window->getContentComponentBorder());
+    }
+  };
+  ContentConstrainer constrainer_;
 };
 
 class App final : public juce::JUCEApplication, private juce::ChangeListener {
@@ -88,10 +110,20 @@ public:
 
     window_ = std::make_unique<MainWindow>();
     editor_.reset(proc.createEditorAndMakeActive());
-    window_->setContentNonOwned(editor_.get(), true);
+    window_->setEditor(editor_.get());
     window_->centreWithSize(window_->getWidth(), window_->getHeight());
     window_->setVisible(true);
     editor_->grabKeyboardFocus();
+
+#if VCX3_STANDALONE_TEST_BUILD
+    // Test builds: VCX3_LAUNCH_CHECK_MS=N logs the window, UI and audio status after N ms, then quits
+    // cleanly (the launch check runs without any OS permission: no UI scripting, no screen capture).
+    const int checkMs = juce::SystemStats::getEnvironmentVariable("VCX3_LAUNCH_CHECK_MS", {}).getIntValue();
+    if (checkMs > 0) {
+      launchCheckDir_ = dir;
+      juce::Timer::callAfterDelay(checkMs, [this] { reportLaunchCheck(); });
+    }
+#endif
   }
 
   void shutdown() override {
@@ -117,11 +149,43 @@ public:
     processor_.reset();
     if (properties_ != nullptr) properties_->saveIfNeeded();
     properties_.reset();
+#if VCX3_STANDALONE_TEST_BUILD
+    if (!launchCheckDir_.empty()) {
+      std::error_code ec;
+      const auto size = std::filesystem::file_size(launchCheckDir_ / "state.bin", ec);
+      std::printf("launch-check: shutdown complete; state.bin %s (%lld bytes)\n", ec ? "missing" : "written",
+                  ec ? -1LL : static_cast<long long>(size));
+      std::fflush(stdout);
+    }
+#endif
   }
 
   void systemRequestedQuit() override { quit(); }
 
 private:
+#if VCX3_STANDALONE_TEST_BUILD
+  void reportLaunchCheck() {
+    const bool windowShown = window_ != nullptr && window_->isOnDesktop() && window_->isShowing();
+    const auto* ed = dynamic_cast<const Editor*>(editor_.get());
+    juce::AudioIODevice* dev = deviceManager_.getCurrentAudioDevice();
+    std::printf("launch-check: window shown=%d content=%dx%d web view=%d ui connected=%d\n", windowShown ? 1 : 0,
+                editor_ != nullptr ? editor_->getWidth() : 0, editor_ != nullptr ? editor_->getHeight() : 0,
+                ed != nullptr && ed->hasWebView() ? 1 : 0, processor_->bridge().connected() ? 1 : 0);
+    std::printf("launch-check: audio device=\"%s\" type=\"%s\" rate=%.0f block=%d outputs=%d blocks processed=%llu\n",
+                dev != nullptr ? dev->getName().toRawUTF8() : "",
+                dev != nullptr ? dev->getTypeName().toRawUTF8() : "", dev != nullptr ? dev->getCurrentSampleRate() : 0.0,
+                dev != nullptr ? dev->getCurrentBufferSizeSamples() : 0,
+                dev != nullptr ? dev->getActiveOutputChannels().countNumberOfSetBits() : 0,
+                static_cast<unsigned long long>(processor_->blocksProcessed()));
+    std::printf("launch-check: current slot=%d keyboard play=%d quitting\n", processor_->getCurrentProgram() + 1,
+                processor_->coreValue(vcx3::Param::KeyboardPlay));
+    std::fflush(stdout);
+    systemRequestedQuit();
+  }
+
+  std::filesystem::path launchCheckDir_;
+#endif
+
   // The JUCE standalone properties file (device settings, §4.4): the same file JUCE's own standalone app
   // uses; test builds with VCX3_STATE_DIR keep it in that directory so tests never touch the user's.
   void openProperties(const std::filesystem::path& stateDir) {
@@ -133,7 +197,7 @@ private:
     o.folderName = "~/.config";
 #endif
     juce::File file = o.getDefaultFile();
-#if VCX3_STATE_DIR_FROM_ENV
+#if VCX3_STANDALONE_TEST_BUILD
     if (juce::SystemStats::getEnvironmentVariable("VCX3_STATE_DIR", {}).isNotEmpty())
       file = juce::File(juce::String::fromUTF8(stateDir.u8string().c_str())).getChildFile("VCX3.settings");
 #else

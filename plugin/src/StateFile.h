@@ -13,7 +13,7 @@
 namespace vcx3plug {
 
 // R-D2: ~/Library/Application Support/VCX3 (macOS), %APPDATA%\VCX3 (Windows), ~/.config/VCX3 (Linux); test
-// builds (VCX3_STATE_DIR_FROM_ENV) use $VCX3_STATE_DIR when it is set.
+// builds (VCX3_STANDALONE_TEST_BUILD) use $VCX3_STATE_DIR when it is set.
 std::filesystem::path stateDirectory();
 
 class StateFile {

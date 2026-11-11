@@ -118,6 +118,7 @@ void Processor::renderInto(float* l, float* r, int n) {
 void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) {
   lastProcessMs_.store(juce::Time::getMillisecondCounter());
   processing_.store(true);
+  blocksProcessed_.fetch_add(1, std::memory_order_relaxed);
   const int n = buffer.getNumSamples();
   forwardHostWrites(true);
   for (const juce::MidiMessageMetadata m : midi)
@@ -289,6 +290,7 @@ void Processor::pump() {
   inst_->idle();
   Event e;
   while (inst_->pollEvent(e)) handleEvent(e);
+  bridge_->flush();  // everything queued this tick goes to the UI as one message or one batch (R-S3)
   if (programsDirty_.exchange(false)) updateHostDisplay(ChangeDetails().withProgramChanged(true));
   if (onPump) onPump();
 }
@@ -352,8 +354,8 @@ void Processor::editorClosed(Editor& e) {
   bridge_->uiDisconnected();
 }
 
-void Processor::sendToUi(const std::string& json) {
-  if (onUiMessage) onUiMessage(json);
+void Processor::sendToUi(std::string_view json) {
+  if (onUiMessage) onUiMessage(std::string(json));
   if (editor_ != nullptr) editor_->sendToUi(json);
 }
 
@@ -390,9 +392,9 @@ void Processor::importFromDisk(const juce::File& f) {
   const std::string name = f.getFileName().toStdString();
   juce::FileInputStream in(f);
   juce::MemoryBlock data;
-  if (in.openedOk()) in.readIntoMemoryBlock(data, static_cast<ssize_t>(vcx3::files::kMaxFileBytes + 1));
+  if (in.openedOk()) in.readIntoMemoryBlock(data, static_cast<juce::pointer_sized_int>(vcx3::files::kMaxFileBytes + 1));
   if (!in.openedOk() || in.getStatus().failed()) {
-    bridge_->notice(vcx3::text::couldNotRead(vcx3::text::shortenFileName(name)));
+    bridge_->fileReadError(name);  // the core raises "Could not read <file name>" (§5.4)
     return;
   }
   bridge_->importFile(name, static_cast<const uint8_t*>(data.getData()), data.getSize());
