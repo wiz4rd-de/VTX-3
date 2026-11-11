@@ -130,7 +130,7 @@ const ROW_2 = 330;
 export function panelSections(mode: Mode): PanelSection[] {
   const { master, tone, percussion, upper, lower, rotary } = BOXES;
   const mid = (b: Box) => b.x + b.w / 2;
-  const col = (b: Box, i: 0 | 1) => b.x + b.w * (i === 0 ? 0.26 : 0.74);
+  const col = (b: Box, i: 0 | 1) => b.x + b.w * (i === 0 ? 0.24 : 0.76);
   const dual = mode === 'dual';
   return [
     {
