@@ -77,7 +77,7 @@ AC-P1.1, AC-P2.1, AC-P3.1 (tooltips), AC-F3.1, AC-F4.1, AC-F5.1, AC-F6.1, AC-F8.
 `tools/check_licences.*`, `tools/bench`, README, `docs/LICENSES.md`. AC-L1.1, AC-L4.1/L5.1, AC-N1.1, AC-B1.
 
 ## S14 Final verification and report
-**Status: in progress** — S14a (web/UI: Playwright, AC-SC1 Linux baselines, §6 walkthrough) and S14b (native macOS, Linux in Docker, housekeeping); REPORT.md last.
+**Status: done** — S14a (web/UI: Playwright on macOS and in a Linux container, AC-SC1 Linux baselines, §6 walkthrough), S14b (native macOS, Linux in Docker, housekeeping), REPORT.md.
 Full suite + benchmarks; scripted Playwright walkthrough of every §6 flow in Single and Dual with inspected screenshots;
 standalone launch check (window, audio to default/null device, `state.bin`, clean quit); REPORT.md.
 
