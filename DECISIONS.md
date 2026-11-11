@@ -54,7 +54,10 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
     `windows-2022`, `ubuntu-24.04` (GitHub images, not pinnable by digest).
   - Docker: `ubuntu:24.04@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852` (the
     multi-platform index; its `linux/amd64` manifest is
-    `sha256:78d4744ead1f5b19b04d0df558ab182a5300903900755e515b2ca4d10eb2044d`) in `tools/linux-docker-check.sh`.
+    `sha256:78d4744ead1f5b19b04d0df558ab182a5300903900755e515b2ca4d10eb2044d`) in `tools/linux-docker-check.sh`;
+    `mcr.microsoft.com/playwright:v1.65.0-noble@sha256:6e3fb709361521eb27161606e6da6d2674e5e89fa16516cb37d6fdd91372273d`
+    (index; `linux/amd64` manifest `sha256:bc4fbb329a25287ed23e9216c97063646abdd1bf2da669a9895fa3e2078b2302`) in
+    `tests/e2e/linux-docker.sh` ("Web build", "Linux run in Docker (macOS)").
   - Spec: §14, KICKOFF "Setup".
 
 ## Engine (core/organ)
@@ -171,18 +174,20 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
 - Engine A determinism (R-E14): `tests/engine/test_a_determinism.cpp` hashes every fixed-filter output,
   (P) output, both M, PERC, CLICK and X of a Dual render with ramps, crossfades and a law-trim change; the
   hash is identical natively and under WASM. Spec: R-E14.
-- RETUNE: `CLICK_AMP_V` (`kClickAmpV`, D) 0.15 V -> 0.282 V. Why: R-E9 / AC-E9.1 require the mean peak-to-peak
+- RETUNE: `CLICK_AMP_V` (`kClickAmpV`, D) 0.15 V -> 0.271 V. Why: R-E9 / AC-E9.1 require the mean peak-to-peak
   of the first 200 bursts after `prepare()` at the output node (KC 127, OD 0, tone flat, rotary off, volume 127,
   48 kHz, one key-down per 100 ms) to be 0.60 V +- 0.02 V; with 0.15 V it measured 0.3554 V, because the
   overdrive stage (small-signal gain -1.818 at OD 0, compressing as the diodes conduct) and the decimator's
   band limit (the 4 f_s white noise is cut at f_s / 2) change the burst's peak-to-peak. The relation is found by
   injecting the captured X of the 0.15 V run, scaled, at the overdrive input (the chain after X is the real
-  engine): 0.270 V -> 0.578 V, 0.280 -> 0.596, 0.282 -> 0.5993, 0.283 -> 0.6011. The precedence rule asks for
-  the smallest change that passes; the orchestrator's brief asks for the centre: 0.282 V is the 3-digit value
-  nearest 0.600 V. Measured with the constant in place: 0.59934 V natively and under WASM. Only (D) constants
-  change; the AC-E9.1 level test now runs in the default suite (tag `[calibration]`, no longer hidden). The
-  Engine A determinism hash (which includes CLICK) was re-pinned to the retuned value (native = WASM).
-  Spec: R-E9, preface (precedence), AC-E9.1.
+  engine): 0.270 V -> 0.578 V, 0.280 -> 0.596, 0.282 -> 0.5993, 0.283 -> 0.6011. The precedence rule (KICKOFF,
+  preface) asks for the smallest change that passes, so the value is the smallest at 0.001 V resolution whose
+  mean, measured by the AC-E9.1 test with the constant in place, is >= 0.580 V: 0.271 V measures 0.580046 V,
+  0.270 V measures 0.578285 V (fails). An earlier value, 0.282 V (0.59934 V, the 3-digit value nearest the band
+  centre), was superseded in S14 because it was not the smallest change. Only (D) constants change; the
+  AC-E9.1 level test runs in the default suite (tag `[calibration]`). The Engine A determinism hash (which
+  includes CLICK) and the 16 AC-E1.3 golden hashes were re-pinned to 0.271 V; native arm64, x86_64 under
+  Rosetta, WASM and Linux GCC / clang agree. Spec: R-E9, preface (precedence), AC-E9.1.
 - Bit-exact speed-ups (S8, §9.1 / AC-N1.1; the benchmark load measured 9.24 % of real time on an Apple M4 Max
   before, 3.86 % after): every change keeps each sample's sequence of IEEE operations, so the rendered bits are
   unchanged (the AC-E1.3 goldens were computed before the changes and still match natively, under WASM, on
@@ -1170,17 +1175,19 @@ not conflicts: the (R) and (C) values are used as specified.
 Every `RETUNE:` entry above, collected here (KICKOFF: only (D) constants are retuned, by the smallest change
 that passes, and each with its old value, new value and reason).
 
-- **`CLICK_AMP_V`** (`kClickAmpV`, `core/organ/constants.h`, D, R-E9): **0.15 V -> 0.282 V**, the retune R-E9
+- **`CLICK_AMP_V`** (`kClickAmpV`, `core/organ/constants.h`, D, R-E9): **0.15 V -> 0.271 V**, the retune R-E9
   names as expected.
   - Reason: AC-E9.1 requires the mean peak-to-peak of the first 200 bursts after `prepare()` at the output node
     (KC 127, OD 0, tone flat, rotary off, volume 127, 48 kHz, one key-down per 100 ms) to be 0.60 V +- 0.02 V.
     With 0.15 V it measured 0.3554 V: the overdrive stage (small-signal gain -1.818 at OD 0, compressing as
     its diodes conduct) and the decimator's band limit (the 4 f_s white noise is cut at f_s / 2) change the
     burst's peak-to-peak.
-  - Choice: the relation was measured by injecting the captured X of the 0.15 V run, scaled, at the overdrive
-    input (0.270 V -> 0.578 V, 0.280 -> 0.596, 0.282 -> 0.5993, 0.283 -> 0.6011). The precedence rule asks
-    for the smallest change that passes; the orchestrator's brief asked for the centre of the band, so 0.282 V,
-    the 3-digit value nearest 0.600 V, was taken. Measured with it in place: 0.59934 V natively and under WASM.
+  - Choice: the smallest change that passes at 0.001 V resolution (KICKOFF, preface). Measured by the AC-E9.1
+    test with the constant in place: 0.270 V -> 0.578285 V (fails), **0.271 V -> 0.580046 V** (passes),
+    0.272 -> 0.581805, 0.273 -> 0.583563.
+  - Superseded: the S8 value 0.282 V (0.59934 V), the 3-digit value nearest the band centre, taken on the
+    orchestrator's first brief; replaced in S14 because it was not the smallest change.
   - Consequences: the AC-E9.1 level test runs in the default suite; the Engine A determinism hash (which
-    includes CLICK) was re-pinned (native = WASM). No other constant changed.
+    includes CLICK) and the 16 AC-E1.3 golden hashes were re-pinned; native arm64, x86_64 under Rosetta, WASM
+    and Linux GCC / clang give the same hashes. No other constant changed.
   - Full entry: "Engine (core/organ)", `RETUNE: CLICK_AMP_V`. Spec: R-E9, preface (precedence), AC-E9.1.
