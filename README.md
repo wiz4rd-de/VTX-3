@@ -29,8 +29,10 @@ All platforms:
 sudo apt-get install build-essential pkg-config cmake ninja-build git python3 \
   libasound2-dev libfreetype-dev libfontconfig1-dev \
   libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev \
-  libgtk-3-dev libwebkit2gtk-4.1-dev xvfb xauth
+  libgtk-3-dev libwebkit2gtk-4.1-dev xvfb xauth curl unzip
 ```
+
+(`curl` and `unzip` fetch and unpack pluginval in `tools/run_pluginval.sh`.)
 
 WASM tests and the web build (macOS and Linux): emsdk **6.0.13** in `~/emsdk` (or set `EMSDK` to its directory):
 
@@ -155,6 +157,24 @@ VCX3_E2E_PREVIEW=1 npx playwright test -c tests/e2e/playwright.config.ts   # aga
 
 The AC-SC1 screenshot baselines live per browser and OS in `tests/e2e/__screenshots__/`; SPEC §13.4 names
 Chromium on Linux. Results go to `test-results/`.
+
+## Linux tests in Docker (from macOS)
+
+```sh
+tools/linux-docker-check.sh                 # core build + full core ctest with GCC (the AC-E1.3 goldens on Linux)
+tools/linux-docker-check.sh core-clang      # the same with clang
+tools/linux-docker-check.sh plugin          # plugin build, plugin ctest and pluginval (VST3) under xvfb-run
+tools/linux-docker-check.sh all             # core, core-clang, plugin
+```
+
+The only way to check the Ubuntu criteria (AC-B1, the cross-OS AC-E1.3 hashes, AC-PL1 for the Linux VST3) on
+another OS before CI. The script runs the Ubuntu commands above in an `ubuntu:24.04` container (pinned by
+digest; `linux/amd64`, as the GitHub runners, which Docker Desktop on Apple silicon runs with Rosetta) with the
+README's packages, clang and Node.js 22, on a copy of the working tree without its ignored files (no host build
+directories). It needs Docker and network access (packages, Catch2, the JUCE submodule if
+`third_party/JUCE` is not checked out, npm, pluginval); `JOBS` sets the parallelism (default 8, capped by the
+container's memory) and the log goes to `build-linux-docker/`. Under emulation a full `all` run takes much longer
+than natively, and its benchmark numbers would mean nothing, so it runs no benchmark.
 
 ## Licence and branding checks
 
