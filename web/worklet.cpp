@@ -52,10 +52,12 @@ constexpr const char* kStatusNotSaved = "Changes will not be saved in this brows
 constexpr const char* kStatusNoAudio = "No audio output available.";                    // §5.6, §5.3
 
 // One piece of a Web MIDI message. Messages longer than kBytes (SysEx) travel as several consecutive pieces
-// with the same frame; the core's parser keeps its state across midi() calls (R-M2).
+// with the same frame; the core's parser keeps its state across midi() calls (R-M2). A piece with len 0 is a
+// release marker: "release every MIDI-held key" (an input disappeared, R-M1), kept in stream order so that it
+// can never overtake a note-on queued before it.
 struct MidiPiece {
   int64_t frame;   // context frame at which the bytes take effect
-  uint8_t len;     // 1..kBytes
+  uint8_t len;     // 1..kBytes; 0 = release marker
   static constexpr int kBytes = 7;
   uint8_t bytes[kBytes];
 };
@@ -119,6 +121,13 @@ bool processQuantum(int, const AudioSampleFrame*, int numOutputs, AudioSampleFra
   // MIDI due in this quantum, with its sample offset (late pieces at offset 0).
   const int64_t start = static_cast<int64_t>(vcx3_js_current_frame());
   while (const MidiPiece* p = w.midi.front()) {
+    if (p->len == 0) {
+      // Release marker: applied at the start of a block that no earlier piece falls into (postFromAudio stamps
+      // the block start), so every note queued before it is down first. A full list: retry next quantum.
+      if (p->frame > start || !w.instrument.postFromAudio(Command::simple(CommandType::ReleaseMidiKeys))) break;
+      w.midi.pop();
+      continue;
+    }
     if (p->frame >= start + n) break;
     w.instrument.midi(p->bytes, p->len, p->frame > start ? static_cast<int>(p->frame - start) : 0);
     w.midi.pop();
@@ -214,9 +223,17 @@ EMSCRIPTEN_KEEPALIVE int vcx3_web_tick() {
   return flags;
 }
 
-// R-M1: a MIDI input disappeared (or was unchecked): release every MIDI-held key on both manuals.
-EMSCRIPTEN_KEEPALIVE void vcx3_web_release_midi_keys() {
+// R-M1: a MIDI input disappeared (or was unchecked): release every MIDI-held key on both manuals. While audio
+// runs the release travels in the MIDI ring behind every message already queued (`audioRunning` 1); without
+// audio nothing is queued there and the command goes through the command queue (applied by idle()).
+EMSCRIPTEN_KEEPALIVE void vcx3_web_release_midi_keys(int audioRunning) {
   Web& w = *g_web;
+  if (audioRunning != 0) {
+    MidiPiece p{};
+    p.frame = w.lastMidiFrame;
+    p.len = 0;
+    if (w.midi.push(p)) return;
+  }
   if (!w.instrument.post(Command::simple(CommandType::ReleaseMidiKeys))) w.releaseMidiPending = true;
 }
 

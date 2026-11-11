@@ -543,7 +543,8 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   sends `midi_inputs`; the messages and their order are the §12 protocol unchanged. Core messages produced in one 60 Hz
   tick go out as one message, or as `{"t":"batch","m":[...]}` when there are several. Spec: §14, R-S3.
 - **Before the first gesture** (§5.6): the AudioContext is created at load and stays suspended (suspended explicitly
-  if the browser's autoplay policy started it); the audio worklet thread and the "vcx3" node are created while
+  whenever the browser's autoplay policy lets it run before the gesture — WebKit starts it by itself a moment after
+  construction); the audio worklet thread and the "vcx3" node are created while
   suspended. The core runs without audio (`Instrument::idle()` applies every command), so the panel shows the saved
   state; the UI keeps the LEDs dark, swallows the dismissing click or key and ignores early drops. The gesture calls
   `resume()` inside the event and requests Web MIDI. Spec: §5.6, F-1.
@@ -577,7 +578,10 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
 - **Schedule:** a `StateChanged` event marks a change; the save runs 1 s after the last change, at the latest 5 s
   after the first unsaved one; `visibilitychange` (hidden) and `pagehide` first pump the event queue, then save at once
   if anything is unsaved. Writes call `IDBTransaction.commit()` so a save started in `pagehide` is sent before the page
-  goes. Nothing is written before the first change. Spec: F-7.
+  goes. **Gap:** `beforeunload` triggers the same final save, because WebKit drops an IndexedDB write begun in
+  `pagehide` when the page reloads or closes (measured: the edit was lost on reload and on close) but completes one
+  begun in `beforeunload`; the handler never sets `returnValue`, so no prompt appears. Nothing is written before the
+  first change. Spec: F-7.
 - **Failures:** without IndexedDB the status "Changes will not be saved in this browser." shows from the first
   snapshot on and nothing is retried. A failing write raises the notice "Could not save state: ‹browser error text›"
   once when saving starts failing (§5.3 lists this notice with "the operating system's or browser's error text") and

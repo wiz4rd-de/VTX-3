@@ -68,6 +68,7 @@ test('AC-S3.2 after a reload every displayed value and LED equals the state befo
   await h.setByKeys(page, 'g_volume', 91, 'knob');
   await h.ctl(page, 'u_sel_2').click();
   await h.ctl(page, 'l_sel_3').click();
+  await expect(h.ctl(page, 'l_sel_3')).toHaveAttribute('aria-checked', 'true');
   for (const t of ['perc_4', 'rot_on', 'rot_fast']) {
     const was = await h.ctl(page, t).getAttribute('aria-pressed');
     await h.ctl(page, t).click();

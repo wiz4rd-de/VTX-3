@@ -38,7 +38,7 @@ const NO_CONTEXT_RATE = 48000;
  * @property {() => number} _vcx3_web_save_state
  * @property {(ptr: number, len: number) => void} _vcx3_web_ui_message
  * @property {() => number} _vcx3_web_tick
- * @property {() => void} _vcx3_web_release_midi_keys
+ * @property {(audioRunning: number) => void} _vcx3_web_release_midi_keys
  * @property {(kind: number, active: number) => void} _vcx3_web_set_status
  * @property {(ptr: number, len: number) => void} _vcx3_web_save_failed
  * @property {() => number} _vcx3_web_midi_data
@@ -165,6 +165,9 @@ export async function loadEngine() {
     if (document.visibilityState === 'hidden') finalSave();
   });
   window.addEventListener('pagehide', finalSave);
+  // Also when leaving starts: WebKit drops an IndexedDB write begun in pagehide when the page reloads or
+  // closes, but completes one begun in beforeunload (no prompt: returnValue is never set).
+  window.addEventListener('beforeunload', finalSave);
 
   // --- Audio ---------------------------------------------------------------------------------------------------
   let audioFailed = ctx === null;
@@ -172,7 +175,11 @@ export async function loadEngine() {
   let startTimedOut = false;
   let noAudioShown = false;
   const updateAudioStatus = () => {
-    if (!gesture) return;
+    if (!gesture) {
+      // Audio starts with the gesture (§5.6), also where the autoplay policy lets the context run earlier.
+      if (ctx && ctx.state === 'running') void ctx.suspend();
+      return;
+    }
     const running = !audioFailed && ctx !== null && ctx.state === 'running';
     const show = audioFailed || (!running && startTimedOut);
     if (show !== noAudioShown) {
@@ -226,7 +233,7 @@ export async function loadEngine() {
       core.HEAPU8.set(bytes.subarray(0, len), midiPtr);
       core._vcx3_web_midi(frame, len);
     },
-    releaseKeys: () => core._vcx3_web_release_midi_keys(),
+    releaseKeys: () => core._vcx3_web_release_midi_keys(audioRunning() ? 1 : 0),
     saveUnchecked: (ids) => {
       if (db) write(db, KEY_DEVICES, ids).catch(() => {});
     },

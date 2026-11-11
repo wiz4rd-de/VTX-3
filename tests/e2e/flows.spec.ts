@@ -213,6 +213,7 @@ test('AC-F6.1 Dual → Single → Dual releases the lower keys, keeps upper keys
   await expect(page.getByTestId('section-lower')).toContainText('LOWER');
   await h.setByKeys(page, 'l_16', 5, 'drawbar');
   await h.ctl(page, 'l_sel_1').click();
+  await expect(h.ctl(page, 'l_sel_1')).toHaveAttribute('aria-checked', 'true');
   const lower = async () =>
     Object.fromEntries(Object.entries(await h.panelSnapshot(page)).filter(([k]) => k.startsWith('ctl-l_')));
   const lowerBefore = await lower();
@@ -273,6 +274,7 @@ test('AC-F8.1 Service: high rotor slow rate 1.50, 9, abc; Reset; CLEAN; values s
   await h.reload(page);
   await h.openSettings(page);
   await page.getByTestId('settings-service').click();
+  await page.getByTestId('service-back').focus(); // the first field has focus on open and shows its typed text
   await expect(page.getByTestId('trim-input-trim_slow_high')).toHaveValue('1.50 Hz');
   await expect(page.getByTestId('trim-input-trim_slow_low')).toHaveValue('0.70 Hz');
   await page.getByTestId('service-reset-all').click();
