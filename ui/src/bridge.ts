@@ -1,18 +1,20 @@
-// All host communication of the UI. A Transport carries protocol messages (protocol.ts) between the UI and its
-// host: JUCE's native integration on desktop, the AudioWorkletNode's MessagePort on the web. The Bridge implements
-// UiActions by sending messages and writes the Store only from messages it receives (R-S3).
+// All host communication of the UI (docs/ARCHITECTURE.md §12). A Transport carries protocol messages — one JSON
+// string each — between the UI and its host: JUCE's native integration on desktop, a MessagePort supplied by the
+// web page (the AudioWorkletNode's port, or the page's own channel in front of it) on the web. The Bridge
+// implements UiActions by sending messages and writes the Store only from messages it receives (R-S3).
 
 import type { UiActions } from './actions';
-import type { MidiInput, Store } from './store.svelte';
+import type { Store } from './store.svelte';
 import type { HostMessage, UiMessage } from './protocol';
-import { base64ToBytes, bytesToBase64, decode } from './protocol';
+import { JUCE_EVENT, bytesToBase64, decode, encode } from './protocol';
 import { SELECTOR_CHOICES } from './model';
+import { middleEllipsis } from './text';
 
-/** A bidirectional message channel. Messages are plain JSON-compatible objects. */
+/** A bidirectional channel of JSON strings. */
 export interface Transport {
-  send(msg: object): void;
-  /** Registers the handler for incoming messages; returns a function that removes it. */
-  listen(handler: (msg: unknown) => void): () => void;
+  send(json: string): void;
+  /** Registers the handler for incoming payloads; returns a function that removes it. */
+  listen(handler: (payload: unknown) => void): () => void;
 }
 
 /** The parts of JUCE's WebBrowserComponent native integration (`window.__JUCE__.backend`) that are used. */
@@ -34,28 +36,26 @@ declare global {
 }
 
 /**
- * Desktop transport (standalone and plugin editor): JUCE native-integration events. The native side registers a
- * listener for `toNative` with `WebBrowserComponent::Options::withEventListener` and sends with
- * `emitEventIfBrowserIsVisible(toUi, …)`.
+ * Desktop transport (standalone and plugin editor): UI → native `emitEvent("vcx3", json)`; native → UI
+ * `emitEventIfBrowserIsVisible("vcx3", json)` (§12 "Transport").
  */
 export class JuceTransport implements Transport {
   constructor(
     private readonly backend: JuceBackend,
-    private readonly toNative: string,
-    private readonly toUi: string,
+    private readonly eventId: string = JUCE_EVENT,
   ) {}
 
-  send(msg: object): void {
-    this.backend.emitEvent(this.toNative, msg);
+  send(json: string): void {
+    this.backend.emitEvent(this.eventId, json);
   }
 
-  listen(handler: (msg: unknown) => void): () => void {
-    const token = this.backend.addEventListener(this.toUi, (payload) => handler(payload));
+  listen(handler: (payload: unknown) => void): () => void {
+    const token = this.backend.addEventListener(this.eventId, (payload) => handler(payload));
     return () => this.backend.removeEventListener(token);
   }
 }
 
-/** The MessagePort surface used (an AudioWorkletNode's `port`, or one end of a MessageChannel). */
+/** The MessagePort surface used. */
 export interface PortLike {
   postMessage(msg: unknown): void;
   addEventListener(type: 'message', fn: (e: MessageEvent) => void): void;
@@ -63,15 +63,15 @@ export interface PortLike {
   start?(): void;
 }
 
-/** Web transport: the MessagePort supplied by the web layer (the engine runs as WASM in an AudioWorklet). */
+/** Web transport: `port.postMessage(json)` in both directions (§12 "Transport"). */
 export class PortTransport implements Transport {
   constructor(private readonly port: PortLike) {}
 
-  send(msg: object): void {
-    this.port.postMessage(msg);
+  send(json: string): void {
+    this.port.postMessage(json);
   }
 
-  listen(handler: (msg: unknown) => void): () => void {
+  listen(handler: (payload: unknown) => void): () => void {
     const fn = (e: MessageEvent) => handler(e.data);
     this.port.addEventListener('message', fn);
     this.port.start?.();
@@ -81,13 +81,10 @@ export class PortTransport implements Transport {
 
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Web-only services of the page that hosts the worklet (§5.5 device section, §5.6 start gesture). */
+/** Web-only page service outside the protocol (§5.6). */
 export interface WebServices {
   /** The first user gesture: start audio and request Web MIDI. */
   start(): void;
-  /** Web MIDI availability and inputs; called on subscribe and on every change (plug, unplug, toggle). */
-  onMidi(fn: (available: boolean, inputs: MidiInput[]) => void): () => void;
-  setMidiInput(id: string, enabled: boolean): void;
 }
 
 export type Platform = 'desktop' | 'web';
@@ -97,7 +94,6 @@ const MAX_FILE_BYTES = 1024 * 1024;
 
 export class Bridge implements UiActions {
   private unlisten: (() => void) | null = null;
-  private unMidi: (() => void) | null = null;
 
   constructor(
     private readonly st: Store,
@@ -106,36 +102,43 @@ export class Bridge implements UiActions {
     private readonly web?: WebServices,
   ) {}
 
-  /** Starts listening and asks for the snapshot (R-S3: the UI shows nothing before it arrives). */
+  /** Starts listening and says hello; the core answers with the snapshot, before which nothing shows (R-S3). */
   connect(): void {
-    this.unlisten = this.transport.listen((raw) => {
-      const msg = decode(raw);
-      if (msg) this.apply(msg);
+    this.unlisten = this.transport.listen((payload) => {
+      for (const msg of decode(payload)) this.apply(msg);
     });
-    if (this.web) this.unMidi = this.web.onMidi((available, inputs) => this.st.setMidi(available, inputs));
-    this.send({ t: 'hello' });
+    this.send({ t: 'hello', v: 1 });
   }
 
   disconnect(): void {
     this.unlisten?.();
-    this.unMidi?.();
-    this.unlisten = this.unMidi = null;
+    this.unlisten = null;
   }
 
   private send(msg: UiMessage): void {
-    this.transport.send(msg);
+    this.transport.send(encode(msg));
   }
 
-  /** Applies one message from the core. Incremental changes before the first snapshot are dropped. */
+  private applyParam(field: string, p: { value: number; display: string; typed: string; buttons?: string[] }): void {
+    const st = this.st;
+    st.setDisplay(field, p.display);
+    st.setShown(field, p.typed);
+    if (p.buttons) p.buttons.slice(0, SELECTOR_CHOICES.length).forEach((b, i) => st.setDisplay(`${field}#${i}`, b));
+    st.setValue(field, p.value);
+  }
+
+  /** Applies one message. Changes that arrive before the first snapshot are dropped (it supersedes them). */
   apply(msg: HostMessage): void {
     const st = this.st;
     if (msg.t === 'snapshot') {
       const values: Record<string, number> = {};
       const displays: Record<string, string> = {};
       const shown: Record<string, string> = {};
-      for (const p of msg.params) {
-        values[p.k] = p.v;
-        this.collectStrings(p, displays, shown);
+      for (const [field, p] of Object.entries(msg.params)) {
+        values[field] = p.value;
+        displays[field] = p.display;
+        shown[field] = p.typed;
+        p.buttons?.slice(0, SELECTOR_CHOICES.length).forEach((b, i) => (displays[`${field}#${i}`] = b));
       }
       st.applySnapshot({
         build: msg.platform,
@@ -143,83 +146,75 @@ export class Bridge implements UiActions {
         displays,
         shown,
         slot: msg.slot,
-        name: msg.name,
+        name: msg.panel_name,
         edited: msg.edited,
-        names: msg.names,
+        names: msg.slots,
         notice: msg.notice ?? null,
-        status: Object.fromEntries((msg.status ?? []).map((s) => [s.kind, s.s])),
+        status: msg.status,
       });
+      return;
+    }
+    if (msg.t === 'midi_inputs') {
+      st.setMidi(msg.available, msg.inputs); // from the web page, independent of the core's snapshot
       return;
     }
     if (!st.connected) return;
     switch (msg.t) {
-      case 'param': {
-        const displays: Record<string, string> = {};
-        const shown: Record<string, string> = {};
-        this.collectStrings(msg, displays, shown);
-        for (const [k, d] of Object.entries(displays)) st.setDisplay(k, d);
-        for (const [k, d] of Object.entries(shown)) st.setShown(k, d);
-        st.setValue(msg.k, msg.v);
+      case 'param':
+        this.applyParam(msg.field, msg);
         break;
-      }
       case 'edited':
-        st.setPanel({ edited: msg.v });
+        st.setPanel({ edited: msg.value });
         break;
       case 'slot':
-        st.setPanel({ slot: msg.v });
+        st.setPanel({ slot: msg.slot });
         break;
-      case 'name':
-        st.setPanel({ name: msg.s });
+      case 'panel_name':
+        st.setPanel({ name: msg.name });
         break;
       case 'slot_name':
-        st.setSlotName(msg.slot, msg.s);
+        st.setSlotName(msg.slot, msg.name);
         break;
       case 'notice':
-        st.showNotice(msg.s);
+        st.showNotice(msg.text);
         break;
       case 'status':
-        st.setStatus(msg.kind, msg.active ? msg.s : null);
+        st.setStatusList(msg.items);
         break;
       case 'download':
-        download(msg.name, base64ToBytes(msg.data));
+        download(msg.name, msg.text);
         break;
     }
-  }
-
-  private collectStrings(p: { k: string; d?: string; shown?: string; buttons?: string[] }, d: Record<string, string>, s: Record<string, string>): void {
-    if (p.d !== undefined) d[p.k] = p.d;
-    if (p.shown !== undefined) s[p.k] = p.shown;
-    if (p.buttons) p.buttons.slice(0, SELECTOR_CHOICES.length).forEach((b, i) => (d[`${p.k}#${i}`] = b));
   }
 
   // UiActions ----------------------------------------------------------------------------------------------------
 
   setParam(key: string, value: number): void {
-    this.send({ t: 'set', k: key, v: value });
+    this.send({ t: 'set', field: key, value });
   }
 
   setParamText(key: string, text: string): void {
-    this.send({ t: 'text', k: key, s: text });
+    this.send({ t: 'type', field: key, text });
   }
 
   beginGesture(key: string): void {
-    this.send({ t: 'gesture', k: key, on: true });
+    this.send({ t: 'gesture', field: key, phase: 'begin' });
   }
 
   endGesture(key: string): void {
-    this.send({ t: 'gesture', k: key, on: false });
+    this.send({ t: 'gesture', field: key, phase: 'end' });
   }
 
   prevSlot(): void {
-    this.send({ t: 'prev' });
+    this.send({ t: 'prev_slot' });
   }
 
   nextSlot(): void {
-    this.send({ t: 'next' });
+    this.send({ t: 'next_slot' });
   }
 
   selectSlot(slot: number): void {
-    this.send({ t: 'select', slot });
+    this.send({ t: 'select_slot', slot });
   }
 
   store(): void {
@@ -231,11 +226,11 @@ export class Bridge implements UiActions {
   }
 
   rename(slot: number, text: string): void {
-    this.send({ t: 'rename', slot, s: text });
+    this.send({ t: 'rename', slot, text });
   }
 
   copySlot(from: number, to: number): void {
-    if (from !== to) this.send({ t: 'copy', from, to });
+    if (from !== to) this.send({ t: 'copy_slot', from, to }); // dropping a row onto itself does nothing
   }
 
   loadFile(): void {
@@ -260,20 +255,21 @@ export class Bridge implements UiActions {
       .arrayBuffer()
       .then(
         (buf) => this.send({ t: 'import', name, data: bytesToBase64(new Uint8Array(buf)) }),
-        () => this.send({ t: 'read_error', name }),
+        // The bytes never reach the core, so the notice is raised here (§5.4 "Could not read ‹file name›").
+        () => this.st.showNotice(`Could not read ${middleEllipsis(name, 40)}`),
       );
   }
 
   exportBank(): void {
-    this.send({ t: 'export_bank' });
+    this.send({ t: 'export', what: 'bank' });
   }
 
   exportRegistration(): void {
-    this.send({ t: 'export_registration' });
+    this.send({ t: 'export', what: 'registration' });
   }
 
   resetTrim(key: string): void {
-    this.send({ t: 'reset_trim', k: key });
+    this.send({ t: 'reset_trim', field: key });
   }
 
   resetAllTrims(): void {
@@ -285,15 +281,19 @@ export class Bridge implements UiActions {
   }
 
   setMidiInput(id: string, enabled: boolean): void {
-    this.web?.setMidiInput(id, enabled);
+    this.send({ t: 'midi_enable', id, enabled });
   }
 
   noteOn(note: number): void {
-    this.send({ t: 'note', note, on: true });
+    this.send({ t: 'key', note, on: true });
   }
 
   noteOff(note: number): void {
-    this.send({ t: 'note', note, on: false });
+    this.send({ t: 'key', note, on: false });
+  }
+
+  releaseKeys(): void {
+    this.send({ t: 'release_keys' });
   }
 
   footswitch(): void {
@@ -306,9 +306,9 @@ export class Bridge implements UiActions {
   }
 }
 
-/** Web export: the file is offered as a download (§5.4). */
-function download(name: string, bytes: Uint8Array): void {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/octet-stream' }));
+/** Web export: the core's file text is offered as a download (§5.4). */
+function download(name: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;

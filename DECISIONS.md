@@ -116,11 +116,33 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   notice exists at a time and renders in the manager while it is open, otherwise in the bar; status messages show in the
   bar only when no notice shows, in §5.3 order; the Settings status line shows the "Could not save state" status.
 - File drops: only the first file; ignored before the web start gesture; the manager opens first. The file's bytes go to
-  the core; a file over 1 MiB is sent truncated to 1 MiB + 1 byte so the core rejects it with its own notice without the
-  UI parsing anything. Web Load file… uses a file input (Cancel fires nothing); web exports arrive as a download message.
+  the core (`import`, base64); a file over 1 MiB is sent truncated to 1 MiB + 1 byte so the core rejects it with its own
+  notice without the UI parsing anything. Web Load file… uses a file input (Cancel fires nothing); web exports arrive as
+  a `download` message whose text the UI saves.
 - Web MIDI device names longer than 40 characters are shortened in the middle; the full name is the checkbox's ARIA
   name and the label's tooltip. With Web MIDI available but no inputs the section shows its heading and no rows.
   Spec: §5.5, §8.
+
+### Bridge (docs/ARCHITECTURE.md §12)
+- `ui/src/bridge.ts` holds the `Transport` interface (`send(json)`, `listen(handler)`), `JuceTransport` (desktop:
+  `window.__JUCE__.backend.emitEvent("vcx3", json)` / listener on `"vcx3"`) and `PortTransport` (web:
+  `port.postMessage(json)` both ways), and the `Bridge`, which implements every UI action as one §12 message and writes
+  the store only from decoded messages. `ui/src/protocol.ts` is the only module that knows message shapes; it accepts
+  JSON strings or parsed objects and `{"t":"batch","m":[...]}`, and drops malformed messages. Messages other than
+  `snapshot` (and the page's `midi_inputs`) are ignored until the first snapshot. Spec: R-S3, §9.4.
+- Web MIDI (`midi_inputs` in, `midi_enable` out) travels over the same transport; the page answers it, so the port the
+  page hands to the UI must reach both the page and the worklet (e.g. a MessageChannel the page forwards).
+- **Web page seam (not in §12):** `ui/src/main.ts` mounts the desktop UI when `window.__JUCE__` exists; otherwise it runs
+  the §5.6 environment checks and then imports the page's engine module `vcx3-web.js` (served next to `index.html`,
+  i.e. built into `ui/public/` by the web slice), whose `loadEngine()` resolves to `{ port, services: { start() } }`
+  (`start` runs on the dismissing gesture: resume audio, request Web MIDI). A missing module or a rejected
+  `loadEngine()` shows the WebAssembly problem screen; a rejection with `WebProblem` shows its own text.
+- Bulk releases (blur, play off, text focus, page hide) send one `release_keys` when computer-keyboard keys are held;
+  single key-ups send `key … on:false` with the note stored at key-down.
+- **Gap:** §12 has no message for a file the page could not read (the bytes never reach the core). The UI then shows
+  the notice "Could not read ‹file name›" itself, with the same 40-character middle shortening. Spec: §5.4.
+- Type-in fields pre-fill with the core's `typed` text; Service fields show `display` (`0.70 Hz`) and switch to `typed`
+  (`0.70`) while focused.
 
 ### Web start card and problem screens (§5.6)
 - The card covers the window; it is dismissed by a click (the full pointer-down/up/click sequence is swallowed) or by a

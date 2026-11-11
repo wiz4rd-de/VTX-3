@@ -1,8 +1,9 @@
 <script lang="ts">
-  // One Service trim (§5.5): a number field showing the core's "Shown as" text, with Reset. Enter or leaving the
-  // field sends the typed text; the core rounds it to the step and clamps it, or ignores a non-number, and the
-  // field shows the core's text again (so a non-number reverts). Up / Down change it by one step; Esc closes.
-  import { untrack } from 'svelte';
+  // One Service trim (§5.5): a number field showing the core's "Shown as" text (`0.70 Hz`), with Reset. While
+  // focused it shows the core's type-in text (`0.70`). Enter or leaving the field sends what was typed; the core
+  // rounds it to the step and clamps it, or ignores a non-number, and the field shows the core's text again (so a
+  // non-number reverts). Up / Down change it by one step; Esc closes the overlay.
+  import { tick, untrack } from 'svelte';
   import type { TrimInfo } from '../model';
   import { clamp } from '../model';
   import { useApp } from '../ctx';
@@ -11,14 +12,24 @@
   const { store, ui, actions, inflight } = useApp();
   const trim = untrack(() => t);
 
-  const shownText = $derived(store.displays[trim.id] ?? '');
-  let editing = $state(false);
+  let input = $state<HTMLInputElement>();
+  let focused = $state(false);
+  let dirty = $state(false);
   let text = $state('');
 
+  const shown = $derived(
+    dirty ? text : focused ? store.shown[trim.id] || store.displays[trim.id] || '' : (store.displays[trim.id] ?? ''),
+  );
+
+  async function selectAll() {
+    await tick();
+    input?.select();
+  }
+
   function commit() {
-    if (!editing) return;
-    editing = false;
-    if (text !== shownText) actions.setParamText(trim.id, text);
+    if (!dirty) return;
+    dirty = false;
+    actions.setParamText(trim.id, text);
   }
 
   function step(delta: number) {
@@ -33,14 +44,16 @@
     if (e.key === 'Enter') {
       e.preventDefault();
       commit();
+      void selectAll();
     } else if (e.key === 'Escape') {
       e.preventDefault();
-      editing = false;
+      dirty = false;
       ui.close();
     } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.altKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
-      editing = false;
+      dirty = false;
       step(e.key === 'ArrowUp' ? 1 : -1);
+      void selectAll();
     }
   }
 </script>
@@ -48,19 +61,27 @@
 <div class="row" data-testid={`trim-${trim.id}`}>
   <label for={`trim-input-${trim.id}`}>{trim.label}</label>
   <input
+    bind:this={input}
     id={`trim-input-${trim.id}`}
     type="text"
     inputmode="decimal"
     spellcheck="false"
     autocomplete="off"
     data-testid={`trim-input-${trim.id}`}
-    value={editing ? text : shownText}
+    value={shown}
+    onfocus={() => {
+      focused = true;
+      void selectAll();
+    }}
     oninput={(e) => {
       text = e.currentTarget.value;
-      editing = true;
+      dirty = true;
     }}
     onkeydown={keydown}
-    onblur={commit}
+    onblur={() => {
+      commit();
+      focused = false;
+    }}
   />
   <button
     type="button"

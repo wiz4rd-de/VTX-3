@@ -1,13 +1,12 @@
 // Dev/screenshot harness: the real UI bundle sources mounted against the test-only fake core. Query parameters:
 //   build=standalone|plugin|web   mode=single|dual   demo=1 (named bank, varied registration)   edited=1
-//   midi=none|list|denied (web)   status=<kind>      notice=<text>
+//   midi=none|list|denied (web)   status=save_failed|not_saved   notice=<text>
 import '../../src/theme.css';
 import '../../src/fonts/fonts.css';
 import '../../src/app.css';
 import { mountUi } from '../../src/app';
 import type { WebServices } from '../../src/bridge';
 import type { Build } from '../../src/model';
-import type { MidiInput } from '../../src/store.svelte';
 import { FakeCore } from '../fake/core';
 
 const q = new URLSearchParams(location.search);
@@ -30,37 +29,31 @@ if (q.get('demo') === '1') {
 if (q.get('mode') === 'dual') core.values.mode = 1;
 if (q.get('edited') === '1') core.edited = true;
 const statusKind = q.get('status');
-if (statusKind === 'could_not_save_state') core.status.push({ kind: statusKind, s: 'Could not save state: Permission denied' });
-if (statusKind === 'not_saved_in_browser') core.status.push({ kind: statusKind, s: 'Changes will not be saved in this browser.' });
+if (statusKind === 'save_failed') core.status.push({ kind: statusKind, text: 'Could not save state: Permission denied' });
+if (statusKind === 'not_saved') core.status.push({ kind: statusKind, text: 'Changes will not be saved in this browser.' });
 if (q.get('notice')) core.pendingNotice = q.get('notice');
 
-function fakeWeb(): WebServices {
-  const midi = q.get('midi') ?? 'list';
-  let inputs: MidiInput[] = [
-    { id: 'in-1', name: 'USB MIDI Keyboard', enabled: true },
-    { id: 'in-2', name: 'IAC Driver Bus 1', enabled: false },
-    { id: 'in-3', name: 'A very long MIDI interface name from a vendor that likes long names (port 2)', enabled: true },
-  ];
-  const subs = new Set<(a: boolean, i: MidiInput[]) => void>();
-  const available = () => midi !== 'denied';
-  return {
-    start() {},
-    onMidi(fn) {
-      subs.add(fn);
-      if (midi !== 'none') fn(available(), available() ? inputs : []);
-      return () => subs.delete(fn);
-    },
-    setMidiInput(id, enabled) {
-      inputs = inputs.map((i) => (i.id === id ? { ...i, enabled } : i));
-      for (const fn of subs) fn(available(), inputs);
-    },
-  };
+// The web page's side of the protocol (midi_inputs / midi_enable) is played by the fake core.
+const midi = q.get('midi') ?? 'list';
+if (build === 'web' && midi !== 'none') {
+  core.midi =
+    midi === 'denied'
+      ? { available: false, inputs: [] }
+      : {
+          available: true,
+          inputs: [
+            { id: 'in-1', name: 'USB MIDI Keyboard', enabled: true },
+            { id: 'in-2', name: 'IAC Driver Bus 1', enabled: false },
+            { id: 'in-3', name: 'A very long MIDI interface name from a vendor that likes long names (port 2)', enabled: true },
+          ],
+        };
 }
+const web: WebServices = { start() {} };
 
 const mounted = mountUi(document.getElementById('app')!, {
   platform: build === 'web' ? 'web' : 'desktop',
   transport: core.transport(),
-  web: build === 'web' ? fakeWeb() : undefined,
+  web: build === 'web' ? web : undefined,
 });
 
 (window as unknown as { __harness: unknown }).__harness = { core, store: mounted.store };

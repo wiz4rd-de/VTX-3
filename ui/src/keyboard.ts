@@ -17,6 +17,8 @@ export type Shortcut = 'manager' | 'settings' | 'store' | 'prev' | 'next' | 'clo
 export interface KeyboardHost {
   noteOn(note: number): void;
   noteOff(note: number): void;
+  /** Releases every computer-keyboard note at once (one bridge message). */
+  releaseKeys(): void;
   /** Space: one footswitch press, which toggles SLOW/FAST in the core. */
   footswitch(): void;
   /** M / F9: request keyboard play on or off. */
@@ -182,9 +184,9 @@ export class ComputerKeyboard {
 
   /** Releases every held key (blur, play off, text focus, editor close). The octave stays. */
   releaseAll(): void {
-    const notes = this.heldNotes;
+    if (this.held.size === 0) return;
     this.held.clear();
-    for (const n of notes) this.host.noteOff(n);
+    this.host.releaseKeys();
   }
 }
 

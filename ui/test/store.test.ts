@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Bridge } from '../src/bridge';
+import { Bridge, JuceTransport, PortTransport, type JuceBackend, type Transport } from '../src/bridge';
 import { InFlight } from '../src/inflight';
 import { KEY, PARAM_IDS } from '../src/model';
 import { decode } from '../src/protocol';
@@ -13,15 +13,44 @@ function setup(platform: 'standalone' | 'plugin' | 'web' = 'standalone') {
   return { core, store, bridge };
 }
 
+/** A transport that records what the UI sends and lets the test deliver payloads. */
+function recorder() {
+  const sent: unknown[] = [];
+  let deliver: (payload: unknown) => void = () => {};
+  const transport: Transport = {
+    send: (json) => sent.push(JSON.parse(json)),
+    listen: (h) => {
+      deliver = h;
+      return () => {};
+    },
+  };
+  return { sent, transport, deliver: (p: unknown) => deliver(p) };
+}
+
+const SNAPSHOT = {
+  t: 'snapshot',
+  platform: 'plugin',
+  params: {
+    g_volume: { value: 100, display: 'Volume 7.9 = -2.1 dB', typed: '7.9' },
+    u_sel: { value: 2, display: 'II', typed: '', buttons: ['DRAWBAR: off', 'I: off', 'II: selected', 'III: off'] },
+    kbd_play: { value: 0, display: 'off', typed: '' },
+  },
+  edited: false,
+  slot: 3,
+  panel_name: 'GOSPEL',
+  slots: Array.from({ length: 64 }, (_, i) => (i === 2 ? 'GOSPEL' : 'INIT')),
+  status: [],
+};
+
 describe('R-S3 snapshot first, then incremental changes', () => {
-  it('shows nothing before the snapshot; connect asks for it and applies it', () => {
+  it('shows nothing before the snapshot; hello asks for it and it is applied whole', () => {
     const { core, store, bridge } = setup();
     core.values.u_8 = 5;
     core.slot = 7;
     core.name = 'ROCK';
     expect(store.connected).toBe(false);
     bridge.connect();
-    expect(core.received[0]).toEqual({ t: 'hello' });
+    expect(core.received[0]).toEqual({ t: 'hello', v: 1 });
     expect(store.connected).toBe(true);
     expect(store.values.u_8).toBe(5);
     expect(store.displays.u_8).toBe("Upper 8' 5 = -9.0 dB");
@@ -30,19 +59,33 @@ describe('R-S3 snapshot first, then incremental changes', () => {
     expect(store.build).toBe('standalone');
   });
 
+  it('decodes the documented snapshot: params object, buttons, names, platform', () => {
+    const store = new Store();
+    const r = recorder();
+    new Bridge(store, r.transport, 'desktop').connect();
+    r.deliver(JSON.stringify(SNAPSHOT));
+    expect(store.build).toBe('plugin');
+    expect(store.values.g_volume).toBe(100);
+    expect(store.shown.g_volume).toBe('7.9');
+    expect(store.displays['u_sel#2']).toBe('II: selected');
+    expect(store.keyboardPlay).toBe(false);
+    expect(store.slotLabel).toBe('3 GOSPEL');
+    expect(store.names[2]).toBe('GOSPEL');
+  });
+
   it('drops incremental messages that arrive before the snapshot', () => {
     const store = new Store();
-    const transport = { send: () => {}, listen: () => () => {} };
-    const bridge = new Bridge(store, transport, 'desktop');
-    bridge.apply({ t: 'param', k: 'u_8', v: 3, d: 'x' });
-    bridge.apply({ t: 'slot', v: 9 });
+    const r = recorder();
+    new Bridge(store, r.transport, 'desktop').connect();
+    r.deliver('{"t":"param","field":"u_8","value":3,"display":"x","typed":"3"}');
+    r.deliver('{"t":"slot","slot":9}');
     expect(store.connected).toBe(false);
     expect(store.values.u_8).toBe(0);
     expect(store.slot).toBe(1);
   });
 
   it('every later change from the core reaches the store', () => {
-    const { core, store, bridge } = setup();
+    const { store, bridge } = setup();
     bridge.connect();
     bridge.setParam('u_8', 2);
     expect(store.values.u_8).toBe(2);
@@ -50,30 +93,124 @@ describe('R-S3 snapshot first, then incremental changes', () => {
     bridge.setParam('u_sel', 2);
     expect(store.displays['u_sel#2']).toBe('II: selected');
     expect(store.displays['u_sel#0']).toBe('DRAWBAR: off');
-    core.values.click = 0;
     bridge.setParam(KEY.mode, 1);
     expect(store.mode).toBe('dual');
   });
 
   it('a control never writes the store: the value changes only when the core answers', () => {
     const store = new Store();
-    const sent: object[] = [];
-    let deliver: (m: unknown) => void = () => {};
-    const bridge = new Bridge(store, { send: (m) => sent.push(m), listen: (h) => ((deliver = h), () => {}) }, 'desktop');
+    const r = recorder();
+    const bridge = new Bridge(store, r.transport, 'desktop');
     bridge.connect();
-    deliver({ t: 'snapshot', platform: 'plugin', params: [{ k: 'g_volume', v: 100 }], slot: 1, name: 'INIT', edited: false, names: [] });
+    r.deliver(JSON.stringify(SNAPSHOT));
     bridge.setParam('g_volume', 101);
     expect(store.values.g_volume).toBe(100);
-    deliver({ t: 'param', k: 'g_volume', v: 101, d: 'Volume 8.0 = -2.0 dB' });
+    r.deliver('{"t":"param","field":"g_volume","value":101,"display":"Volume 8.0 = -2.0 dB","typed":"8.0","source":"panel"}');
     expect(store.values.g_volume).toBe(101);
-    expect(sent).toContainEqual({ t: 'set', k: 'g_volume', v: 101 });
+    expect(store.displays.g_volume).toBe('Volume 8.0 = -2.0 dB');
+    expect(r.sent).toContainEqual({ t: 'set', field: 'g_volume', value: 101 });
   });
 
-  it('malformed messages are ignored', () => {
-    for (const m of [null, 3, 'nope', '{"t":', { t: 'param', k: 'u_8' }, { t: 'param', k: 'u_8', v: 1.5 }, { t: 'zzz' }, []]) {
-      expect(decode(m), JSON.stringify(m)).toBeNull();
+  it('accepts batches and already-parsed objects; malformed messages are dropped, the rest kept in order', () => {
+    expect(decode('{"t":"batch","m":[{"t":"slot","slot":4},{"t":"bogus"},{"t":"edited","value":true}]}')).toEqual([
+      { t: 'slot', slot: 4 },
+      { t: 'edited', value: true },
+    ]);
+    expect(decode({ t: 'panel_name', name: '' })).toEqual([{ t: 'panel_name', name: '' }]);
+    for (const m of [null, 3, 'nope', '{"t":', { t: 'param', field: 'u_8' }, { t: 'param', field: 'u_8', value: 1.5 }, { t: 'zzz' }, []]) {
+      expect(decode(m), JSON.stringify(m)).toEqual([]);
     }
-    expect(decode('{"t":"slot","v":4}')).toEqual({ t: 'slot', v: 4 });
+  });
+});
+
+describe('UI → core messages match docs/ARCHITECTURE.md §12', () => {
+  it('every action sends its documented JSON', () => {
+    const r = recorder();
+    const b = new Bridge(new Store(), r.transport, 'desktop');
+    b.connect();
+    b.setParam('u_8', 4);
+    b.beginGesture('u_8');
+    b.endGesture('u_8');
+    b.setParamText('click', '12');
+    b.resetTrim('trim_am');
+    b.resetAllTrims();
+    b.selectSlot(5);
+    b.prevSlot();
+    b.nextSlot();
+    b.store();
+    b.storeTo(9);
+    b.rename(9, 'raw');
+    b.copySlot(2, 9);
+    b.loadFile();
+    b.exportBank();
+    b.exportRegistration();
+    b.noteOn(60);
+    b.noteOff(60);
+    b.footswitch();
+    b.releaseKeys();
+    b.openDeviceSelector();
+    b.setMidiInput('in-1', false);
+    expect(r.sent).toEqual([
+      { t: 'hello', v: 1 },
+      { t: 'set', field: 'u_8', value: 4 },
+      { t: 'gesture', field: 'u_8', phase: 'begin' },
+      { t: 'gesture', field: 'u_8', phase: 'end' },
+      { t: 'type', field: 'click', text: '12' },
+      { t: 'reset_trim', field: 'trim_am' },
+      { t: 'reset_all_trims' },
+      { t: 'select_slot', slot: 5 },
+      { t: 'prev_slot' },
+      { t: 'next_slot' },
+      { t: 'store' },
+      { t: 'store_here', slot: 9 },
+      { t: 'rename', slot: 9, text: 'raw' },
+      { t: 'copy_slot', from: 2, to: 9 },
+      { t: 'open_file' },
+      { t: 'export', what: 'bank' },
+      { t: 'export', what: 'registration' },
+      { t: 'key', note: 60, on: true },
+      { t: 'key', note: 60, on: false },
+      { t: 'footswitch' },
+      { t: 'release_keys' },
+      { t: 'devices' },
+      { t: 'midi_enable', id: 'in-1', enabled: false },
+    ]);
+  });
+
+  it('desktop: JUCE native-integration event "vcx3" with the JSON string as payload, both ways', () => {
+    const emitted: [string, unknown][] = [];
+    let listener: ((p: unknown) => void) | null = null;
+    const backend: JuceBackend = {
+      addEventListener: (id, fn) => {
+        expect(id).toBe('vcx3');
+        listener = fn;
+        return [id, 1];
+      },
+      removeEventListener: () => {},
+      emitEvent: (id, payload) => emitted.push([id, payload]),
+    };
+    const store = new Store();
+    new Bridge(store, new JuceTransport(backend), 'desktop').connect();
+    expect(emitted).toEqual([['vcx3', '{"t":"hello","v":1}']]);
+    listener!(JSON.stringify(SNAPSHOT));
+    expect(store.connected).toBe(true);
+  });
+
+  it('web: MessagePort postMessage(json) both ways', () => {
+    const posted: unknown[] = [];
+    const fns: ((e: MessageEvent) => void)[] = [];
+    const port = {
+      postMessage: (m: unknown) => posted.push(m),
+      addEventListener: (_t: 'message', fn: (e: MessageEvent) => void) => fns.push(fn),
+      removeEventListener: () => {},
+      start: vi.fn(),
+    };
+    const store = new Store();
+    new Bridge(store, new PortTransport(port), 'web').connect();
+    expect(port.start).toHaveBeenCalled();
+    expect(posted).toEqual(['{"t":"hello","v":1}']);
+    fns[0]({ data: JSON.stringify(SNAPSHOT) } as MessageEvent);
+    expect(store.slot).toBe(3);
   });
 });
 
@@ -104,26 +241,32 @@ describe('notices and status messages (§5.3)', () => {
     expect(store.notice).toBeNull();
   });
 
-  it('status messages follow the §5.3 priority', () => {
-    const { store, bridge } = setup();
-    bridge.connect();
-    bridge.apply({ t: 'status', kind: 'could_not_save_state', active: true, s: 'Could not save state: Disk full' });
+  it('status: the complete list replaces the previous one; the first in §5.3 order shows', () => {
+    const store = new Store();
+    const r = recorder();
+    new Bridge(store, r.transport, 'desktop').connect();
+    r.deliver(JSON.stringify({ ...SNAPSHOT, status: [{ kind: 'save_failed', text: 'Could not save state: Disk full' }] }));
     expect(store.statusMessage).toBe('Could not save state: Disk full');
     expect(store.saveError).toBe('Could not save state: Disk full');
-    bridge.apply({ t: 'status', kind: 'no_audio_output', active: true, s: 'No audio output available.' });
+    r.deliver(
+      JSON.stringify({
+        t: 'status',
+        items: [
+          { kind: 'no_audio', text: 'No audio output available.' },
+          { kind: 'save_failed', text: 'Could not save state: Disk full' },
+        ],
+      }),
+    );
     expect(store.statusMessage).toBe('No audio output available.');
-    bridge.apply({ t: 'status', kind: 'not_saved_in_browser', active: true, s: 'Changes will not be saved in this browser.' });
+    r.deliver('{"t":"status","items":[{"kind":"save_failed","text":"Could not save state: Disk full"},{"kind":"not_saved","text":"Changes will not be saved in this browser."}]}');
     expect(store.statusMessage).toBe('Changes will not be saved in this browser.');
-    bridge.apply({ t: 'status', kind: 'not_saved_in_browser', active: false, s: '' });
-    bridge.apply({ t: 'status', kind: 'no_audio_output', active: false, s: '' });
-    expect(store.statusMessage).toBe('Could not save state: Disk full');
-    bridge.apply({ t: 'status', kind: 'could_not_save_state', active: false, s: '' });
+    r.deliver('{"t":"status","items":[]}');
     expect(store.statusMessage).toBeNull();
     expect(store.saveError).toBeNull();
   });
 });
 
-describe('slots, names and manager actions', () => {
+describe('slots, names, manager and web page messages', () => {
   it('▶ / ◀ wrap and load the slot name; selection is CLEAN', () => {
     const { core, store, bridge } = setup();
     core.bank[63].name = 'LAST';
@@ -149,7 +292,7 @@ describe('slots, names and manager actions', () => {
     const { core, store, bridge } = setup();
     bridge.connect();
     bridge.rename(4, 'é😀abcdefghijklm');
-    expect(core.received).toContainEqual({ t: 'rename', slot: 4, s: 'é😀abcdefghijklm' });
+    expect(core.received).toContainEqual({ t: 'rename', slot: 4, text: 'é😀abcdefghijklm' });
     expect(store.names[3]).toBe('??abcdefghij');
   });
 
@@ -158,22 +301,41 @@ describe('slots, names and manager actions', () => {
     core.bank[1].name = 'JAZZ';
     bridge.connect();
     bridge.copySlot(2, 2);
-    expect(core.received.filter((m) => m.t === 'copy')).toHaveLength(0);
+    expect(core.received.filter((m) => m.t === 'copy_slot')).toHaveLength(0);
     bridge.copySlot(2, 9);
     expect(store.names[8]).toBe('JAZZ');
   });
 
   it('a file larger than 1 MiB is sent truncated to 1 MiB + 1 byte so the core rejects it', async () => {
-    const sent: { t: string; data?: string; name?: string }[] = [];
-    const store = new Store();
-    const bridge = new Bridge(store, { send: (m) => sent.push(m as never), listen: () => () => {} }, 'web');
-    const big = new File([new Uint8Array(3 * 1024 * 1024)], 'huge.vcx3bank');
-    bridge.dropFile(big);
-    await vi.waitFor(() => expect(sent).toHaveLength(1));
-    const msg = sent[0];
+    const r = recorder();
+    const bridge = new Bridge(new Store(), r.transport, 'web');
+    bridge.dropFile(new File([new Uint8Array(3 * 1024 * 1024)], 'huge.vcx3bank'));
+    await vi.waitFor(() => expect(r.sent).toHaveLength(1));
+    const msg = r.sent[0] as { t: string; name: string; data: string };
     expect(msg.t).toBe('import');
     expect(msg.name).toBe('huge.vcx3bank');
-    expect(atob(msg.data!).length).toBe(1024 * 1024 + 1);
+    expect(atob(msg.data).length).toBe(1024 * 1024 + 1);
+  });
+
+  it('a file that cannot be read raises "Could not read ‹file name›" without reaching the core', async () => {
+    const store = new Store();
+    const r = recorder();
+    const bridge = new Bridge(store, r.transport, 'web');
+    const broken = { name: 'gone.vcx3', slice: () => ({ arrayBuffer: () => Promise.reject(new Error('NotReadableError')) }) };
+    bridge.dropFile(broken as unknown as File);
+    await vi.waitFor(() => expect(store.notice).toBe('Could not read gone.vcx3'));
+    expect(r.sent).toEqual([]);
+  });
+
+  it('midi_inputs from the web page fill the device section, even before the snapshot', () => {
+    const store = new Store();
+    const r = recorder();
+    new Bridge(store, r.transport, 'web').connect();
+    r.deliver('{"t":"midi_inputs","available":true,"inputs":[{"id":"a","name":"Keys","enabled":true}]}');
+    expect(store.midiAvailable).toBe(true);
+    expect(store.midiInputs).toEqual([{ id: 'a', name: 'Keys', enabled: true }]);
+    r.deliver('{"t":"midi_inputs","available":false,"inputs":[]}');
+    expect(store.midiAvailable).toBe(false);
   });
 });
 
@@ -219,6 +381,7 @@ describe('typed entry and trims go to the core as text', () => {
     bridge.connect();
     bridge.setParamText('trim_slow_high', '1.50');
     expect(store.displays.trim_slow_high).toBe('1.50 Hz');
+    expect(store.shown.trim_slow_high).toBe('1.50');
     bridge.setParamText('trim_slow_high', '9');
     expect(store.displays.trim_slow_high).toBe('2.00 Hz');
     bridge.setParamText('trim_slow_high', 'abc');

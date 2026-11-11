@@ -21,6 +21,7 @@ function makeHost(rec: Rec): KeyboardHost {
   return {
     noteOn: (n) => rec.log.push(`on ${n}`),
     noteOff: (n) => rec.log.push(`off ${n}`),
+    releaseKeys: () => rec.log.push('release'),
     footswitch: () => rec.log.push('footswitch'),
     setPlay: (on) => {
       rec.log.push(`play ${on}`);
@@ -177,9 +178,9 @@ describe('AC-K2.1 computer keyboard behaviour', () => {
     down('KeyA');
     down('KeyS');
     win.dispatchEvent(new Event('blur'));
-    expect(rec.log).toEqual(['on 60', 'on 62', 'off 60', 'off 62']);
+    expect(rec.log).toEqual(['on 60', 'on 62', 'release']);
     up('KeyA');
-    expect(rec.log).toHaveLength(4);
+    expect(rec.log).toHaveLength(3);
     detach();
   });
 
@@ -191,14 +192,14 @@ describe('AC-K2.1 computer keyboard behaviour', () => {
     const focus = new Event('focusin');
     Object.defineProperty(focus, 'target', { value: { tagName: 'INPUT', type: 'text' } });
     doc.dispatchEvent(focus);
-    expect(rec.log).toEqual(['on 64', 'off 64']);
+    expect(rec.log).toEqual(['on 64', 'release']);
     rec.text = true;
     const typed = down('KeyF');
     const m = down('KeyM');
     expect(typed.prevented).toBe(false);
     expect(m.prevented).toBe(false);
     expect(rec.play).toBe(true);
-    expect(rec.log).toEqual(['on 64', 'off 64']);
+    expect(rec.log).toEqual(['on 64', 'release']);
     detach();
   });
 
@@ -206,20 +207,22 @@ describe('AC-K2.1 computer keyboard behaviour', () => {
     down('KeyA');
     down('KeyW');
     tap('KeyM');
-    expect(rec.log).toEqual(['on 60', 'on 61', 'off 60', 'off 61', 'play false']);
+    expect(rec.log).toEqual(['on 60', 'on 61', 'release', 'play false']);
     up('KeyA');
-    expect(rec.log).toHaveLength(5);
+    expect(rec.log).toHaveLength(4);
   });
 
   it('AC-K2.1 releaseAll (play turned off elsewhere, editor closing) releases held notes', () => {
     down('KeyA');
     kb.releaseAll();
-    expect(rec.log).toEqual(['on 60', 'off 60']);
+    expect(rec.log).toEqual(['on 60', 'release']);
+    kb.releaseAll(); // nothing held: nothing to send
+    expect(rec.log).toEqual(['on 60', 'release']);
     const win = new EventTarget();
     const detach = attachKeyboard(kb, { win, doc: new EventTarget() });
     down('KeyS');
     win.dispatchEvent(new Event('pagehide'));
-    expect(rec.log).toEqual(['on 60', 'off 60', 'on 62', 'off 62']);
+    expect(rec.log).toEqual(['on 60', 'release', 'on 62', 'release']);
     detach();
   });
 

@@ -43,6 +43,8 @@ export interface UiActions {
   /** Computer keyboard (R-K1): one source, always the upper manual. */
   noteOn(note: number): void;
   noteOff(note: number): void;
+  /** Releases every computer-keyboard note (blur, play off, text focus, editor close; R-K2). */
+  releaseKeys(): void;
   footswitch(): void;
 
   /** Web: the first user gesture happened (§5.6). */

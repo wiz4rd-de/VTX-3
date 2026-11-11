@@ -68,7 +68,7 @@ await shot('manager-rename', demo, {
     await p.keyboard.type('X');
   },
 });
-await shot('settings-standalone', `${demo}&mode=dual&status=could_not_save_state`, {
+await shot('settings-standalone', `${demo}&mode=dual&status=save_failed`, {
   act: (p) => p.click('[data-testid="bar-settings"]'),
 });
 await shot('settings-plugin', `${demo}&build=plugin`, { act: (p) => p.click('[data-testid="bar-settings"]') });

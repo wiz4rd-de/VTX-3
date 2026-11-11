@@ -13,9 +13,9 @@ export interface MidiInput {
   enabled: boolean;
 }
 
-/** Status conditions of §5.3, in priority order. */
-export type StatusKind = 'not_saved_in_browser' | 'no_audio_output' | 'could_not_save_state';
-export const STATUS_ORDER: readonly StatusKind[] = ['not_saved_in_browser', 'no_audio_output', 'could_not_save_state'];
+/** Status conditions of §5.3, in priority order (bridge kinds). */
+export type StatusKind = 'not_saved' | 'no_audio' | 'save_failed';
+export const STATUS_ORDER: readonly StatusKind[] = ['not_saved', 'no_audio', 'save_failed'];
 
 /** Everything the core sends in its snapshot (R-S3). */
 export interface Snapshot {
@@ -32,7 +32,8 @@ export interface Snapshot {
   names: string[];
   /** A notice raised while no UI was connected (§5.3), shown on connect. */
   notice?: string | null;
-  status?: Partial<Record<StatusKind, string | null>>;
+  /** Active status messages with their text. */
+  status?: { kind: StatusKind; text: string }[];
 }
 
 export class Store {
@@ -90,7 +91,7 @@ export class Store {
 
   /** "Could not save state: ‹reason›" while saving fails (Settings status line, F-7), or null. */
   get saveError(): string | null {
-    return this.status.could_not_save_state ?? null;
+    return this.status.save_failed ?? null;
   }
 
   /** `12 GOSPEL`, or `12` for an empty name (§5.2). */
@@ -107,8 +108,7 @@ export class Store {
     this.name = s.name;
     this.edited = s.edited;
     this.names = Array.from({ length: SLOT_COUNT }, (_, i) => s.names[i] ?? '');
-    this.status = {};
-    for (const [k, v] of Object.entries(s.status ?? {})) this.setStatus(k as StatusKind, v ?? null);
+    this.setStatusList(s.status ?? []);
     this.connected = true;
     for (const id of Object.keys(this.values)) this.emit(id, this.values[id]);
     if (s.notice) this.showNotice(s.notice);
@@ -137,12 +137,10 @@ export class Store {
     if (slot >= 1 && slot <= SLOT_COUNT) this.names[slot - 1] = name;
   }
 
-  /** `text` null clears the condition. */
-  setStatus(kind: StatusKind, text: string | null): void {
-    if (!STATUS_ORDER.includes(kind)) return;
-    const next = { ...this.status };
-    if (text === null) delete next[kind];
-    else next[kind] = text;
+  /** Replaces the active status messages with the complete list the host sent (§12 `status`). */
+  setStatusList(items: { kind: StatusKind; text: string }[]): void {
+    const next: Partial<Record<StatusKind, string>> = {};
+    for (const it of items) if (STATUS_ORDER.includes(it.kind) && !(it.kind in next)) next[it.kind] = it.text;
     this.status = next;
   }
 

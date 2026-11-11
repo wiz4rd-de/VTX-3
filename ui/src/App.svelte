@@ -59,6 +59,7 @@
   const keyboard = new ComputerKeyboard({
     noteOn: (n) => actions.noteOn(n),
     noteOff: (n) => actions.noteOff(n),
+    releaseKeys: () => actions.releaseKeys(),
     footswitch: () => actions.footswitch(),
     setPlay: (on) => {
       if (live()) actions.setParam(KEY.keyboardPlay, on ? 1 : 0);
