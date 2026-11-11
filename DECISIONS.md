@@ -567,7 +567,10 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   order, named by `MIDIInput.name` (the ID when empty). Only unchecked IDs are stored (key `devices`), so an input seen
   for the first time is enabled; stored IDs are kept while their device is unplugged, so re-plugging keeps the choice;
   the key is written at once on every checkbox change. An input that disappears releases all MIDI-held keys
-  (`ReleaseMidiKeys`, R-M1). **Gap:** unchecking an input also releases the MIDI-held keys, because its note-offs no
+  (`ReleaseMidiKeys`, R-M1). While audio runs the release travels as a marker in the MIDI ring and the audio thread
+  enters it with `Instrument::postFromAudio()` at the first block start after every piece queued before it, so a
+  note-on that arrived just before the unplug cannot overtake the release and stick (a release through the command
+  queue could, because MIDI is scheduled one quantum ahead); without audio it goes through `post()`. **Gap:** unchecking an input also releases the MIDI-held keys, because its note-offs no
   longer arrive (the simplest reading: unchecking = the input disappears for VCX3). Spec: §4.4, §5.5, R-M1.
 
 ### Persistence (R-D3, F-7)
