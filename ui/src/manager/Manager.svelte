@@ -239,15 +239,15 @@
       {/each}
     </div>
     <div class="buttons">
-      <button type="button" class="ob" data-testid="manager-load-selected" onclick={() => actions.selectSlot(ui.selectedRow)}>Load selected</button>
-      <button type="button" class="ob" data-testid="manager-store-here" onclick={() => actions.storeTo(ui.selectedRow)}>Store here</button>
-      <button type="button" class="ob" data-testid="manager-rename-button" onclick={() => startRename(ui.selectedRow)}>Rename</button>
+      <button type="button" tabindex="0" class="ob" data-testid="manager-load-selected" onclick={() => actions.selectSlot(ui.selectedRow)}>Load selected</button>
+      <button type="button" tabindex="0" class="ob" data-testid="manager-store-here" onclick={() => actions.storeTo(ui.selectedRow)}>Store here</button>
+      <button type="button" tabindex="0" class="ob" data-testid="manager-rename-button" onclick={() => startRename(ui.selectedRow)}>Rename</button>
       <div class="gap"></div>
-      <button type="button" class="ob" data-testid="manager-load-file" onclick={() => actions.loadFile()}>Load file…</button>
-      <button type="button" class="ob" data-testid="manager-export-bank" onclick={() => actions.exportBank()}>Export bank</button>
-      <button type="button" class="ob" data-testid="manager-export-registration" onclick={() => actions.exportRegistration()}>Export registration</button>
+      <button type="button" tabindex="0" class="ob" data-testid="manager-load-file" onclick={() => actions.loadFile()}>Load file…</button>
+      <button type="button" tabindex="0" class="ob" data-testid="manager-export-bank" onclick={() => actions.exportBank()}>Export bank</button>
+      <button type="button" tabindex="0" class="ob" data-testid="manager-export-registration" onclick={() => actions.exportRegistration()}>Export registration</button>
       <div class="spacer"></div>
-      <button type="button" class="ob" data-testid="manager-close" onclick={() => ui.close()}>Close</button>
+      <button type="button" tabindex="0" class="ob" data-testid="manager-close" onclick={() => ui.close()}>Close</button>
     </div>
   </div>
   <div class="notice" role="status" aria-live="polite" data-testid="manager-notice">{notice}</div>

@@ -74,8 +74,11 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   same section model as the Tab-order list (`ui/src/tabOrder.ts`), so no positive tabindex exists. Spec: R-U3.
 - Every control and overlay element carries a stable `data-testid` (`ctl-<param>`, `ctl-u_sel_2`, `bar-store`,
   `manager-row-9`, `trim-input-trim_law`, …) for the Playwright suites; nothing test-only is in production code.
-- Overlays: focus moves into the overlay (the manager list first), native Tab runs in reading order and wraps at the
-  ends; focus returns to the previously focused element on close. A click (not pointer-down) on the dimmer closes, so
+- Every button, select and checkbox carries an explicit `tabindex="0"`: macOS WebKit (WKWebView of the desktop build,
+  and Safari) by default lets Tab reach only text fields and explicitly tabbable elements, which would skip every
+  button. Spec: R-U3.
+- Overlays: focus moves into the overlay (the manager list first); the overlay handles Tab / Shift+Tab itself, in
+  reading order, wrapping at the ends; focus returns to the previously focused element on close. A click (not pointer-down) on the dimmer closes, so
   the whole click lands on the dimmer and reaches no control beneath. Spec: R-U3, §5.4, §5.5.
 
 ### Pointer and keyboard details (R-U1, R-U1a, R-K2, R-U2)

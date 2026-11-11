@@ -15,10 +15,10 @@
     {/each}
   </div>
   <div class="foot">
-    <button type="button" class="ob" data-testid="service-reset-all" onclick={() => actions.resetAllTrims()}>Reset all</button>
+    <button type="button" tabindex="0" class="ob" data-testid="service-reset-all" onclick={() => actions.resetAllTrims()}>Reset all</button>
     <div class="spacer"></div>
-    <button type="button" class="ob" data-testid="service-back" onclick={() => ui.open('settings', store.slot)}>Back</button>
-    <button type="button" class="ob" data-testid="service-close" onclick={() => ui.close()}>Close</button>
+    <button type="button" tabindex="0" class="ob" data-testid="service-back" onclick={() => ui.open('settings', store.slot)}>Back</button>
+    <button type="button" tabindex="0" class="ob" data-testid="service-close" onclick={() => ui.close()}>Close</button>
   </div>
 </Overlay>
 

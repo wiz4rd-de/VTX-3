@@ -17,14 +17,15 @@
   style:width={`${box.w}px`}
   style:height={`${box.h}px`}
 >
-  <button type="button" class="b arrow" aria-label="◀" data-testid="bar-prev" onclick={() => actions.prevSlot()}>
+  <button type="button" tabindex="0" class="b arrow" aria-label="◀" data-testid="bar-prev" onclick={() => actions.prevSlot()}>
     <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M9 1.5 L2.5 6 L9 10.5 Z" /></svg>
   </button>
-  <button type="button" class="b arrow" aria-label="▶" data-testid="bar-next" onclick={() => actions.nextSlot()}>
+  <button type="button" tabindex="0" class="b arrow" aria-label="▶" data-testid="bar-next" onclick={() => actions.nextSlot()}>
     <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 1.5 L9.5 6 L3 10.5 Z" /></svg>
   </button>
   <button
     type="button"
+    tabindex="0"
     class="b slot"
     data-testid="bar-slot"
     onclick={() => ui.open('manager', store.slot)}
@@ -32,9 +33,9 @@
     <span class="slot-text" data-testid="slot-label">{store.slotLabel}</span>
     {#if store.edited}<span class="dot" data-testid="edited-dot" aria-hidden="true"></span>{/if}
   </button>
-  <button type="button" class="b text" data-testid="bar-store" onclick={() => actions.store()}>STORE</button>
-  <button type="button" class="b text" data-testid="bar-manager" onclick={() => ui.open('manager', store.slot)}>MANAGER</button>
-  <button type="button" class="b text" data-testid="bar-settings" onclick={() => ui.open('settings', store.slot)}>SETTINGS</button>
+  <button type="button" tabindex="0" class="b text" data-testid="bar-store" onclick={() => actions.store()}>STORE</button>
+  <button type="button" tabindex="0" class="b text" data-testid="bar-manager" onclick={() => ui.open('manager', store.slot)}>MANAGER</button>
+  <button type="button" tabindex="0" class="b text" data-testid="bar-settings" onclick={() => ui.open('settings', store.slot)}>SETTINGS</button>
   <div class="notice" role="status" aria-live="polite" data-testid="bar-notice">{message ?? ''}</div>
 </div>
 

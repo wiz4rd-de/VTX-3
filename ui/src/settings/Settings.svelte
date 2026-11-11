@@ -57,6 +57,7 @@
       <div class="row">
         <label for="settings-zoom">Zoom</label>
         <select
+          tabindex="0"
           id="settings-zoom"
           data-testid="settings-zoom"
           value={store.values[KEY.zoom]}
@@ -68,6 +69,7 @@
       <div class="row">
         <label for="settings-upper-channel">Upper receive channel</label>
         <select
+          tabindex="0"
           id="settings-upper-channel"
           data-testid="settings-upper-channel"
           value={store.values[KEY.upperChannel]}
@@ -80,6 +82,7 @@
         <div class="row">
           <label for="settings-lower-channel">Lower receive channel</label>
           <select
+            tabindex="0"
             id="settings-lower-channel"
             data-testid="settings-lower-channel"
             value={store.values[KEY.lowerChannel]}
@@ -94,7 +97,7 @@
     {#if store.build !== 'plugin'}
       <div class="col right" data-testid="settings-devices">
         {#if store.build === 'standalone'}
-          <button type="button" class="ob" data-testid="settings-devices-button" onclick={() => actions.openDeviceSelector()}>
+          <button type="button" tabindex="0" class="ob" data-testid="settings-devices-button" onclick={() => actions.openDeviceSelector()}>
             Audio/MIDI devices…
           </button>
         {:else}
@@ -108,6 +111,7 @@
                   <label title={input.name}>
                     <input
                       type="checkbox"
+                      tabindex="0"
                       checked={input.enabled}
                       aria-label={input.name}
                       data-testid={`settings-midi-input-${input.id}`}
@@ -129,8 +133,8 @@
     <div class="status" role="status" data-testid="settings-status">
       {store.saveError ?? ''}
     </div>
-    <button type="button" class="ob" data-testid="settings-service" onclick={() => ui.open('service', store.slot)}>Service…</button>
-    <button type="button" class="ob" data-testid="settings-close" onclick={() => ui.close()}>Close</button>
+    <button type="button" tabindex="0" class="ob" data-testid="settings-service" onclick={() => ui.open('service', store.slot)}>Service…</button>
+    <button type="button" tabindex="0" class="ob" data-testid="settings-close" onclick={() => ui.close()}>Close</button>
   </div>
 </Overlay>
 

@@ -22,11 +22,11 @@
   }
 
   function keydown(e: KeyboardEvent) {
-    if (e.key !== 'Tab') return;
+    if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
+    // The overlay moves focus itself, in reading (DOM) order, wrapping at the ends; this also keeps it inside when
+    // the engine's own Tab order would skip controls (WebKit without "Tab highlights each item").
     const items = focusables();
     const cur = items.indexOf(document.activeElement as HTMLElement);
-    const atEdge = cur < 0 || (e.shiftKey ? cur === 0 : cur === items.length - 1);
-    if (!atEdge) return; // native Tab moves through the overlay in reading order
     e.preventDefault();
     items[trapIndex(items.length, cur, e.shiftKey)]?.focus();
   }

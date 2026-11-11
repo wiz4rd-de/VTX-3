@@ -64,6 +64,7 @@
   />
   <button
     type="button"
+    tabindex="0"
     class="ob"
     aria-label={`Reset ${trim.label}`}
     data-testid={`trim-reset-${trim.id}`}

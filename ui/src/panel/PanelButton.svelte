@@ -42,6 +42,7 @@
 {#if isRadio}
   <button
     type="button"
+    tabindex="0"
     class="pb"
     role="radio"
     aria-checked={on}
@@ -58,6 +59,7 @@
 {:else}
   <button
     type="button"
+    tabindex="0"
     class="pb"
     aria-pressed={on}
     aria-label={ctl.aria}

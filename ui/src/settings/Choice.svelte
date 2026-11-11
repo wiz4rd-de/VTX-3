@@ -21,6 +21,7 @@
     {#each options as o (o.testid)}
       <button
         type="button"
+        tabindex="0"
         class="ob"
         role="radio"
         aria-checked={o.value === value}
