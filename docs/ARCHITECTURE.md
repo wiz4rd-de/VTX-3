@@ -22,7 +22,7 @@ core/include/vcx3/                        public API of vcx3_core
   text.h         R-P3 formatting & parsing, §4.3 names, notice texts
   files.h        §4.5 file parsing, canonical writing, export names
   bridge.h       UI bridge codec (JSON <-> Commands/Events), BridgeHost, Platform
-  test_access.h  test-only interface (§9.4), Point enum
+  test_access.h  test-only interface (§9.4), Point enum        rt_check.h   rt::Mutex / logMessage / RealtimeScope
 core/organ/                               DSP (namespace vcx3::organ)
   constants.h harp_table.h                every §7 constant (tagged R/S/C/D); the R-E4 and R-E6 tables
   dmath.h/.cpp                            deterministic math (R-E14)
@@ -347,6 +347,12 @@ Delivered by the foundation:
   `keyLatched(m, k)`, `keyDown(m, k)`, `anyKeyTriggers()`, `keyDownTriggers()`, `lastAnyKeyTriggerFrame()`,
   `lastKeyDownTriggerFrame()`, `forceKeys(m, mask, frame)` / `releaseForcedKeys(m, frame)` (latched state
   overrides from frame j on), `postAt(command, position)`, `renderDiscard(n, block)`.
+- State scan (AC-E14.1): `forEachState(f)` calls `f(name, value)` for every floating-point state value of
+  every stage (each stage's `forEachState(StateVisitor&)`, test builds only) and the inter-stage buffers.
+- Real-time checks (AC-E14.2): `vcx3/rt_check.h` is the only lock/log facility of project code
+  (`rt::Mutex`, `rt::LockGuard`, `rt::logMessage`; CTest `rt_lint`); in test builds `render()`, `midi()` and
+  `postFromAudio()` open an `rt::RealtimeScope`, inside which locks, logs and (through the test binary's
+  operator new / malloc hooks) allocations are counted.
 - Helpers (`tests/common/`): `makeTestInstrument(fs, {{Param, value}...})` builds the §13 test registration and
   calls `prepare()` so no ramp runs; `noteOn/noteOff/controlChange/programChange(inst, ..., offset, channel)`;
   `render(inst, n, block)`; `renderStream(inst, timedMidi, total, block, timedCommands)` (absolute positions,
