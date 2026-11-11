@@ -74,11 +74,11 @@ export const PARAMS: readonly ParamInfo[] = [
 /** Bridge keys of the non-host params the UI shows or changes (settings §4.2/§4.4). */
 export const KEY = {
   mode: 'mode',
-  rotaryOutput: 'rotary_output',
-  keyboardPlay: 'keyboard_play',
+  rotaryOutput: 'rot_stereo',
+  keyboardPlay: 'kbd_play',
   zoom: 'zoom',
-  upperChannel: 'upper_channel',
-  lowerChannel: 'lower_channel',
+  upperChannel: 'ch_upper',
+  lowerChannel: 'ch_lower',
 } as const;
 
 export const SETTING_KEYS: readonly string[] = Object.values(KEY);

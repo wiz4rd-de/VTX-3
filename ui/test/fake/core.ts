@@ -24,22 +24,26 @@ Object.assign(INIT, { u_16: 8, u_513: 8, u_8: 8, l_8: 8, l_4: 8, perc_vol: 100, 
 const GLOBAL_DEFAULTS: Record<string, number> = {
   g_volume: 100,
   g_tune: 64,
+  expression: 127,
+  ch_upper: 0,
+  ch_lower: 2,
   mode: 0,
-  rotary_output: 0,
-  keyboard_play: 1,
+  rot_stereo: 0,
+  kbd_play: 1,
   zoom: 0,
-  upper_channel: 0,
-  lower_channel: 2,
+  window_scale: 0,
   ...Object.fromEntries(TRIMS.map((t) => [t.id, t.def])),
 };
 
 const RANGES: Record<string, [number, number]> = {
+  expression: [0, 127],
+  ch_upper: [0, 16],
+  ch_lower: [1, 16],
   mode: [0, 1],
-  rotary_output: [0, 1],
-  keyboard_play: [0, 1],
+  rot_stereo: [0, 1],
+  kbd_play: [0, 1],
   zoom: [0, 200],
-  upper_channel: [0, 16],
-  lower_channel: [1, 16],
+  window_scale: [0, 2000],
   ...Object.fromEntries(TRIMS.map((t) => [t.id, [t.min, t.max] as [number, number]])),
 };
 
@@ -85,7 +89,7 @@ export class FakeCore {
   constructor(o: FakeCoreOptions = {}) {
     this.platform = o.platform ?? 'standalone';
     this.sync = o.sync ?? true;
-    this.values = { ...INIT, ...GLOBAL_DEFAULTS, keyboard_play: this.platform === 'plugin' ? 0 : 1 };
+    this.values = { ...INIT, ...GLOBAL_DEFAULTS, kbd_play: this.platform === 'plugin' ? 0 : 1 };
     this.bank = Array.from({ length: SLOT_COUNT }, () => ({ reg: { ...INIT }, name: 'INIT' }));
   }
 

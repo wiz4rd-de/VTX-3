@@ -78,13 +78,13 @@ export function settingDisplay(key: string, v: number): string {
   switch (key) {
     case 'mode':
       return v ? 'Dual' : 'Single';
-    case 'rotary_output':
+    case 'rot_stereo':
       return v ? 'Stereo' : 'Mono';
-    case 'keyboard_play':
+    case 'kbd_play':
       return v ? 'on' : 'off';
     case 'zoom':
       return v === 0 ? 'Fit' : `${v} %`;
-    case 'upper_channel':
+    case 'ch_upper':
       return v === 0 ? 'ALL' : String(v);
     default:
       return String(v);
