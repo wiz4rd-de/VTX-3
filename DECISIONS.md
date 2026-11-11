@@ -352,6 +352,105 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
 
 ## Web build
 
+### Toolchain and build
+- **Pins:** emsdk / emcc 6.0.13 (locally `source ~/emsdk/emsdk_env.sh`; `web/build.sh` refuses any other emcc version),
+  Playwright 1.65.0 with its Chromium revision 1254 (158.0.8127.18) and WebKit revision 2388
+  (`npx playwright install chromium webkit`), axe-core 4.14.0 (MPL-2.0, test only, released 2026-10-05). Node ≥ 22.12
+  as for the UI. Spec: §14, R-L2.
+- **`web/build.sh`** (macOS, Linux): `emcmake cmake -DVCX3_BUILD_WEB=ON -DVCX3_BUILD_TESTS=OFF` in `build-wasm-web/`
+  (Ninja when present), `cmake --build --target vcx3_web -j 8` (`JOBS`, `EMSDK`, `BUILD_DIR` override), then copies the
+  page module. Outputs, all in `ui/public/` (gitignored): `vcx3-core.js` + `vcx3-core.wasm` (emscripten,
+  `web/worklet.cpp` + the release `vcx3_core`) and `vcx3-web.js`, `vcx3-web-engine.js`, `vcx3-web-store.js`,
+  `vcx3-web-midi.js` (`web/page/`, plain ES modules with JSDoc types checked by `npm run check:web`; no bundling step).
+  Spec: §15.2.
+- **Flags:** compile `-O3 -msimd128 -sWASM_WORKERS` plus the R-E14 determinism flags for the core and the glue (shared
+  memory needs atomics and bulk memory in every object file, so `web/CMakeLists.txt` adds `-msimd128 -sWASM_WORKERS`
+  to `vcx3_core` in the web build tree only); link `-sAUDIO_WORKLET -sWASM_WORKERS -sENVIRONMENT=web -sMODULARIZE
+  -sEXPORT_ES6 -sEXPORT_NAME=createVcx3Core -sINITIAL_MEMORY=64MB -sALLOW_MEMORY_GROWTH=0 -sSTACK_SIZE=1MB`. Fixed
+  memory because the audio thread holds views into it. No `-mrelaxed-simd`, no resampler. Spec: §15.2, R-E14, R-E1.
+
+### Threads, bridge, transport
+- **The core lives on the page's main thread.** Emscripten Wasm Audio Worklets instantiate the module on the main
+  thread and share its memory with the audio worklet thread, which matches the core's threading model (§9.4): the main
+  thread holds the producer, consumer and host roles (constructs the `Instrument` at the context's rate with maxBlock
+  128, posts `ConfigurePlatform` 1, `loadState`, `saveState`, runs `vcx3::Bridge` with `Platform::Web`, calls
+  `idle()` and drains `pollEvent()` into the bridge at 60 Hz); the audio thread only calls `midi()` and `render()` once
+  per 128-frame quantum. JSON encoding and every allocation stay off the audio thread, IndexedDB (main-thread only)
+  reads and writes the blob directly, and the UI's `hello` is answered before any audio runs. Spec: §9.4, §14 (UI
+  bridge latitude), R-E14.
+- **Transport:** the port handed to the UI is one end of a `MessageChannel` owned by the page, not the
+  `AudioWorkletNode`'s port (docs/ARCHITECTURE.md §12 names the node's port; §14 leaves the bridge to the
+  implementer). The page forwards every UI message to the bridge except `midi_enable`, which it answers itself, and
+  sends `midi_inputs`; the messages and their order are the §12 protocol unchanged. Core messages produced in one 60 Hz
+  tick go out as one message, or as `{"t":"batch","m":[...]}` when there are several. Spec: §14, R-S3.
+- **Before the first gesture** (§5.6): the AudioContext is created at load and stays suspended (suspended explicitly
+  if the browser's autoplay policy started it); the audio worklet thread and the "vcx3" node are created while
+  suspended. The core runs without audio (`Instrument::idle()` applies every command), so the panel shows the saved
+  state; the UI keeps the LEDs dark, swallows the dismissing click or key and ignores early drops. The gesture calls
+  `resume()` inside the event and requests Web MIDI. Spec: §5.6, F-1.
+- **Sample rate** (R-E1 web): `new AudioContext({latencyHint: 'interactive'})` at the browser's default rate; if that
+  is outside 44.1–192 kHz the context is closed and recreated at 48 kHz. Without any AudioContext the core runs at
+  48 kHz for the panel. Spec: R-E1.
+- **"The context fails to start"** = no AudioContext could be created, the worklet thread or node could not be created,
+  `resume()` rejected, or the context is not running 3 s after the gesture. Then the status "No audio output
+  available." shows (`Bridge::setStatus(NoAudioOutput)`); it clears when the context runs. The panel, manager,
+  Settings and files keep working. Spec: §5.6, §5.3.
+
+### Web MIDI
+- **Timing:** each message gets the context frame `round(currentTime × rate) + 128 − round(age × rate / 1000)` (age =
+  now − the event's timeStamp; one render quantum of scheduling latency keeps the relative timing), frames never go
+  backwards (so a note-off can never overtake its note-on), and it is queued in a 4096-entry lock-free SPSC ring in
+  shared memory as pieces of up to 7 bytes. The audio callback reads `AudioWorkletGlobalScope.currentFrame` and passes
+  every piece due in the quantum to `Instrument::midi()` with offset = frame − quantum start (late pieces: 0). Without a
+  running context nothing renders and `idle()` does not parse MIDI, so messages are not forwarded. Spec: R-E1, R-M2.
+- **Inputs:** requested once, after the gesture, with `sysex: false`. Listed: the connected inputs, in the browser's
+  order, named by `MIDIInput.name` (the ID when empty). Only unchecked IDs are stored (key `devices`), so an input seen
+  for the first time is enabled; stored IDs are kept while their device is unplugged, so re-plugging keeps the choice;
+  the key is written at once on every checkbox change. An input that disappears releases all MIDI-held keys
+  (`ReleaseMidiKeys`, R-M1). **Gap:** unchecking an input also releases the MIDI-held keys, because its note-offs no
+  longer arrive (the simplest reading: unchecking = the input disappears for VCX3). Spec: §4.4, §5.5, R-M1.
+
+### Persistence (R-D3, F-7)
+- IndexedDB `vcx3` version 1, object store `state` (out-of-line keys), `current` = the §4.7 blob as a `Uint8Array`
+  (copied out of the shared memory), `devices` = array of strings. Opening times out after 5 s (= no IndexedDB).
+  A stored `current` that is not binary is handed to the core as a one-byte blob (corrupt → first-run state and the
+  notice "State was reset."); one longer than `StateBlob::kCapacity` is cut and fails its CRC the same way.
+- **Schedule:** a `StateChanged` event marks a change; the save runs 1 s after the last change, at the latest 5 s
+  after the first unsaved one; `visibilitychange` (hidden) and `pagehide` first pump the event queue, then save at once
+  if anything is unsaved. Writes call `IDBTransaction.commit()` so a save started in `pagehide` is sent before the page
+  goes. Nothing is written before the first change. Spec: F-7.
+- **Failures:** without IndexedDB the status "Changes will not be saved in this browser." shows from the first
+  snapshot on and nothing is retried. A failing write raises the notice "Could not save state: ‹browser error text›"
+  once when saving starts failing (§5.3 lists this notice with "the operating system's or browser's error text") and
+  the same status while it keeps failing; the save is retried with the next change or the final save, and a write that
+  succeeds clears the status. Spec: F-7, §5.3, §8.
+
+### Serving, test build, checks
+- `npm run web` = `node web/serve.mjs`: Vite's JS API with `ui/vite.config.ts`, port 5173 strict, COOP `same-origin` +
+  COEP `require-corp` on every response (also public files and `vite preview`). A taken port exits with "VCX3: port
+  5173 is already in use. …"; a missing WASM build in `ui/public/` exits with a message naming `web/build.sh`.
+  `npm run preview` = `--preview`: serves `ui/dist` and requires it to contain the WASM build (`npm run build` after
+  `web/build.sh`). Spec: §15.2.
+- **Test build** (SPEC §10): `npm run web -- --test` (Vite mode `test`) serves `web/test/vcx3-web.js` in place of the
+  page module (and `/vcx3-test-*.js` from `web/test/`): a `navigator.requestMIDIAccess` double (grant / reject / absent,
+  inject, plug, unplug) and an AnalyserNode tap (in the test page only, `AudioNode.prototype.connect` also feeds the
+  worklet node's output into an AnalyserNode), then the unchanged production engine. Tests configure it with
+  `window.__vcx3TestConfig` from `page.addInitScript`. Nothing from `web/test/` reaches `ui/public` or `ui/dist`;
+  `web/check-dist.mjs` (`npm run check:dist`, also AC-SC3) fails on `vcx3-test-*` files or the `__vcx3Test` marker
+  there, and on png/jpg/jpeg/gif/webp/bmp files or non-SVG `data:image/` URIs. Spec: §10, AC-SC3.
+- **e2e** (`npm run test:e2e` = `npm run build` + `playwright test -c tests/e2e/playwright.config.ts`): Chromium and
+  WebKit projects, viewport 1400 × 560 (the canvas at exactly 100 %, so pointer distances are logical px), 4 workers
+  (`VCX3_E2E_WORKERS`), web server `npm run web -- --test` (`VCX3_E2E_PREVIEW=1`: the production bundle via
+  `npm run preview -- --test`), results in `test-results/`. Expected tooltip strings, canonical files and the Tab order
+  are written in `tests/e2e/helpers.ts` from SPEC.md, not from UI or core code. "Silence" is < −100 dBFS: the R-E14
+  anti-denormal offset leaves ≈ −306 dBFS. Web MIDI tests also run in WebKit through the double (Safari itself has no
+  Web MIDI, §9.2). Spec: §13, §10.
+- **AC-SC1 baselines:** Chromium only, stored per project and OS in `tests/e2e/__screenshots__/<project>-<os>/`
+  (`toHaveScreenshot`, at most 0.1 % differing pixels, animations off, caret hidden); viewports 700 × 240, 1400 × 480
+  and 2800 × 960 give 50 / 100 / 200 % with Fit. §13.4 names Chromium on Linux: the macOS set is committed from this
+  machine; the Linux set is generated once on the CI runner (`--update-snapshots`) and committed from there.
+  Spec: AC-SC1.
+
 ## CI, licences, benchmarks
 
 ## Spec conflicts
