@@ -1,6 +1,6 @@
 // R-E8 percussion, R-E9 key click and their R-E1 ramps: AC-E1.4 (KC and U3), AC-E8.1, AC-E8.2, AC-E8.3,
-// AC-E8.4, AC-E9.1 (gate/burst length and spectrum; the output-node level part is tagged [calibration] and
-// hidden until the calibration slice), AC-E9.2, AC-E9.3.
+// AC-E8.4, AC-E9.1 (gate/burst length and spectrum; the output-node level with the calibrated CLICK_AMP_V is its
+// own test case, tagged [calibration]), AC-E9.2, AC-E9.3.
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -329,7 +329,7 @@ TEST_CASE("AC-E9.1 click gate and burst at X last round(0.004 x 4 fs) voice samp
 }
 
 TEST_CASE("AC-E9.1 click calibration: mean peak-to-peak of the first 200 bursts at the output node 0.60 V +-0.02 V",
-          "[engine][click][.calibration]") {
+          "[engine][click][calibration]") {
   // KC 127, OD 0, tone flat, rotary off, volume 127, 48 kHz (the test registration), one key-down per 100 ms.
   auto inst = makeTestInstrument(48000.0, {{Param::KC, 127}});
   TestAccess ta(*inst);

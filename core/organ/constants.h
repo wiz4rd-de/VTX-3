@@ -119,7 +119,12 @@ constexpr double kPercTauAtPd127 = 11.1;            // (C from D) R-E8
 // ---------------------------------------------------------------------------------------------------------
 // R-E9 Key click
 constexpr double kClickGateSeconds = 0.004;         // (R) R-E9: 4 ms burst
-constexpr double kClickAmpV = 0.15;                 // (D) R-E9: CLICK_AMP_V, start value; calibrated in S8
+// (D) R-E9: CLICK_AMP_V. RETUNED (precedence rule, S8): 0.15 V -> 0.282 V. Reason: with 0.15 V the mean
+// peak-to-peak of the first 200 bursts at the output node (KC 127, OD 0, tone flat, rotary off, volume 127,
+// 48 kHz) measured 0.355 V against the (R) target 0.60 V +-0.02 V: the overdrive stage (small-signal gain
+// -1.818, compressing above it) and the decimator's band limit change the burst's peak-to-peak. 0.282 V, the
+// 3-digit value nearest the centre, measures 0.5993 V (AC-E9.1).
+constexpr double kClickAmpV = 0.282;
 constexpr double kClickTargetPpV = 0.60;            // (R target) R-E9: mean p-p of the first 200 bursts
 constexpr uint32_t kClickSeed = 0x56435833u;        // (D) R-E14: xorshift32 seed at prepare()
 

@@ -149,6 +149,18 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
 - Engine A determinism (R-E14): `tests/engine/test_a_determinism.cpp` hashes every fixed-filter output,
   (P) output, both M, PERC, CLICK and X of a Dual render with ramps, crossfades and a law-trim change; the
   hash is identical natively and under WASM. Spec: R-E14.
+- RETUNE: `CLICK_AMP_V` (`kClickAmpV`, D) 0.15 V -> 0.282 V. Why: R-E9 / AC-E9.1 require the mean peak-to-peak
+  of the first 200 bursts after `prepare()` at the output node (KC 127, OD 0, tone flat, rotary off, volume 127,
+  48 kHz, one key-down per 100 ms) to be 0.60 V +- 0.02 V; with 0.15 V it measured 0.3554 V, because the
+  overdrive stage (small-signal gain -1.818 at OD 0, compressing as the diodes conduct) and the decimator's
+  band limit (the 4 f_s white noise is cut at f_s / 2) change the burst's peak-to-peak. The relation is found by
+  injecting the captured X of the 0.15 V run, scaled, at the overdrive input (the chain after X is the real
+  engine): 0.270 V -> 0.578 V, 0.280 -> 0.596, 0.282 -> 0.5993, 0.283 -> 0.6011. The precedence rule asks for
+  the smallest change that passes; the orchestrator's brief asks for the centre: 0.282 V is the 3-digit value
+  nearest 0.600 V. Measured with the constant in place: 0.59934 V natively and under WASM. Only (D) constants
+  change; the AC-E9.1 level test now runs in the default suite (tag `[calibration]`, no longer hidden). The
+  Engine A determinism hash (which includes CLICK) was re-pinned to the retuned value (native = WASM).
+  Spec: R-E9, preface (precedence), AC-E9.1.
 
 ## Engine output stages (decimator, overdrive, tone, rotary, output)
 
