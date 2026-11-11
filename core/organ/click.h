@@ -1,12 +1,14 @@
 // R-E9 key click: a key-down trigger opens a 4 ms gate (not retriggerable while open); CLICK = CLICK_AMP_V x
-// (KC/127) x n, n = xorshift32 white noise (R-E14). Interface final; implementation filled by slice S3
-// (Engine A).
+// (KC/127) x n, n = xorshift32 white noise (R-E14): x ^= x << 13; x ^= x >> 17; x ^= x << 5, then
+// n = (x >> 8) / 2^23 - 1, one value per voice sample while the gate is open (the generator advances only
+// then). The gate opens at the trigger frame's first voice sample for round(0.004 x 4 f_s) samples.
 #pragma once
 
 #include <cstdint>
 
 #include "organ/blocks.h"
 #include "organ/probe.h"
+#include "organ/smoothers.h"
 
 namespace vcx3::organ {
 
@@ -24,8 +26,15 @@ public:
   double gain() const;          // smoothed KC/127
   uint32_t noiseState() const;  // xorshift32 state
 
+  int gateSamples() const { return gateSamples_; }
+
 private:
   int voiceRate_ = 192000;
+  int rampLen_ = 960;
+  int gateSamples_ = 768;       // round(0.004 x voice rate)
+  int remaining_ = 0;           // voice samples left in the open gate (0 = closed)
+  uint32_t x_ = kClickSeed;
+  LinearRamp kc_;
 };
 
 }  // namespace vcx3::organ

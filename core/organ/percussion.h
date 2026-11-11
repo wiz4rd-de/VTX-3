@@ -1,9 +1,14 @@
 // R-E8 percussion (upper manual only): source S_p = P4 x P_4' + P3 x P_2 2/3', envelope e (any-key trigger),
-// PERC = -0.33 x 5 x (PV/127) x e x S_p. Interface final; implementation filled by slice S3 (Engine A).
+// PERC = -0.33 x 5 x (PV/127) x e x S_p.
+//   e = 1 at each any-key trigger (from the trigger frame's first sample), otherwise e' = -e / tau with
+//   tau = 22 uF x (4.7 kOhm + 500 kOhm x a), a = (10^(2x) - 1) / 99, x = PD/127, discretised exactly
+//   (e <- e x exp(-1 / (tau f_voice))). The envelope runs whether or not a switch is on. PD and the switches
+//   step at the frame boundary; PV/127 ramps linearly over 5 ms.
 #pragma once
 
 #include "organ/blocks.h"
 #include "organ/probe.h"
+#include "organ/smoothers.h"
 
 namespace vcx3::organ {
 
@@ -19,8 +24,18 @@ public:
   double envelope() const;
   double volumeGain() const;   // smoothed PV/127
 
+  // tau of R-E8 for PD 0..127, in seconds.
+  static double decayTau(int pd);
+
 private:
+  static constexpr int kPdSteps = 128;
   int voiceRate_ = 192000;
+  int rampLen_ = 960;
+  double decay_[kPdSteps] = {};   // per-sample factor exp(-1 / (tau(PD) f_voice))
+  double e_ = 0.0;
+  double k_ = 1.0;                // current decay factor
+  double sw4_ = 0.0, sw3_ = 0.0;  // P4, P3 switch fields
+  LinearRamp pv_;
 };
 
 }  // namespace vcx3::organ
