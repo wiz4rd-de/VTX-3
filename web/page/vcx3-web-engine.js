@@ -90,15 +90,13 @@ function withUtf8(core, s, fn) {
  * @returns {Promise<{ port: MessagePort, services: { start(): void } }>}
  */
 export async function loadEngine() {
-  /** @type {string[]} UI messages produced by the core since the last flush */
+  /** @type {string[]} UI messages (the bridge's per-tick message or batch, the page's own) since the last flush */
   const outbox = [];
   /** @type {(node: number) => void} */
   let audioReady = () => {};
   const core = /** @type {Core} */ (
     await createVcx3Core({
       vcx3Send: (/** @type {string} */ json) => outbox.push(json),
-      vcx3Download: (/** @type {string} */ name, /** @type {string} */ text) =>
-        outbox.push(JSON.stringify({ t: 'download', name, text })),
       vcx3AudioReady: (/** @type {number} */ node) => audioReady(node),
     })
   );

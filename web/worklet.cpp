@@ -29,12 +29,9 @@
 
 // --- JavaScript side (web/page/vcx3-web-engine.js passes these callbacks to the module factory) -----------
 
-// Main thread: one bridge message (a JSON object as UTF-8) to the UI.
+// Main thread: one bridge message (a JSON object, or a batch of them, as UTF-8) to the UI. Web exports arrive
+// here too: the bridge sends {"t":"download",...} itself (§5.4: exports are downloads).
 EM_JS(void, vcx3_js_send, (const char* json, int len), { Module["vcx3Send"](UTF8ToString(json, len)); });
-// Main thread: a web export (§5.4: exports are downloads with the §4.5 export name).
-EM_JS(void, vcx3_js_download, (const char* name, int nameLen, const char* text, int textLen), {
-  Module["vcx3Download"](UTF8ToString(name, nameLen), UTF8ToString(text, textLen));
-});
 // Main thread: the audio worklet node is running (its handle) or could not be created (0).
 EM_JS(void, vcx3_js_audio_ready, (int node), { Module["vcx3AudioReady"](node); });
 // Audio thread: AudioWorkletGlobalScope.currentFrame, the context frame of the current render quantum.
@@ -90,11 +87,9 @@ private:
 
 class WebHost final : public vcx3::BridgeHost {
 public:
-  void sendToUi(const std::string& json) override { vcx3_js_send(json.data(), static_cast<int>(json.size())); }
-  void saveFile(const std::string& proposedName, const std::string& content) override {
-    vcx3_js_download(proposedName.data(), static_cast<int>(proposedName.size()), content.data(),
-                     static_cast<int>(content.size()));
-  }
+  void sendToUi(std::string_view json) override { vcx3_js_send(json.data(), static_cast<int>(json.size())); }
+  // Desktop only (bridge.h): on the web the bridge answers an export with a `download` message itself.
+  void saveFile(const std::string&, const std::string&) override {}
 };
 
 struct Web {
@@ -201,8 +196,9 @@ EMSCRIPTEN_KEEPALIVE void vcx3_web_ui_message(const char* json, int len) {
   g_web->bridge.handleUiMessage(std::string_view(json, len > 0 ? static_cast<std::size_t>(len) : 0));
 }
 
-// The 60 Hz pump: applies pending input while no audio renders (Instrument::idle), polls every event and
-// feeds it to the bridge, which sends the UI messages. Returns bit 0 = a saved value changed (F-7 schedule).
+// The 60 Hz pump: applies pending input while no audio renders (Instrument::idle), feeds every polled event
+// to the bridge and flushes it (one UI message or one batch per tick, R-S3). Returns bit 0 = a saved value
+// changed (F-7 schedule).
 EMSCRIPTEN_KEEPALIVE int vcx3_web_tick() {
   Web& w = *g_web;
   if (w.releaseMidiPending && w.instrument.post(Command::simple(CommandType::ReleaseMidiKeys)))
@@ -214,6 +210,7 @@ EMSCRIPTEN_KEEPALIVE int vcx3_web_tick() {
     if (e.type == EventType::StateChanged) flags |= 1;
     w.bridge.handleEvent(e);
   }
+  w.bridge.flush();
   return flags;
 }
 
