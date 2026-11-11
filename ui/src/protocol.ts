@@ -12,6 +12,7 @@ export const JUCE_EVENT = 'vcx3';
 
 export type UiMessage =
   | { t: 'hello'; v: 1 }
+  /** `value` is always a JSON integer (the core ignores a fraction or a string). */
   | { t: 'set'; field: string; value: number }
   | { t: 'gesture'; field: string; phase: 'begin' | 'end' }
   | { t: 'type'; field: string; text: string }
@@ -25,6 +26,8 @@ export type UiMessage =
   | { t: 'rename'; slot: number; text: string }
   | { t: 'copy_slot'; from: number; to: number }
   | { t: 'import'; name: string; data: string }
+  /** The browser could not read a picked or dropped file; the core raises "Could not read ‹file name›". */
+  | { t: 'file_read_error'; name: string }
   | { t: 'open_file' }
   | { t: 'export'; what: 'bank' | 'registration' }
   | { t: 'key'; note: number; on: boolean }

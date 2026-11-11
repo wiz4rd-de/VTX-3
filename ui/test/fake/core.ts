@@ -184,9 +184,15 @@ export class FakeCore {
     this.setEdited(false);
   }
 
+  /** Writes a slot; like the core, `slot_name` goes out only when the name changes. */
+  private writeSlot(n: number, s: Slot): void {
+    const changed = this.bank[n - 1].name !== s.name;
+    this.bank[n - 1] = { reg: { ...s.reg }, name: s.name };
+    if (changed) this.emit({ t: 'slot_name', slot: n, name: s.name });
+  }
+
   private storeTo(n: number): void {
-    this.bank[n - 1] = { reg: Object.fromEntries(REG_KEYS.map((k) => [k, this.values[k]])), name: this.name };
-    this.emit({ t: 'slot_name', slot: n, name: this.name });
+    this.writeSlot(n, { reg: Object.fromEntries(REG_KEYS.map((k) => [k, this.values[k]])), name: this.name });
     if (this.slot !== n) {
       this.slot = n;
       this.emit({ t: 'slot', slot: n });
@@ -232,8 +238,7 @@ export class FakeCore {
     if (obj && obj.vcx3 === 1 && lower.endsWith('.vcx3bank') && Array.isArray(obj.registrations) && obj.registrations.length === 64) {
       const regs = obj.registrations.map((x) => (x && typeof x === 'object' ? regOf(x as Record<string, unknown>) : null));
       if (regs.every((r) => r !== null)) {
-        this.bank = regs as Slot[];
-        this.bank.forEach((s, i) => this.emit({ t: 'slot_name', slot: i + 1, name: s.name }));
+        (regs as Slot[]).forEach((s, i) => this.writeSlot(i + 1, s));
         this.notice(`Bank loaded from ${short}`);
         return;
       }
@@ -304,23 +309,21 @@ export class FakeCore {
         break;
       case 'rename': {
         const n = normaliseName(msg.text);
-        this.bank[msg.slot - 1].name = n;
-        this.emit({ t: 'slot_name', slot: msg.slot, name: n });
-        if (msg.slot === this.slot) {
+        this.writeSlot(msg.slot, { ...this.bank[msg.slot - 1], name: n });
+        if (msg.slot === this.slot && this.name !== n) {
           this.name = n;
           this.emit({ t: 'panel_name', name: n });
         }
         break;
       }
       case 'copy_slot':
-        if (msg.from !== msg.to) {
-          const s = this.bank[msg.from - 1];
-          this.bank[msg.to - 1] = { reg: { ...s.reg }, name: s.name };
-          this.emit({ t: 'slot_name', slot: msg.to, name: s.name });
-        }
+        if (msg.from !== msg.to) this.writeSlot(msg.to, this.bank[msg.from - 1]);
         break;
       case 'import':
         this.importFile(msg.name, base64ToBytes(msg.data));
+        break;
+      case 'file_read_error':
+        this.notice(`Could not read ${shortenFileName(msg.name)}`);
         break;
       case 'export':
         if (msg.what === 'bank') {

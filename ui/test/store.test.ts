@@ -177,6 +177,32 @@ describe('UI → core messages match docs/ARCHITECTURE.md §12', () => {
     ]);
   });
 
+  it('set values are JSON integers, never fractions', () => {
+    const r = recorder();
+    const b = new Bridge(new Store(), r.transport, 'desktop');
+    b.setParam('g_volume', 64.6);
+    b.setParam('g_volume', Number.NaN);
+    expect(r.sent).toEqual([{ t: 'set', field: 'g_volume', value: 65 }]);
+    expect(JSON.stringify(r.sent[0])).toBe('{"t":"set","field":"g_volume","value":65}');
+  });
+
+  it('a param from any source is applied, including "test"', () => {
+    const store = new Store();
+    const r = recorder();
+    new Bridge(store, r.transport, 'desktop').connect();
+    r.deliver(JSON.stringify(SNAPSHOT));
+    r.deliver('{"t":"param","field":"g_volume","value":90,"display":"Volume 7.1 = -3.0 dB","typed":"7.1","source":"test"}');
+    expect(store.values.g_volume).toBe(90);
+  });
+
+  it('the speed button tooltip is the core string with the printed SLOW/FAST legend', () => {
+    const { store, bridge } = setup();
+    bridge.connect();
+    expect(store.displays.rot_fast).toBe('SLOW/FAST: SLOW');
+    bridge.footswitch();
+    expect(store.displays.rot_fast).toBe('SLOW/FAST: FAST');
+  });
+
   it('desktop: JUCE native-integration event "vcx3" with the JSON string as payload, both ways', () => {
     const emitted: [string, unknown][] = [];
     let listener: ((p: unknown) => void) | null = null;
@@ -317,14 +343,30 @@ describe('slots, names, manager and web page messages', () => {
     expect(atob(msg.data).length).toBe(1024 * 1024 + 1);
   });
 
-  it('a file that cannot be read raises "Could not read ‹file name›" without reaching the core', async () => {
-    const store = new Store();
+  it('a file that cannot be read is reported to the core, which raises "Could not read ‹file name›"', async () => {
     const r = recorder();
-    const bridge = new Bridge(store, r.transport, 'web');
+    const bridge = new Bridge(new Store(), r.transport, 'web');
     const broken = { name: 'gone.vcx3', slice: () => ({ arrayBuffer: () => Promise.reject(new Error('NotReadableError')) }) };
     bridge.dropFile(broken as unknown as File);
+    await vi.waitFor(() => expect(r.sent).toEqual([{ t: 'file_read_error', name: 'gone.vcx3' }]));
+
+    const { store, bridge: b2 } = setup('web');
+    b2.connect();
+    b2.dropFile(broken as unknown as File);
     await vi.waitFor(() => expect(store.notice).toBe('Could not read gone.vcx3'));
-    expect(r.sent).toEqual([]);
+  });
+
+  it('names stay right when the core sends slot_name only for changed names', () => {
+    const { core, store, bridge } = setup();
+    core.bank[1].name = 'JAZZ';
+    bridge.connect();
+    const before = core.received.length;
+    bridge.copySlot(5, 9); // INIT onto INIT: no slot_name
+    bridge.copySlot(2, 9); // JAZZ onto INIT: slot_name
+    bridge.copySlot(2, 9); // JAZZ onto JAZZ: none
+    expect(core.received.length - before).toBe(3);
+    expect(store.names[8]).toBe('JAZZ');
+    expect(store.names[4]).toBe('INIT');
   });
 
   it('midi_inputs from the web page fill the device section, even before the snapshot', () => {
