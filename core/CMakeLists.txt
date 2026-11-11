@@ -28,6 +28,13 @@ endfunction()
 
 # Release core: used by the plugin, the standalone and the web build.
 vcx3_define_core(vcx3_core 0)
+# The plugin links the release core into shared modules (the VST3 is a .so on Linux), so its objects must be
+# position independent: Ubuntu's GCC defaults to PIE, which a shared object cannot use ("relocation
+# R_X86_64_PC32 ... recompile with -fPIC"). Set for every native build, so the plugin and the benchmark use the
+# same code; macOS and Windows code is unaffected in practice. Emscripten links no shared modules.
+if(NOT EMSCRIPTEN)
+  set_target_properties(vcx3_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+endif()
 
 # Test core: the same sources with the test-only interface of §9.4 (core/include/vcx3/test_access.h).
 if(VCX3_BUILD_TESTS)

@@ -1093,6 +1093,35 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   Rosetta 2: 4.71 %. Before the S8 speed-ups the native figure was 9.24 %. The CI job compares against the
   §9.1 limits on `ubuntu-24.04`. Spec: §9.1, AC-N1.1.
 
+## Final verification (S14)
+
+- **Linux checks from macOS: `tools/linux-docker-check.sh`** (README "Linux tests in Docker"). It runs the README's
+  Ubuntu 24.04 commands in `ubuntu:24.04` pinned by digest, as `linux/amd64` like the GitHub runners (Docker
+  Desktop on Apple silicon emulates it with Rosetta), on a copy of the working tree without ignored files, with
+  the README's packages plus clang, curl, unzip and Node 22.23.4 (nodejs.org, SHA-256 pinned). Steps: `core`
+  (GCC), `core-clang`, `plugin` (plugin build, plugin ctest and pluginval VST3 under `xvfb-run -a`). The copy is
+  indexed with `git add` and JUCE as a gitlink, because the licence and branding checks read `git ls-files`.
+  No benchmark runs there: numbers under emulation say nothing about a runner. Spec: KICKOFF "Operating systems
+  you are not running on", AC-B1, AC-E1.3, AC-PL1.
+- **Portability fix (Linux): the release core is position independent.** The first Linux plugin build failed
+  to link the VST3 (`VCX3.so`): `libvcx3_core.a` was compiled as PIE (Ubuntu's GCC default), and a shared object
+  cannot use its PC-relative references to default-visibility symbols ("relocation R_X86_64_PC32 ... recompile
+  with -fPIC"). macOS (PIC by default) and Windows (DLLs) never showed it. `core/CMakeLists.txt` now sets
+  `POSITION_INDEPENDENT_CODE ON` on `vcx3_core` for every native build (not Emscripten), so the plugin and the
+  benchmark compile the same core. Addressing only, no change to any floating-point operation: the goldens and
+  hashes are unchanged on every platform. Spec: §9.2, AC-B1, AC-PL1.
+- **Ubuntu packages:** the README list gains `curl` and `unzip`, which `tools/run_pluginval.sh` needs to fetch and
+  unpack pluginval; the GitHub runner images have both, so `ci.yml` is unchanged. Spec: §15.1.
+- **Web-only files stay out of the desktop UI bundle.** `web/build.sh` writes `vcx3-core.js`, `vcx3-core.wasm`
+  and the page modules `vcx3-web*.js` into `ui/public/`, and Vite copies them into the root of `ui/dist`, so a
+  plugin built after a web build embedded them. `plugin/CMakeLists.txt` passes a regular expression for them
+  (root-level `vcx3-core.*`, `vcx3-web*.js`, `*.wasm`, `*.wasm.map`) to `pack_ui.cmake`, which leaves them out;
+  the AC-SC3 plugin test checks that none of them is served. Spec: §9.4 (desktop UI loading), §15.2.
+- Two GCC 13 warnings remain in first-party code, both harmless: `-Wtype-limits` in `core/organ/probe.cpp`
+  (a defensive `>= 0` on an enum with an unsigned underlying type, test build only) and `-Wredundant-decls` for
+  the `createPluginFilter` declaration in `plugin/src/StandaloneApp.cpp`, which JUCE's header repeats. Clang
+  reports neither.
+
 ## Spec conflicts
 
 Every `CONFLICT:` entry above, collected here (KICKOFF "When something is unclear": the more specific part wins;
