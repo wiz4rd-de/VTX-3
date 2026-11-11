@@ -43,7 +43,7 @@ LOGDIR="$(mktemp -d)"
 trap 'rm -rf "$LOGDIR"' EXIT
 pids=()
 for ((i = 0; i < JOBS; i++)); do
-  "$NODE" "$TESTJS" "${SPEC[@]}" --colour-mode none --shard-count "$JOBS" --shard-index "$i" ${EXTRA[@]+"${EXTRA[@]}"} \
+  "$NODE" "$TESTJS" "${SPEC[@]}" --colour-mode none --order lex --shard-count "$JOBS" --shard-index "$i" ${EXTRA[@]+"${EXTRA[@]}"} \
     >"$LOGDIR/shard$i.log" 2>&1 &
   pids+=($!)
 done
@@ -51,15 +51,20 @@ status=0
 for ((i = 0; i < JOBS; i++)); do
   if ! wait "${pids[$i]}"; then status=1; fi
 done
-assertions=0; cases=0; failed=0
 for ((i = 0; i < JOBS; i++)); do
   log="$LOGDIR/shard$i.log"
   if grep -qE "FAILED|failed" "$log"; then cat "$log"; fi
   line="$(grep -E "^(All tests passed|test cases:)" "$log" | tail -1 || true)"
   echo "shard $i: ${line:-no summary}"
 done
+total_a=0; total_c=0
+for ((i = 0; i < JOBS; i++)); do
+  read -r a c < <(sed -nE 's/^All tests passed \(([0-9]+) assertions? in ([0-9]+) test cases?\).*/\1 \2/p' \
+    "$LOGDIR/shard$i.log" | tail -1) || true
+  total_a=$((total_a + ${a:-0})); total_c=$((total_c + ${c:-0}))
+done
 if [ "$status" -ne 0 ]; then
   echo "WASM tests FAILED" >&2
   exit 1
 fi
-echo "WASM tests passed ($JOBS shards)"
+echo "WASM tests passed: $total_c test cases, $total_a assertions ($JOBS shards)"

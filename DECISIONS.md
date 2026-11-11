@@ -11,12 +11,135 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   git submodule `third_party/JUCE`, unmodified. Spec: R-L2.
 - Catch2 v3.9.1. Spec: §14.
 - emsdk / emcc 6.0.13 (the WASM goldens of AC-E1.3 depend on this pin). Spec: §14, §15.2.
+- Catch2 v3.9.1 is fetched by CMake `FetchContent` (git tag `v3.9.1`, shallow) at configure time; nothing is
+  vendored. Spec: §14.
+- Build: CMake >= 3.25 with Ninja; `CMAKE_BUILD_TYPE` defaults to Release (the engine tests render seconds of
+  audio). `VCX3_BUILD_TESTS` defaults ON, `VCX3_BUILD_PLUGIN` and `VCX3_BUILD_WEB` OFF; the plugin option adds
+  `third_party/JUCE` (EXCLUDE_FROM_ALL) and `plugin/` only when it exists. Spec: §14, §15.1.
+- Core sources are globbed (`file(GLOB ... CONFIGURE_DEPENDS)` over `core/organ`, `core/panel`, `core/src`; tests
+  over `tests/{engine,panel,common}`; golden data over `tests/golden/*.txt`, embedded into the test binary) so
+  parallel slices add files without editing CMake. Spec: §14 (build latitude).
+- Determinism flags (R-E14) are applied to `vcx3_core`, `vcx3_core_test` and the test binary itself:
+  `-ffp-contract=off -fno-fast-math -fno-unsafe-math-optimizations -fno-associative-math -fno-reciprocal-math
+  -fno-finite-math-only -fsigned-zeros`, MSVC `/fp:precise`; 32-bit x86 (not Emscripten) also gets
+  `-msse2 -mfpmath=sse`. The test binary needs them because test inputs (generators, hashes) must be identical
+  natively and under WASM: without them Apple clang fused `a + b*c` in a test generator into an FMA and the
+  native/WASM inputs differed. Spec: R-E14.
+- WASM test build: the same `vcx3_tests` sources with emcc 6.0.13, linked with `-sNODERAWFS=1
+  -sENVIRONMENT=node -sEXIT_RUNTIME=1 -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=256MB -sSTACK_SIZE=8MB`; test code
+  and Catch2 (only) use native Wasm exceptions in the legacy encoding (`-fwasm-exceptions
+  -sWASM_LEGACY_EXCEPTIONS=1`, supported by Node 22+), the core is compiled like the web build's core.
+  `tests/run_wasm_tests.sh` runs it under Node in parallel shards with `--order lex` (Catch2 v3 defaults to a
+  random order per process, which made independent shards overlap). Locally Node is emsdk's bundled 24.19;
+  §13 names Node 22 for CI. Spec: §13, §15.2.
+- Determinism lint: a CTest (`tests/check_determinism.cmake`) fails on platform math calls other than
+  sqrt/fabs/floor/ceil/trunc/fmod and on `long double` under `core/` (dmath itself excluded). Spec: R-E14.
 
 ## Engine (core/organ)
+
+- Deterministic math (R-E14): `core/organ/dmath.{h,cpp}` implements exp, exp2, expm1, pow10, log, log2,
+  log10, log1p, pow, sin, cos, tan, sincos, atan, atan2, asin, acos, sinh, cosh, tanh, asinh, round, lround,
+  ldexp from + - * / and the correctly rounded sqrt/fabs/floor/ceil/trunc/fmod plus exact IEEE bit
+  manipulation (exponent extraction, powers of two). Methods: Cody-Waite reduction with split constants
+  (ln 2 in 32+53 bits, pi/2 in 33-bit chunks), Taylor kernels on the reduced intervals, double-double
+  log and exp for pow. Measured error vs. libm <= 2.2 ulp (tests bound it at 1e-15 relative, 2e-15 for pow,
+  tan, atan2, asin, acos). sin/cos/tan are accurate for |x| < 2^19 pi/2; larger arguments reduce with lower
+  accuracy (the engine never uses them). Spec: R-E14, §14.
+- Tone generation method (R-E2, §14 latitude): every top-octave divider is an exact integer counter of
+  master-clock cycles in 32.32 fixed point, advanced per voice sample by delta = round(f_clk / f_voice x 2^32)
+  (relative frequency error < 2e-11). Edge times follow exactly from the counters (sub-sample offset =
+  remainder / delta, a correctly rounded division of exact integers). The ÷2 stages are a ripple counter
+  toggled at the parent's falling-edge instant. Each edge is band-limited by a cubic B-spline BLEP (the step
+  convolved with the centred cubic B-spline, closed-form piecewise polynomial residual over 4 samples, a sinc^4
+  response); this needs 2 samples of look-ahead, so tone outputs are delayed by 2 voice samples (inside the
+  voice path; not part of the reported latency, which is the decimator's group delay per R-E1). With the
+  voice path at 4 f_s every alias must come from above f_voice - 20 kHz, where sinc^4 is below -72 dB: measured
+  worst alias -96 dB for tones 36 and 96 at 44.1 and 48 kHz (limit -70 dB). In-band droop: -0.11 dB at
+  8.4 kHz, -0.6 dB at 20 kHz (48 kHz host). Tone values are +-1 with no overshoot. The tone output is pinned by
+  a golden SHA-256 (native = WASM). Spec: R-E2, AC-E2.4.
+- Start state (R-E2): at prepare() each top counter starts at 0 (start of its high phase) and all divider
+  stages are high; for internal samples before 0 the tones are taken as high. A tune change sets a new delta
+  from the frame boundary on; the counters (phases) are kept. Spec: R-E2.
+- Float precision: double throughout the voice path and the host-rate path; float only for the engine output.
+  Spec: §14.
+- Internal processing: chunks of at most 128 voice / 32 host samples, never spanning a frame boundary;
+  stages process arrays (`ToneBlock`, `BusBlock`, `FootageBlock`) and keep everything sample-sequential so
+  results are block-size independent. Spec: R-E1, §14.
+- Bus summation (R-E4): per bus a list of (tone, count) over the latched keys, rebuilt when the latched set
+  changes, summed in ascending tone order and scaled by A_S once: bus = 0.25 x sum(count x tone). count = 2
+  where a folded and an unfolded key select the same tone on one bus. Spec: R-E4.
+- Key holds (R-E3): one hold per (source, key), on one manual. A note-on from a source that already holds the
+  key on either manual is ignored (also after a routing change), so the hold is released by that source's
+  first note-off wherever it is. This is the simplest reading of "each source holds a given key at most once".
+  Spec: R-E3, R-M1, §8.
+- In Single mode the lower manual is not rendered; test builds report silence at its probe points. On Single
+  -> Dual the lower buses, filters, summers and mixer are reset (filters/summers to zero, smoothers to target).
+  Spec: R-E13.
+- Test-interface injection replaces the signal at the point (the engine's own signal is discarded), then
+  capture records what flows downstream; after the injected samples run out the point carries 0 until
+  cleared. Spec: §9.4.
+- Smoothers (R-E1, shared `core/organ/smoothers.h`): `LinearRamp` returns start + delta*k/N on the k-th sample
+  after the frame boundary and exactly the target on the N-th (N = round(0.005 x rate)); `OnePole` uses the
+  exact discretisation a = 1 - e^(-1/(tau x rate)) and snaps to the target within 1e-6. A settled 1-pole
+  (value == target) is not updated, so the R-E14 anti-denormal offset is not added after snapping: R-E11/AC-E11.5
+  ("both channels carry the input exactly") and the bit-identical presets of AC-E7.2 need exact settled
+  values; before snapping the offset is added on every update. Spec: R-E1, R-E14.
+- "No tone above tone 96 exists" (AC-E2.2) is checked on the tone set itself: the generator has exactly 97
+  outputs and the test interface has no tone index 97. Spec: R-E2.
 
 ## Engine output stages (decimator, overdrive, tone, rotary, output)
 
 ## Panel model, MIDI, text, files, state
+
+- Command / Event / StateBlob (latitude, §14): `Command` and `Event` are 64-byte PODs (type, source, param,
+  value, value2, a sequence number and a 48-byte payload holding raw text or one NamedRegistration).
+  `StateBlob` is a POD with a 64 KiB capacity and a size; a far-future blob longer than that is unreadable
+  (reset). `CoreState` holds the bank, panel state, current slot, EDITED and the 16 global params (Volume ..
+  trims, Expression included but never saved). All 46 values are `vcx3::Param`s with one table (key, legend,
+  range, default, step, kind, saved). Spec: §9.4, §4.
+- Special encodings: UpperChannel 0 = ALL; Zoom 0 = Fit, else 50..200 in steps of 10; WindowScale (the last
+  desktop window scale, §4.4) in per mille, 0 = no window opened yet, else 500..2000; trims as integer
+  multiples of their step. Spec: §4.2, §4.4.
+- Queues: command SPSC queue of 1024, event SPSC queue of 4096, pending-input list of 4096, audio-thread MIDI
+  staging list of 4096. Overflow: `post` returns false (the producer retries); a full staging list drops MIDI
+  messages; a full event queue drops events and delivers `EventsLost` in its reserved last slot, after which the
+  consumer requests a snapshot. Spec: §9.4, §14.
+- Threading (§9.4, §14 "how state is snapshotted"): an atomic ownership token; only its holder touches the
+  panel model, key holds and pending inputs. `render()` try-acquires it (never waits). The saved state is
+  published into a seqlock after every change batch; `saveState()` reads and encodes it on the caller's
+  thread. `loadState()` decodes on the caller's thread into a latest-wins mailbox, ordered against queued
+  commands by a global sequence number; until applied, `saveState()` returns the pending loaded state.
+- Two public methods added to the §9.4 API: `idle()`, because commands posted and states loaded while no audio
+  runs (plugin before prepareToPlay or with a stopped host, standalone without an audio device, the web page
+  before the first gesture) must still take effect and appear in `saveState()`; it applies pending input only
+  when the audio thread is not rendering (never since prepare(), or no render() for 500 ms). And
+  `postFromAudio()`, because host parameter automation arrives on the audio thread (processBlock) while
+  `post()` has exactly one producer (the message thread); it stamps the change with the next block's start as
+  R-E1 requires. Spec: §9.4, R-E1.
+- Event timing (R-E1): one pending list ordered by (position, arrival) for MIDI (block start + offset),
+  commands and loads (block start at first read), audio-thread commands (next block start) and test commands
+  (explicit position); everything applies at the first frame boundary at or after its position, in order:
+  inputs, parameter refresh, Dual -> Single lower release, forced keys, latch, organ frame. `prepare()`
+  applies inputs still pending (their timeline ends) before resetting. Spec: R-E1, R-E14.
+- MIDI stream (R-M2): parser state persists across `midi()` calls; F8..FF ignored anywhere; F0 starts SysEx,
+  skipped until F7 or any other status byte; F1..F6 cancel running status and their data bytes (F1 1, F2 2,
+  F3 1, others 0) are skipped; data bytes without a running status are ignored; an incomplete message is
+  dropped by a new status byte. Spec: R-M2.
+- Note routing (R-M1): note-offs (including note-on velocity 0) bypass the routing and release that channel's
+  hold wherever it is; other messages follow the Dual lower-channel rule, then the upper rule; CCs and program
+  changes reach the panel model with the manual they route to (for CC120/CC123). Spec: R-M1.
+- Bank loads travel as a staged sequence of ordinary commands (`LoadBankBegin`, 64 x `LoadBankPart`,
+  `LoadBankCommit`), applied atomically at Commit, rather than as a ~3 KB command or a separate mailbox: one
+  ordered channel, fixed-size commands, no extra API. Spec: F-5, §14.
+- Raw rename text travels as at most 48 bytes (the first 48 always determine the 12-character result: every
+  character, valid or an invalid byte, consumes 1..4 bytes); normalisation happens in the core. Spec: §4.3.
+- The plugin's first-run default of KeyboardPlay (§4.4: off in the plugin, on elsewhere) is set by a
+  `ConfigurePlatform` command posted right after construction; it also changes KeyboardPlay while the state
+  is still the untouched first-run state. Spec: §4.4, AC-K2.2.
+- UI bridge protocol (docs/ARCHITECTURE.md §12): JSON objects as UTF-8 strings over the JUCE event `vcx3` on
+  desktop and the AudioWorklet port on the web; raw intents in, values + display strings out; the snapshot is
+  produced from the core's snapshot event burst so it is ordered with every other change. Spec: §9.4, R-P3,
+  R-S3, §14.
 
 ## UI
 

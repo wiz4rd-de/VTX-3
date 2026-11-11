@@ -46,14 +46,17 @@ void Instrument::Impl::acquireBlocking() {
   while (!tryAcquire(kOther)) std::this_thread::yield();
 }
 
+// The last slot of the event queue is reserved for the EventsLost marker, so a consumer that drains an
+// overflowed queue always finds the marker after the last delivered event.
 void Instrument::Impl::pushEvent(const Event& e) {
+  Event lost;
+  lost.type = EventType::EventsLost;
   if (eventsLost) {
-    Event lost;
-    lost.type = EventType::EventsLost;
     if (!events.push(lost)) return;
     eventsLost = false;
   }
-  if (!events.push(e)) eventsLost = true;
+  if (events.push(e, 1)) return;
+  if (!events.push(lost)) eventsLost = true;
 }
 
 void Instrument::Impl::mergeStaging() {
@@ -211,10 +214,21 @@ void Instrument::Impl::frameBoundary(bool own) {
   ctx.frame = j;
   ctx.hostSample = nextBoundary;
   ctx.denorm = organ::denormFor(j);
-  if (own) {
-    applyDue(nextBoundary);
-    refreshParams();
+  if (!own) {
+    // Another thread holds the core (idle() racing with an audio restart): it may be changing key holds and
+    // the panel model, so this boundary latches nothing new and applies nothing; inputs wait for the next
+    // boundary that this thread owns.
+    latch.changed[0] = latch.changed[1] = false;
+    latch.newlyDown[0] = latch.newlyDown[1] = 0;
+    latch.anyKeyTrigger = latch.keyDownTrigger = false;
+    ctx.anyKeyTrigger = ctx.keyDownTrigger = false;
+    organ.frame(params, latch, ctx);
+    ++frameIndex;
+    nextBoundary = boundary(frameIndex);
+    return;
   }
+  applyDue(nextBoundary);
+  refreshParams();
   const int mode = params.get(Param::Mode);
   if (mode != engineMode) {
     if (engineMode == 1 && mode == 0) keys.releaseManual(1);   // F-6: Dual -> Single releases lower keys

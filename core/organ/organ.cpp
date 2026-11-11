@@ -15,6 +15,7 @@ Organ::Organ()
       lines_(new Lines()) {}
 
 void Organ::prepare(int hostRate) {
+  (void)harpMap();   // static initialisation here, never on the audio thread
   hostRate_ = hostRate;
   voiceRate_ = hostRate * kOversample;
   tonegen_.prepare(voiceRate_);

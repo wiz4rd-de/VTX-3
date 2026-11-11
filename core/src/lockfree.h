@@ -24,10 +24,11 @@ class SpscQueue {
 public:
   explicit SpscQueue(std::size_t capacityPow2) : cap_(capacityPow2), mask_(capacityPow2 - 1), buf_(new T[capacityPow2]) {}
 
-  bool push(const T& v) {
+  // Fails if fewer than reserve + 1 slots are free.
+  bool push(const T& v, std::size_t reserve = 0) {
     const std::size_t w = write_.load(std::memory_order_relaxed);
     const std::size_t r = read_.load(std::memory_order_acquire);
-    if (w - r >= cap_) return false;
+    if (w - r + reserve >= cap_) return false;
     buf_[w & mask_] = v;
     write_.store(w + 1, std::memory_order_release);
     return true;
