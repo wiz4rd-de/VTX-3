@@ -1,49 +1,196 @@
 # VCX3
 
-A virtual divide-down organ: one C++17 core (`vcx3_core`), a JUCE plugin and standalone app, and a locally
-hosted web build, sharing one Svelte UI. `SPEC.md` is the product spec; `docs/ARCHITECTURE.md` describes the
-code.
+A virtual divide-down organ: one C++17 core (`vcx3_core`), a JUCE plugin (VST3, AU on macOS) and standalone app,
+and a locally hosted web build, sharing one Svelte UI. `SPEC.md` is the product spec; `docs/ARCHITECTURE.md`
+describes the code, `docs/STATE.md` the saved state, `docs/LICENSES.md` the licences, `DECISIONS.md` every choice
+the spec left open.
+
+Every command below runs from the repository root. Network access is needed at build time only (the JUCE
+submodule, Catch2, npm packages, the WebView2 SDK on Windows, emsdk, pluginval, Playwright's browsers); VCX3
+itself never uses the network.
 
 ## Requirements
 
-- CMake ≥ 3.25 and Ninja
-- A C++17 compiler (Apple clang / clang / GCC / MSVC)
-- For the WASM build: emsdk **6.0.13** (`./emsdk install 6.0.13 && ./emsdk activate 6.0.13`)
-- Network access at configure time only (Catch2 v3.9.1 is fetched by CMake)
-- Plugin builds (later): `git submodule update --init --depth 1` for JUCE 9.0.5
+All platforms:
 
-## Native build and tests
+- CMake ≥ 3.25 and Ninja
+- A C++17 compiler: Apple clang (Xcode), MSVC (Visual Studio 2022) or GCC / clang on Linux
+- Git
+- Python ≥ 3.10 (standard library only): the licence and branding checks of the test suite, `tools/*.py`
+- Node.js ≥ 22.12 with npm: the UI bundle. Plugin builds run `npm ci` and `npm run build` themselves.
+
+| OS | Install |
+| --- | --- |
+| macOS (builds run on macOS 13+) | Xcode (the full app, for the AU and `auval`), then `brew install cmake ninja node python` |
+| Windows 10 22H2+ / 11 x64 | Visual Studio 2022 with "Desktop development with C++" (MSVC x64; it includes CMake and Ninja), Node.js ≥ 22.12, Python ≥ 3.10, Git for Windows (Git Bash runs the `.sh` scripts). The Microsoft Edge WebView2 Runtime (part of Windows 11) runs the editor. |
+| Ubuntu 24.04 | the packages below, plus Node.js ≥ 22.12 from nodejs.org (Ubuntu's own `nodejs` is too old) |
+
+```sh
+sudo apt-get install build-essential pkg-config cmake ninja-build git python3 \
+  libasound2-dev libfreetype-dev libfontconfig1-dev \
+  libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev \
+  libgtk-3-dev libwebkit2gtk-4.1-dev xvfb xauth
+```
+
+WASM tests and the web build (macOS and Linux): emsdk **6.0.13** in `~/emsdk` (or set `EMSDK` to its directory):
+
+```sh
+git clone https://github.com/emscripten-core/emsdk.git ~/emsdk
+~/emsdk/emsdk install 6.0.13 && ~/emsdk/emsdk activate 6.0.13
+```
+
+## Sources
+
+```sh
+git clone <repository-url> vcx3 && cd vcx3
+git submodule update --init --depth 1      # JUCE 9.0.5 in third_party/JUCE
+```
+
+The submodule is needed for plugin builds and by the test AC-L4.1 (it reads JUCE's SPDX file).
+
+## CMake options
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `VCX3_BUILD_TESTS` | ON | Catch2 test binary `vcx3_tests` (links `vcx3_core_test`, the core with the test interface), the licence and branding tests, and with the plugin `vcx3_plugin_tests` |
+| `VCX3_BUILD_PLUGIN` | OFF | JUCE plugin and standalone (adds `third_party/JUCE` and `plugin/`) |
+| `VCX3_BUILD_WEB` | OFF | Web AudioWorklet module (Emscripten only; `web/`, configured by `web/build.sh`) |
+| `VCX3_UI_DIST_DIR` | empty | an already built `ui/dist` for the plugin build, so it runs no npm |
+| `VCX3_STANDALONE_TEST_BUILD` | `VCX3_BUILD_TESTS` | the standalone honours `VCX3_STATE_DIR` and `VCX3_LAUNCH_CHECK_MS` |
+
+## Core library and tests
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVCX3_BUILD_TESTS=ON
-cmake --build build -j14
-ctest --test-dir build -j14 --output-on-failure
+cmake --build build -j8
+ctest --test-dir build -j8 --output-on-failure
 ```
 
-`ctest` runs every Catch2 test case of `build/tests/vcx3_tests` plus the determinism lint (R-E14). The test
-binary can also be run directly, e.g. `build/tests/vcx3_tests "[engine]"` or `build/tests/vcx3_tests "AC-E2.1*"`.
+`ctest` runs every Catch2 test case of `build/tests/vcx3_tests`, the determinism lint (R-E14) and the AC-L1.1,
+AC-L4.1 and AC-L5.1 checks. The test binary can also be run directly, e.g. `build/tests/vcx3_tests "[engine]"` or
+`build/tests/vcx3_tests "AC-E2.1*"`.
 
-## WASM tests (same test binary under Node)
+## Plugin and standalone
+
+```sh
+cmake -S . -B build-plugin -G Ninja -DCMAKE_BUILD_TYPE=Release -DVCX3_BUILD_PLUGIN=ON -DVCX3_BUILD_TESTS=ON
+cmake --build build-plugin -j8
+ctest --test-dir build-plugin -j8 --output-on-failure          # Linux: xvfb-run -a ctest --test-dir build-plugin ...
+tools/run_pluginval.sh build-plugin                            # Linux: xvfb-run -a tools/run_pluginval.sh build-plugin
+```
+
+- The build produces the VST3, the standalone app and, on macOS, the AU in
+  `build-plugin/plugin/VCX3_artefacts/Release/` (`VST3/VCX3.vst3`, `Standalone/VCX3.app` / `VCX3.exe` / `VCX3`,
+  `AU/VCX3.component`). It runs `npm ci` and `npm run build` for the embedded UI bundle; `-DVCX3_UI_DIST_DIR=<dir>`
+  uses a built bundle instead.
+- **The build installs the plug-ins** (`COPY_PLUGIN_AFTER_BUILD`, SPEC §9.3) into the user plug-in folders, where
+  hosts find them: `~/Library/Audio/Plug-Ins/VST3` and `~/Library/Audio/Plug-Ins/Components` (macOS),
+  `%CommonProgramFiles%\VST3` (Windows: the build needs an elevated prompt), `~/.vst3` (Linux).
+- `ctest` here runs the core suite, the plugin tests (prefix `plugin: `, with the real `AudioProcessor`) and the AC-L
+  checks, AC-L5.1 including this build's plugin metadata (Info.plist, `moduleinfo.json`, …).
+- `tools/run_pluginval.sh` (AC-PL1) downloads pluginval v1.0.4 (GPL-3.0, a separate tool: never committed or
+  linked) into `.cache/pluginval/`, checks its SHA-256 and validates at strictness 5: the VST3, and on macOS the
+  installed AU. On Windows run it from Git Bash.
+- macOS release binaries, as CI builds them: add `-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0` to the configure command (universal, macOS 13+).
+- Windows: run the commands in an elevated "x64 Native Tools Command Prompt for VS 2022" (Ninja needs the MSVC
+  environment). With the Visual Studio generator instead use `-G "Visual Studio 17 2022" -A x64`, then
+  `cmake --build build-plugin --config Release` and `ctest --test-dir build-plugin -C Release`.
+  The WebView2 SDK is downloaded by the configure step.
+
+Start the standalone with `open build-plugin/plugin/VCX3_artefacts/Release/Standalone/VCX3.app` (macOS),
+`build-plugin\plugin\VCX3_artefacts\Release\Standalone\VCX3.exe` (Windows) or
+`build-plugin/plugin/VCX3_artefacts/Release/Standalone/VCX3` (Linux).
+
+## WASM tests (the core test binary under Node)
 
 ```sh
 tests/run_wasm_tests.sh             # emcmake build in build-wasm/, runs every non-[native] test, sharded
 tests/run_wasm_tests.sh "[engine]"  # a Catch2 test spec
 ```
 
-The script sources `~/emsdk/emsdk_env.sh` (override with `EMSDK=...`), uses emsdk's Node (or `NODE=...`) and
-runs `JOBS` shards in parallel (default: all CPUs). Manual equivalent:
+The script sources `~/emsdk/emsdk_env.sh` (override with `EMSDK=...`), uses emsdk's Node (or `NODE=...`; CI uses
+Node 22) and runs `JOBS` shards in parallel (default: all CPUs). Manual equivalent:
 
 ```sh
 source ~/emsdk/emsdk_env.sh
 emcmake cmake -S . -B build-wasm -G Ninja -DCMAKE_BUILD_TYPE=Release -DVCX3_BUILD_TESTS=ON
-cmake --build build-wasm -j14 --target vcx3_tests
+cmake --build build-wasm -j8 --target vcx3_tests
+printf '{"type":"commonjs"}\n' > build-wasm/package.json
 node build-wasm/tests/vcx3_tests.js "~[native]"
 ```
 
-## CMake options
+## Web build (macOS, Linux)
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `VCX3_BUILD_TESTS` | ON | Catch2 test binary `vcx3_tests` (links `vcx3_core_test`, the core with the test interface) |
-| `VCX3_BUILD_PLUGIN` | OFF | JUCE plugin and standalone (adds `third_party/JUCE` and `plugin/`) |
-| `VCX3_BUILD_WEB` | OFF | Web AudioWorklet module (Emscripten only; `web/`) |
+```sh
+npm ci
+web/build.sh       # emcc 6.0.13 (it refuses any other version): vcx3_core + web/worklet.cpp -> ui/public/
+npm run web        # http://localhost:5173, with COOP/COEP; exits if the port is taken
+```
+
+`npm run web` stops with a message naming `web/build.sh` when `ui/public/` has no WASM build.
+`npm run build` then `npm run preview` serves the production bundle `ui/dist` on the same port.
+
+## UI checks and tests
+
+```sh
+npm ci
+npm run check            # svelte-check
+npm test                 # Vitest (AC-K1.1, AC-K2.1, UI logic)
+npm run test:contrast    # AC-U3.1 contrast pairs of ui/src/theme.css
+npm run build            # ui/dist
+npm run check:dist       # AC-SC3: no raster images and no test-build code in ui/dist
+npm run check:web        # type check of web/
+```
+
+## End-to-end tests (Playwright, Chromium and WebKit)
+
+```sh
+npx playwright install chromium webkit      # Linux: npx playwright install --with-deps chromium webkit
+web/build.sh
+npm run test:e2e                            # npm run build, then the suite against npm run web
+VCX3_E2E_PREVIEW=1 npx playwright test -c tests/e2e/playwright.config.ts   # against the production bundle
+```
+
+The AC-SC1 screenshot baselines live per browser and OS in `tests/e2e/__screenshots__/`; SPEC §13.4 names
+Chromium on Linux. Results go to `test-results/`.
+
+## Licence and branding checks
+
+```sh
+python3 tools/check_licences.py                          # R-L3 licence titles, R-L4 docs/LICENSES.md, R-L2 npm licences
+python3 tools/check_branding.py --build-dir build-plugin # R-L5 in ui/src, plugin/ and the built plugin metadata
+python3 tests/compliance/test_compliance.py -v           # AC-L1.1, AC-L4.1, AC-L5.1 (also run by ctest)
+```
+
+On Windows use `python` for `python3`. `tools/check_licences.py npm-table` prints the `docs/LICENSES.md` rows of
+the npm packages after a dependency change.
+
+## Benchmarks (§9.1, AC-N1.1)
+
+```sh
+tools/bench/run_bench.sh
+```
+
+Dual mode, 20 keys per manual, everything on, 48 kHz, 10 s, median of 5 runs, natively and compiled with emcc under
+Node; it prints the render time as a share of real time and in µs per 128-sample block. The limits (native 15 %,
+WASM 50 %) apply to a GitHub `ubuntu-24.04` runner.
+
+## Where state lives
+
+- **Standalone** (R-D2): `state.bin` (and `state.bad` after a reset) in `~/Library/Application Support/VCX3/`
+  (macOS), `%APPDATA%\VCX3\` (Windows) or `~/.config/VCX3/` (Linux). JUCE's audio and MIDI device settings are in
+  `VCX3.settings` next to that folder (`~/Library/Application Support`, `%APPDATA%`, `~/.config`). Test builds
+  use the directory in `VCX3_STATE_DIR` instead, for both files.
+- **Plugin:** in the host's project (`getStateInformation`).
+- **Web** (R-D3): the browser's IndexedDB database `vcx3` for `http://localhost:5173`.
+- The blob format is `docs/STATE.md`.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs the full suite on pull requests into `main` (and on a manual dispatch): the
+licence and branding checks; the UI checks; macOS (universal), Windows (MSVC x64) and Ubuntu 24.04 desktop builds
+from a clean checkout with the commands above, their ctest suites, the x86_64 slice under Rosetta and pluginval;
+the WASM test suite and the web build with the Playwright suite on Ubuntu; and the benchmarks. Signing and
+notarisation run only when their secrets exist. `.github/workflows/smoke.yml` runs a short smoke test after a
+merge to `main`. No workflow runs for other branches: check changes locally with the commands above.

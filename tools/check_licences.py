@@ -185,16 +185,16 @@ def juce_components(root: Path) -> list[Component]:
                   if packages[i]["name"].startswith("juce_")}
 
     named = set(re.findall(r"\bjuce::(juce_\w+)", cmake)) | set(IMPLICIT_JUCE_MODULES)
-    todo = [by_name[n]["SPDXID"] for n in sorted(named) if n in by_name and by_name[n]["SPDXID"] in module_ids]
-    if not todo:
+    pending = [by_name[n]["SPDXID"] for n in sorted(named) if n in by_name and by_name[n]["SPDXID"] in module_ids]
+    if not pending:
         raise SetupError("no JUCE modules found in plugin/CMakeLists.txt")
     linked: set[str] = set()
-    while todo:
-        m = todo.pop()
+    while pending:
+        m = pending.pop()
         if m in linked:
             continue
         linked.add(m)
-        todo.extend(d for d in depends.get(m, ()) if d in module_ids)
+        pending.extend(d for d in depends.get(m, ()) if d in module_ids)
 
     out = []
     for m in sorted(linked, key=lambda i: packages[i]["name"]):

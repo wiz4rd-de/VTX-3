@@ -1,0 +1,38 @@
+# VCX3 post-merge smoke test.
+#
+# Owner CI rule, phase 2: after a merge to main, confirm cheaply that the merged tree builds and renders; the
+# full suite already ran on the pull request (ci.yml) and is never re-run on a push to main. There is no
+# deploy pipeline, so this is a smoke-only job: build the core on ubuntu-24.04, render the committed golden
+# hashes (AC-E1.3) and the harp table (AC-E4.1), and run the licence-title and branding checks.
+name: Smoke
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Core build, golden render, licence check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
+      - name: Build the core test binary
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVCX3_BUILD_TESTS=ON
+          cmake --build build --target vcx3_tests --parallel
+      - name: Golden render (AC-E1.3) and harp table (AC-E4.1)
+        # --warn UnmatchedTestSpec: fails if either test name no longer matches.
+        run: build/tests/vcx3_tests "AC-E1.3*,AC-E4.1*" --warn UnmatchedTestSpec
+      - name: Licence titles (R-L3) and branding (R-L5)
+        run: |
+          python3 tools/check_licences.py titles
+          python3 tools/check_branding.py

@@ -797,6 +797,176 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
 
 ## CI, licences, benchmarks
 
+### Workflows (§15.1, owner CI rule)
+- **Triggers.** `.github/workflows/ci.yml` (full suite) runs on `pull_request: branches: [main], types: [opened,
+  reopened, synchronize]` and `workflow_dispatch` only. `.github/workflows/smoke.yml` runs on `push: branches:
+  [main]`. Nothing runs for pushes to other branches or for pull requests into `develop/**` / `epic/**`: per-slice
+  verification is local (README). Both use `concurrency` with `cancel-in-progress: true` (CI grouped per pull
+  request, smoke per ref), `permissions: contents: read` and a `timeout-minutes` per job. Spec: §15.1.
+- **Jobs of ci.yml:**
+  - `licences`: the R-L2–R-L5 scripts and AC-L1.1 / AC-L4.1 / AC-L5.1.
+  - `ui`: `npm run check`, `npm test`, `npm run test:contrast`, `npm run build`, `npm run check:dist`.
+  - `desktop` (matrix): the AC-B1 README commands from a clean checkout (`git submodule update --init --depth 1`,
+    configure with `VCX3_BUILD_PLUGIN=ON VCX3_BUILD_TESTS=ON`, build, `ctest`), pluginval (AC-PL1), the signing
+    steps. `ctest` covers the core suite (with the AC-E1.3 golden hashes, so each OS must reproduce the committed
+    renders), the plugin tests and the AC-L tests.
+  - `wasm`: `tests/run_wasm_tests.sh` under Node 22.
+  - `web`: `web/build.sh`, `npm run check:web`, `npm run test:e2e`, the same suite with `VCX3_E2E_PREVIEW=1`
+    against the production bundle, `npm run check:dist`.
+  - `bench`: AC-N1.1.
+  - AC-SC3 is the Web slice's `web/check-dist.mjs`; no second script exists. Spec: §13, §15.1.
+- **Runners:**
+  - `macos-15`, universal (`-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64`) with `-DCMAKE_OSX_DEPLOYMENT_TARGET=13.0`,
+    because §9.2 names macOS 13+ and no CMake file sets a deployment target. The full core suite also runs on
+    the x86_64 slice under Rosetta (cross-architecture determinism, R-E14).
+  - `windows-2022`: VS 2022 MSVC x64 with Ninja through `ilammy/msvc-dev-cmd`. Git's `/usr/bin/link` is
+    removed first, so that it cannot shadow MSVC's linker in Git Bash.
+  - `ubuntu-24.04`, the §9.1 runner. ctest and pluginval run under `xvfb-run -a`.
+  - Spec: §9.2, §15.1, AC-PL1.
+- **Ubuntu packages** are those that JUCE 9.0.5's `docs/Linux Dependencies.md` names for the linked modules:
+  `libasound2-dev`, `libfreetype-dev`, `libfontconfig1-dev`, the X11 `-dev` packages, `libwebkit2gtk-4.1-dev` and
+  `libgtk-3-dev`, plus `build-essential pkg-config cmake ninja-build xvfb xauth`. Some are left out on purpose:
+  curl (`JUCE_USE_CURL=0`), JACK (`JUCE_JACK` 0), LADSPA (no hosting) and OpenGL (`juce_opengl` not linked).
+  Spec: §9.2, §15.1.
+- **Pins:**
+  - Actions, by commit SHA: `actions/checkout` v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1`,
+    `actions/setup-node` v7.1.0 `949feb2413d6458794dcd2491c4babbbce0c15c1`, `actions/setup-python` v7.1.0
+    `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0`, `actions/cache` v6.1.0 `55cc8345863c7cc4c66a329aec7e433d2d1c52a9`,
+    `actions/upload-artifact` v7.0.2 `cf430e030ddbb5b0abf93d22962f4752f3646cd9`, `ilammy/msvc-dev-cmd` v1.13.0
+    `0b201ec74fa43914dc39ae48a89fd1d8cb592756`.
+  - Node 22.23.4, the latest 22.x on 2026-11-11. Python 3.12. emsdk cloned at its tag `6.0.13` (commit
+    `35659964bc2762fffec0d257997fb61475f765b7`) by the local action `.github/actions/emsdk`.
+  - The WASM tests and the benchmark run with Node 22: `NODE` is set to setup-node's binary, because
+    `emsdk_env.sh` would otherwise put emsdk's bundled Node first.
+  - Spec: §13 (Node 22), §14.
+- **Caches:**
+  - npm `~/.npm` (setup-node, keyed by `package-lock.json`).
+  - `~/emsdk` per version, including the system libraries emcc builds on first use.
+  - Playwright browsers `~/.cache/ms-playwright`, keyed by the lock file.
+  - ccache for the macOS and Linux desktop legs, where JUCE dominates the build time, keyed per OS and commit
+    and restored by prefix. It is enabled through the `CMAKE_<LANG>_COMPILER_LAUNCHER` environment variables, so
+    the configure command stays the README's.
+  - Not cached: the JUCE submodule (a shallow fetch of a few seconds) and the Windows compile (ccache with MSVC
+    depends on the debug-information flags).
+  - Spec: §15.1.
+- **Signing.** The macOS steps import a certificate into a temporary keychain and `codesign` (hardened runtime,
+  JUCE's entitlements) the VST3, AU and app. With the notarisation secrets they also `notarytool submit --wait`
+  and staple. The Windows step uses `signtool` with SHA-256 and an RFC 3161 timestamp on `VCX3.exe` and the VST3.
+  - Secrets: `MACOS_CERTIFICATE` (base64 .p12), `MACOS_CERTIFICATE_PASSWORD`, `MACOS_SIGNING_IDENTITY`,
+    `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD`, `WINDOWS_CERTIFICATE` (base64 .pfx),
+    `WINDOWS_CERTIFICATE_PASSWORD`.
+  - Job-level env flags derived from the secrets decide whether each step runs, so without the secrets the steps
+    are skipped (also on pull requests from forks). Signed builds are uploaded as artefacts for 14 days.
+  - Spec: §15.1.
+- **AU in CI:** `AudioComponentRegistrar` is restarted before pluginval, so that the freshly installed component
+  is registered. Spec: AC-PL1.
+- **AC-SC1 in CI** compares against the committed Chromium-on-Linux baselines and never runs
+  `--update-snapshots`; a missing baseline fails. Spec: AC-SC1.
+- **Smoke (phase 2):** on ubuntu-24.04 it builds `vcx3_tests`, then runs `"AC-E1.3*,AC-E4.1*" --warn
+  UnmatchedTestSpec` (one golden render set and the harp table), `tools/check_licences.py titles` and
+  `tools/check_branding.py`. The alternatives are comma-separated because Catch2 v3 joins separate test-spec
+  arguments with AND. `--warn UnmatchedTestSpec` fails the run if either name stops matching. Spec: owner rule.
+- **Benchmark command:** `tools/bench/run_bench.sh` (S8), whose output is also copied into the job summary.
+  Spec: AC-N1.1.
+
+### Licence check (R-L3, AC-L1.1)
+- **What counts as a title:**
+  - The three title words (general, public, then licence or license) in any case, separated by any run of
+    whitespace or comment characters (`/ * # ; ! ' " < > ( ) [ ] { } = + | -`). A title wrapped across comment
+    lines therefore still matches.
+  - With "GNU" in front or without it. With "Affero" / "GNU Affero" in front it is reported as the AGPL.
+  - Not matched when the word before is "Lesser" or "Library": those are the LGPL's titles, which R-L3 does not
+    name, and §15.4 lists LGPL system libraries.
+  - Abbreviations and SPDX identifiers (GPL-3.0, AGPL-3.0-only) are not titles. DECISIONS.md and LICENSES.md
+    name pluginval's licence this way.
+  - The script and its test build the words from fragments.
+  - Spec: R-L3.
+- **Scope:**
+  - Every git index entry except gitlinks (submodules), `docs/`, `SPEC.md` and `KICKOFF.md`, read from the
+    working tree. Untracked files are not checked.
+  - Binary files are scanned too, decoded as UTF-8 with replacement.
+  - Spec: R-L3.
+- **Test (AC-L1.1)**, `tests/compliance/test_compliance.py`:
+  - It copies every tracked file into a temporary directory, runs `git init` and `git add`, and checks that the
+    copy passes.
+  - It then plants the title in `core/organ/constants.h` and expects a failure naming the file.
+  - It also covers the variants (AGPL, without GNU, upper case, British spelling, wrapped), the non-matches
+    (LGPL titles, SPDX ids), the three exclusions, and untracked versus tracked files.
+  - Spec: AC-L1.1.
+- **Registration:** the three AC-L classes are ctest tests named with their AC IDs. They are registered in
+  `tests/CMakeLists.txt`, native builds only, with `find_package(Python3 3.10 REQUIRED)`, so a test-enabled native
+  configure needs Python. They can also be run directly with `python3 tests/compliance/test_compliance.py -v`,
+  and CI runs them in the `licences` job and inside each desktop ctest. Spec: §13.
+
+### LICENSES.md and the licence rule (R-L1, R-L2, R-L4, AC-L4.1)
+- **Machine-readable shipped list** (`tools/check_licences.py components`):
+  - The JUCE modules the plugin links: the `juce::` targets of `plugin/CMakeLists.txt` plus
+    `juce_audio_plugin_client`, closed over the `DEPENDS_ON` relations of `third_party/JUCE/JUCE.spdx.json`.
+    That gives 13 modules.
+  - The third-party packages those modules `CONTAIN` in the SPDX file, minus those this configuration does not
+    compile. ASIO SDK (`JUCE_ASIO` 0), AAX SDK (not in `FORMATS`), Oboe (Android) and LV2/lilv/serd/sord/sratom
+    (no LV2) stay out only while `plugin/CMakeLists.txt` keeps them off.
+  - The WebView2 SDK pin.
+  - The Emscripten runtime that emcc links into the web build (the pin of `web/build.sh`).
+  - `npm ls --omit=dev --all --json --long`, or the lock file's non-dev entries when `node_modules` is absent.
+  - The `@font-face` families of `ui/src/fonts/fonts.css`.
+  - Spec: R-L4, AC-L4.1.
+- **Matching rule:** each shipped item needs a table row in a `## … Shipped components` section whose first cell
+  is its name and which contains its version and licence. JUCE's own code, including the
+  `@juce-framework/webview` interop script compiled into `juce_gui_extra`, must say "Starter": VCX3 uses JUCE
+  under the JUCE 9 Starter EULA, never under its AGPL option. A missing `docs/LICENSES.md` fails the check.
+  Spec: R-L1, R-L4.
+- **R-L2 licence rule:** it is applied to every package of `package-lock.json`, so every platform's optional
+  packages count.
+  - Production packages: MIT, MIT-0, BSD-2/3-Clause, 0BSD, ISC, Zlib, Apache-2.0, BSL-1.0 or OFL-1.1 (0BSD and
+    MIT-0 are read as BSD and MIT).
+  - Build and test packages: the same, plus MPL-2.0. Today that adds `lightningcss` 1.33.0 (Vite's CSS tool) and
+    `axe-core` 4.14.0.
+  - Every build/test package is listed by name, version and licence in the "Build and test tools" section
+    (`tools/check_licences.py npm-table` prints the rows), which makes R-L2's "each recorded in
+    docs/LICENSES.md".
+  - Nothing shipped may have a GPL-family licence (R-L1).
+  - Spec: R-L1, R-L2.
+- **Not under the allowed-licence rule:**
+  - JUCE's vendored libraries (libpng-2.0, IJG, MIT-Modern-Variant, public-domain pslextensions, BSD, Zlib,
+    Apache-2.0, MIT). R-L2's JUCE row covers them, and they are listed in LICENSES.md §1.1.
+  - Tools that are only executed, never linked and not in the repository: Git (GPL-2.0), GCC (GPL-3.0 with the
+    runtime library exception), the npm CLI (Artistic-2.0) bundled with Node, and Python (PSF-2.0). Like
+    pluginval, they are not components of VCX3, and they are listed in LICENSES.md §3.
+  - Spec: R-L2.
+- **Platform libraries (R-L1 reading):** some libraries are loaded from the operating system and not shipped.
+  On Linux these are libwebkit2gtk-4.1 and GTK 3 (LGPL), ALSA (LGPL), FreeType (used under its FTL option),
+  fontconfig, the X11 libraries and libstdc++ / libgcc. The C++ runtime is linked under the GCC Runtime Library
+  Exception, as for every C++ program on Linux; that is not GPL code linked under GPL terms. LICENSES.md §2
+  lists them. Spec: R-L1.
+- **Bundled npm packages:** of the 19 npm production packages, only `svelte` and `clsx` reach `ui/dist`, as
+  measured from a source-mapped build. The others are Svelte's compiler dependencies. All 19 are listed.
+  Spec: R-L4.
+
+### Branding check (R-L5, AC-L5.1)
+- `tools/check_branding.py` matches the five R-L5 words as case-insensitive substrings (so "CX-3" never matches
+  "VCX3").
+  - Sources: every file on disk under `ui/src/` and `plugin/`, tracked or not.
+  - Built metadata, with `--build-dir`: inside every `*_artefacts` directory, each `Info.plist`, `PkgInfo`,
+    `moduleinfo.json`, `*.entitlements`, `*.plist`, `*.rc`, `desktop.ini`, and JUCE's `Info.txt` / `Defs.txt`
+    (the compile definitions holding the plugin name, company, description and codes). UTF-16 files are decoded
+    by their byte-order mark.
+  - A build directory without any metadata file is an error, so a wrong path cannot pass.
+  - ctest passes `VCX3_BUILD_DIR` when `VCX3_BUILD_PLUGIN` is on.
+  - The AC-L5.1 test also plants a word in `ui/src` and in `plugin/` of a copy and expects a failure.
+  - Spec: R-L5, AC-L5.1.
+
+### README (§15.1)
+- The README documents prerequisites per OS, submodules, the core build, the plugin build (`build-plugin/`, the
+  default of `tools/run_pluginval.sh`), the WASM tests, `web/build.sh` and `npm run web`, the UI, e2e, licence
+  and branding checks, the benchmarks, the state locations (R-D2) and the `COPY_PLUGIN_AFTER_BUILD` install
+  folders.
+- The manual WASM command list gained `printf '{"type":"commonjs"}' > build-wasm/package.json`, as
+  `tests/run_wasm_tests.sh` already does. Without it, Node refuses the CommonJS test runner below the root
+  `package.json`'s `"type": "module"`.
+- `docs/STATE.md` exists (Panel slice); `docs/LICENSES.md` is new.
+- Spec: §15.1.
+
 ## Spec conflicts
 
 ## Retuned (D) constants

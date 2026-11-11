@@ -1,0 +1,362 @@
+# VCX3 full suite (SPEC §15.1, §13): every acceptance criterion, the licence and branding checks and the
+# benchmarks.
+#
+# Owner CI rule, phase 1: this workflow runs only for pull requests into main (opened, reopened, new pushes)
+# and on a deliberate manual dispatch. It never runs for pushes to development branches or for pull requests
+# into develop/** or epic/**; per-slice verification uses the local commands of README.md. Pushes to an open
+# pull request re-run it, so batch fixes into one push. After the merge, smoke.yml (phase 2) runs a cheap
+# smoke test only.
+#
+# Jobs: licences, ui, desktop (macOS universal, Windows MSVC x64, Ubuntu 24.04), wasm, web, bench.
+# Action versions are pinned by commit SHA (DECISIONS.md, "CI, licences, benchmarks").
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 22.23.4
+  PYTHON_VERSION: "3.12"
+  EMSDK_VERSION: 6.0.13
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # R-L1–R-L5: AC-L1.1, AC-L4.1, AC-L5.1 (the built-metadata part of AC-L5.1 runs in each desktop leg).
+  licences:
+    name: Licence and branding checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: JUCE submodule (its SPDX file lists the code of the linked modules)
+        run: git submodule update --init --depth 1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: R-L3 licence titles, R-L4 docs/LICENSES.md, R-L2 licence rule
+        run: python tools/check_licences.py
+      - name: R-L5 branding (ui/src, plugin/)
+        run: python tools/check_branding.py
+      - name: AC-L1.1, AC-L4.1, AC-L5.1
+        run: python tests/compliance/test_compliance.py -v
+
+  # AC-K1.1, AC-K2.1, AC-U3.1 (contrast) and the other Vitest suites; AC-SC3 on the desktop bundle.
+  ui:
+    name: UI checks and bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
+      - run: npm run test:contrast
+      - run: npm run build
+      - name: AC-SC3 (no raster images, no test-build code in ui/dist)
+        run: npm run check:dist
+
+  # AC-B1 per OS with the README commands from a clean checkout; the core suite natively (including the
+  # AC-E1.3 golden hashes, so every OS must reproduce the committed renders), the plugin tests, the AC-L
+  # ctests (AC-L5.1 with this build's plugin metadata) and pluginval at strictness 5 (AC-PL1).
+  desktop:
+    name: Desktop ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS universal
+            os: macos-15
+            configure: -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+          - name: Windows MSVC x64
+            os: windows-2022
+            configure: ""
+          - name: Ubuntu 24.04
+            os: ubuntu-24.04
+            configure: ""
+    env:
+      VCX3_CONFIGURE_EXTRA: ${{ matrix.configure }}
+      # Compiler cache for macOS and Linux (JUCE dominates the build); CMake reads these on first configure.
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 2G
+      CCACHE_COMPILERCHECK: content
+      # Signing and notarisation run only when their secrets exist (never for pull requests from forks).
+      MACOS_SIGNING: ${{ secrets.MACOS_CERTIFICATE != '' && secrets.MACOS_CERTIFICATE_PASSWORD != '' && secrets.MACOS_SIGNING_IDENTITY != '' }}
+      MACOS_NOTARISATION: ${{ secrets.APPLE_ID != '' && secrets.APPLE_TEAM_ID != '' && secrets.APPLE_APP_PASSWORD != '' }}
+      WINDOWS_SIGNING: ${{ secrets.WINDOWS_CERTIFICATE != '' && secrets.WINDOWS_CERTIFICATE_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: System packages (Ubuntu 24.04, README)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config cmake ninja-build git python3 \
+            libasound2-dev libfreetype-dev libfontconfig1-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev \
+            libxrender-dev libxi-dev libgtk-3-dev libwebkit2gtk-4.1-dev \
+            xvfb xauth ccache
+      - name: Tools (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install ninja ccache
+          xcodebuild -version
+      - name: MSVC x64 developer environment (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+      - name: Keep Git's coreutils link.exe from shadowing the MSVC linker (Windows)
+        if: runner.os == 'Windows'
+        run: rm -f /usr/bin/link /usr/bin/link.exe
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Compiler cache (macOS, Linux)
+        if: runner.os != 'Windows'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.ccache
+          key: ccache-${{ matrix.os }}-${{ github.sha }}
+          restore-keys: ccache-${{ matrix.os }}-
+      - name: Enable the compiler cache (macOS, Linux)
+        if: runner.os != 'Windows'
+        run: |
+          echo "CCACHE_DIR=$HOME/.ccache" >> "$GITHUB_ENV"
+          for lang in C CXX OBJC OBJCXX; do echo "CMAKE_${lang}_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"; done
+          CCACHE_DIR="$HOME/.ccache" ccache --zero-stats
+
+      - name: Submodules (README)
+        run: git submodule update --init --depth 1
+      - name: Configure (README; plugin and tests)
+        run: |
+          # shellcheck disable=SC2086
+          cmake -S . -B build-plugin -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DVCX3_BUILD_PLUGIN=ON -DVCX3_BUILD_TESTS=ON $VCX3_CONFIGURE_EXTRA
+      - name: Build (README; runs npm ci and npm run build for the embedded UI bundle)
+        run: cmake --build build-plugin --parallel
+      - name: Compiler cache statistics
+        if: runner.os != 'Windows'
+        run: ccache --show-stats
+      - name: Universal binary has both slices (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          for bin in build-plugin/tests/vcx3_tests \
+                     build-plugin/plugin/VCX3_artefacts/Release/VST3/VCX3.vst3/Contents/MacOS/VCX3 \
+                     build-plugin/plugin/VCX3_artefacts/Release/AU/VCX3.component/Contents/MacOS/VCX3 \
+                     build-plugin/plugin/VCX3_artefacts/Release/Standalone/VCX3.app/Contents/MacOS/VCX3; do
+            archs="$(lipo -archs "$bin")"
+            echo "$bin: $archs"
+            [[ " $archs " == *" x86_64 "* && " $archs " == *" arm64 "* ]]
+          done
+
+      - name: Tests (README ctest; core suite, plugin tests, AC-L checks)
+        if: runner.os != 'Linux'
+        run: ctest --test-dir build-plugin --parallel 4 --output-on-failure
+      - name: Tests (README ctest under xvfb; core suite, plugin tests, AC-L checks)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a ctest --test-dir build-plugin --parallel 4 --output-on-failure
+      - name: Core suite on the x86_64 slice under Rosetta (macOS; cross-architecture determinism)
+        if: runner.os == 'macOS'
+        run: |
+          /usr/sbin/softwareupdate --install-rosetta --agree-to-license > /dev/null 2>&1 || true
+          arch -x86_64 build-plugin/tests/vcx3_tests --order lex
+
+      - name: Refresh the AU registry (macOS)
+        if: runner.os == 'macOS'
+        run: killall -9 AudioComponentRegistrar 2> /dev/null || true
+      - name: AC-PL1 pluginval strictness 5 (VST3; AU on macOS)
+        if: runner.os != 'Linux'
+        run: tools/run_pluginval.sh build-plugin
+      - name: AC-PL1 pluginval strictness 5 (VST3, xvfb)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a tools/run_pluginval.sh build-plugin
+
+      - name: Sign and notarise (macOS; skipped without the signing secrets)
+        if: runner.os == 'macOS' && env.MACOS_SIGNING == 'true'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/vcx3-signing.keychain-db"
+          keychain_password="$(openssl rand -hex 24)"
+          printf '%s' "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/vcx3-signing.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/vcx3-signing.p12" -P "$MACOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 \
+            -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/vcx3-signing.p12"
+          art=build-plugin/plugin/VCX3_artefacts/Release
+          ent=build-plugin/plugin/VCX3_artefacts/JuceLibraryCode
+          for pair in "VST3/VCX3.vst3:VCX3_VST3" "AU/VCX3.component:VCX3_AU" "Standalone/VCX3.app:VCX3_Standalone"; do
+            bundle="$art/${pair%%:*}"
+            codesign --force --timestamp --options runtime --entitlements "$ent/${pair##*:}.entitlements" \
+              --sign "$MACOS_SIGNING_IDENTITY" "$bundle"
+            codesign --verify --strict --verbose=2 "$bundle"
+            if [ "$MACOS_NOTARISATION" = true ]; then
+              zip="$RUNNER_TEMP/$(basename "$bundle").zip"
+              ditto -c -k --keepParent "$bundle" "$zip"
+              xcrun notarytool submit "$zip" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+                --password "$APPLE_APP_PASSWORD" --wait
+              xcrun stapler staple "$bundle"
+            fi
+          done
+      - name: Sign (Windows; skipped without the signing secrets)
+        if: runner.os == 'Windows' && env.WINDOWS_SIGNING == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'vcx3-signing.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Sort-Object FullName | Select-Object -Last 1
+          $art = 'build-plugin/plugin/VCX3_artefacts/Release'
+          & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:WINDOWS_CERTIFICATE_PASSWORD `
+            /tr http://timestamp.digicert.com /td SHA256 `
+            "$art/Standalone/VCX3.exe" "$art/VST3/VCX3.vst3/Contents/x86_64-win/VCX3.vst3"
+          $status = $LASTEXITCODE
+          Remove-Item $pfx
+          exit $status
+      - name: Upload the signed builds
+        if: (runner.os == 'macOS' && env.MACOS_SIGNING == 'true') || (runner.os == 'Windows' && env.WINDOWS_SIGNING == 'true')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vcx3-${{ runner.os }}-signed
+          path: |
+            build-plugin/plugin/VCX3_artefacts/Release/VST3
+            build-plugin/plugin/VCX3_artefacts/Release/AU
+            build-plugin/plugin/VCX3_artefacts/Release/Standalone
+          retention-days: 14
+      - name: Upload test and pluginval logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: logs-desktop-${{ runner.os }}
+          path: |
+            build-plugin/Testing/Temporary/LastTest.log
+            build-plugin/pluginval
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The core suite compiled with the pinned emcc and run under Node 22 (every test except [native]).
+  wasm:
+    name: WASM core suite (emcc 6.0.13, Node 22)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Run the tests with Node 22, not emsdk's bundled Node
+        run: |
+          echo "NODE=$(command -v node)" >> "$GITHUB_ENV"
+          node --version | grep -q '^v22\.'
+      - uses: ./.github/actions/emsdk
+        with:
+          version: ${{ env.EMSDK_VERSION }}
+      - run: tests/run_wasm_tests.sh
+
+  # The web build (§15.2) and every UI criterion in Playwright, Chromium and WebKit on Linux (AC-B2, AC-SC1
+  # against the committed Chromium-on-Linux baselines, AC-SC2, AC-S3.3, AC-F*, AC-U*, AC-P*), then the same
+  # suite against the production bundle, and AC-SC3 on that bundle.
+  web:
+    name: Web build and e2e (Chromium, WebKit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: ./.github/actions/emsdk
+        with:
+          version: ${{ env.EMSDK_VERSION }}
+      - run: npm ci --no-audit --no-fund
+      - name: Playwright browsers (cache)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Web build (web/build.sh, emcc 6.0.13 -> ui/public)
+        run: web/build.sh
+      - run: npm run check:web
+      - name: e2e against npm run web (dev server)
+        run: npm run test:e2e
+      - name: e2e against the production bundle (npm run preview)
+        run: VCX3_E2E_PREVIEW=1 npx playwright test -c tests/e2e/playwright.config.ts
+      - name: AC-SC3 (no raster images, no test-build code in ui/dist)
+        run: npm run check:dist
+      - name: Upload Playwright results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-results
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # AC-N1.1 (§9.1): native < 15 % and WASM (Node 22) < 50 % of real time, median of 5 runs, on ubuntu-24.04;
+  # the benchmark prints µs per 128-sample block, copied into the job summary.
+  bench:
+    name: Benchmarks (native, WASM)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Run the WASM benchmark with Node 22, not emsdk's bundled Node
+        run: |
+          echo "NODE=$(command -v node)" >> "$GITHUB_ENV"
+          node --version | grep -q '^v22\.'
+      - uses: ./.github/actions/emsdk
+        with:
+          version: ${{ env.EMSDK_VERSION }}
+      - name: AC-N1.1 benchmarks
+        run: |
+          tools/bench/run_bench.sh | tee "$RUNNER_TEMP/bench.txt"
+          { echo '### AC-N1.1 benchmarks'; echo '```'; cat "$RUNNER_TEMP/bench.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
