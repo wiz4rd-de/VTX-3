@@ -476,8 +476,16 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   `loadEngine()` shows the WebAssembly problem screen; a rejection with `WebProblem` shows its own text.
 - Bulk releases (blur, play off, text focus, page hide) send one `release_keys` when computer-keyboard keys are held;
   single key-ups send `key … on:false` with the note stored at key-down.
-- **Gap:** §12 has no message for a file the page could not read (the bytes never reach the core). The UI then shows
-  the notice "Could not read ‹file name›" itself, with the same 40-character middle shortening. Spec: §5.4.
+- A file the browser cannot read is reported with `{"t":"file_read_error","name":…}`; the core raises "Could not read
+  ‹file name›" (added to §12 by the Panel slice), so the UI formats no notice. Spec: §5.4.
+- `set` values are always sent as JSON integers (the bridge rounds defensively; every control already computes
+  integers). `param.source` (now including `test`) is not used by the UI: every change is applied the same way.
+- Snapshot tokens stay inside the core bridge: it answers a UI `hello` with exactly one `snapshot`, built from its
+  mirror at the matching `SnapshotEnd`, in order with the incremental messages, and the `snapshot` JSON carries no
+  token. The UI therefore applies every `snapshot` it receives as the complete state; a snapshot can never be older
+  than a message that follows it. `slot_name` arriving only for changed names needs no UI handling.
+- Speed button: the core's tooltip legend is the printed `SLOW/FAST` (`SLOW/FAST: SLOW` / `SLOW/FAST: FAST`), matching
+  the panel legend and ARIA name.
 - Type-in fields pre-fill with the core's `typed` text; Service fields show `display` (`0.70 Hz`) and switch to `typed`
   (`0.70`) while focused.
 

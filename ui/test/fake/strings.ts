@@ -58,7 +58,7 @@ const BUTTON_LEGEND: Record<string, string> = {
   perc_4: "4'",
   perc_223: "2 2/3'",
   rot_on: 'ROTARY ON',
-  rot_fast: 'SPEED',
+  rot_fast: 'SLOW/FAST',
 };
 
 export function tooltip(key: string, v: number, lawTenths: number): string {

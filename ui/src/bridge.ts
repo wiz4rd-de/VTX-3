@@ -8,7 +8,6 @@ import type { Store } from './store.svelte';
 import type { HostMessage, UiMessage } from './protocol';
 import { JUCE_EVENT, bytesToBase64, decode, encode } from './protocol';
 import { SELECTOR_CHOICES } from './model';
-import { middleEllipsis } from './text';
 
 /** A bidirectional channel of JSON strings. */
 export interface Transport {
@@ -190,7 +189,8 @@ export class Bridge implements UiActions {
   // UiActions ----------------------------------------------------------------------------------------------------
 
   setParam(key: string, value: number): void {
-    this.send({ t: 'set', field: key, value });
+    if (!Number.isFinite(value)) return;
+    this.send({ t: 'set', field: key, value: Math.round(value) }); // a JSON integer, never a fraction (§12)
   }
 
   setParamText(key: string, text: string): void {
@@ -255,8 +255,8 @@ export class Bridge implements UiActions {
       .arrayBuffer()
       .then(
         (buf) => this.send({ t: 'import', name, data: bytesToBase64(new Uint8Array(buf)) }),
-        // The bytes never reach the core, so the notice is raised here (§5.4 "Could not read ‹file name›").
-        () => this.st.showNotice(`Could not read ${middleEllipsis(name, 40)}`),
+        // The bytes never reach the core; it raises "Could not read ‹file name›" (§5.4).
+        () => this.send({ t: 'file_read_error', name }),
       );
   }
 
