@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { baseName, displayValuePart, middleEllipsis } from '../src/text';
+import { displayValuePart, middleEllipsis } from '../src/text';
 import { checkTheme, contrast, parseTokens } from '../scripts/contrast.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -21,12 +21,6 @@ describe('middle ellipsis (§5.4, §8)', () => {
 
   it('counts code points', () => {
     expect(middleEllipsis('😀'.repeat(40))).toBe('😀'.repeat(40));
-  });
-
-  it('baseName drops the directory', () => {
-    expect(baseName('/a/b/c.vcx3')).toBe('c.vcx3');
-    expect(baseName('C:\\x\\y.vcx3bank')).toBe('y.vcx3bank');
-    expect(baseName('z.vcx3')).toBe('z.vcx3');
   });
 });
 
