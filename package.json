@@ -14,7 +14,9 @@
     "test": "vitest run --config ui/vitest.config.ts",
     "test:contrast": "node ui/scripts/contrast.mjs",
     "ui:harness": "vite --config ui/test/harness/vite.config.ts",
-    "ui:screenshots": "node ui/test/screenshots.mjs"
+    "ui:screenshots": "node ui/test/screenshots.mjs",
+    "web": "node web/serve.mjs",
+    "preview": "node web/serve.mjs --preview"
   },
   "dependencies": {
     "svelte": "5.57.3"
