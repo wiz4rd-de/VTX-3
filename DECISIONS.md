@@ -34,6 +34,28 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   §13 names Node 22 for CI. Spec: §13, §15.2.
 - Determinism lint: a CTest (`tests/check_determinism.cmake`) fails on platform math calls other than
   sqrt/fabs/floor/ceil/trunc/fmod and on `long double` under `core/` (dmath itself excluded). Spec: R-E14.
+- **Every pinned version in one list** (S14 final check; the entries that chose them are in the sections named):
+  - JUCE 9.0.5, commit `d60b7a78030661574a615b586d9325ba7a7fa7dd` (submodule; this section).
+  - Catch2 v3.9.1 (FetchContent tag; this section).
+  - emsdk / emcc 6.0.13, emsdk tag commit `35659964bc2762fffec0d257997fb61475f765b7` (this section; "Web build";
+    "Workflows").
+  - Node.js 22.23.4 in CI and in `tools/linux-docker-check.sh` (nodejs.org `node-v22.23.4-linux-x64.tar.xz`,
+    SHA-256 `1805bcd35e6815559bd2eb97db438d3fdb0eb3a5e6a977b7c1badca76337e9ce`); Node >= 22.12 for local
+    builds ("Workflows").
+  - npm, exact (`package-lock.json`): svelte 5.57.3 (runtime), vite 8.3.7, @sveltejs/vite-plugin-svelte 7.3.1,
+    vitest 5.1.0, svelte-check 4.7.8, typescript 6.0.3, @tsconfig/svelte 5.0.8, @types/node 22.20.5,
+    @playwright/test 1.65.0 (Chromium revision 1254, WebKit revision 2388), axe-core 4.14.0 ("UI", "Web build").
+  - Fonts copied from @fontsource/barlow-condensed 5.3.0 and @fontsource/oswald 5.3.0 ("UI").
+  - WebView2 SDK 1.0.3485.44, SHA-256 `bc09150b179246ac90189649b13be8e6b11b3ac200e817e18df106e1f3cf489e`
+    ("Plugin and standalone").
+  - pluginval v1.0.4, SHA-256 per OS in `tools/run_pluginval.sh` ("Plugin and standalone").
+  - GitHub actions by commit SHA: checkout v7.0.1, setup-node v7.1.0, setup-python v7.1.0, cache v6.1.0,
+    upload-artifact v7.0.2, ilammy/msvc-dev-cmd v1.13.0 ("Workflows"); Python 3.12 in CI; runners `macos-15`,
+    `windows-2022`, `ubuntu-24.04` (GitHub images, not pinnable by digest).
+  - Docker: `ubuntu:24.04@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852` (the
+    multi-platform index; its `linux/amd64` manifest is
+    `sha256:78d4744ead1f5b19b04d0df558ab182a5300903900755e515b2ca4d10eb2044d`) in `tools/linux-docker-check.sh`.
+  - Spec: §14, KICKOFF "Setup".
 
 ## Engine (core/organ)
 
@@ -136,13 +158,13 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
 - Key click gate (R-E9): a counter of round(0.004 x f_voice) voice samples (706, 768, 1536 at 44.1, 48, 96 kHz)
   is loaded at a key-down trigger only if it is 0 at that frame boundary (closed), and counts down one per
   voice sample; the noise generator advances only on those samples. CLICK = (CLICK_AMP_V x KC/127) x n, the
-  KC ramp at the voice rate. CLICK_AMP_V stays at its start value 0.15 V in this slice: its calibration needs
-  the decimator and overdrive (slice S8); with the pass-through stubs of those stages the calibration test
-  measures 0.297 V p-p. Spec: R-E9, R-E14.
-- AC-E9.1 is split: gate/burst length and the averaged spectrum (third-octave bands of 8 averaged Hann-windowed
-  2^16 FFTs after 1 s; measured within -1.2 ... +1.3 dB) run by default; the output-node level part is its own
-  test tagged `[.calibration]`, hidden from the default run natively and under WASM (Catch2 hidden tag; run it
-  with `vcx3_tests "[calibration]"`) until the calibration slice. Spec: R-E9, §13.
+  KC ramp at the voice rate. CLICK_AMP_V started at the spec's 0.15 V; its calibration against the output node
+  needs the decimator and overdrive, so it was retuned once those stages existed (the RETUNE entry below and
+  "Retuned (D) constants"). Spec: R-E9, R-E14.
+- AC-E9.1 is split into two tests: gate/burst length and the averaged spectrum (third-octave bands of 8 averaged
+  Hann-windowed 2^16 FFTs after 1 s; measured within -1.2 ... +1.3 dB), and the output-node level (tag
+  `[calibration]`, `vcx3_tests "[calibration]"`). Both run in the default suite natively and under WASM.
+  Spec: R-E9, §13.
 - AC-E1.4 for KC and U3 is an Engine A test (the click and mixer stages own these ramps): both traced gains
   reach their target after exactly round(0.005 x 4 f_s) = 960 voice samples at 48 kHz, linear within 1e-12.
   Spec: R-E1.
@@ -310,8 +332,8 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   2 kHz carrier (parabolic interpolation): Hilbert or I/Q estimators are biased by the Doppler shift of the
   moving delay; the true envelope at AM 0 varies by 0.6 % (the post filters seen at 2 kHz +- 2 %). Spec: §13.
 - Measured cost of the Engine B stages alone (overdrive at OD 127 on a 2 V signal, tone at BA 80 / TR 50,
-  decimator, rotary on FAST Stereo, output; 48 kHz; no bench harness exists yet, so measured with a temporary
-  stage loop on an Apple M4 Max): 2.2 % of real time natively (overdrive 1.8 %, decimator 0.19 %,
+  decimator, rotary on FAST Stereo, output; 48 kHz; measured with a stage loop on an Apple M4 Max before
+  `tools/bench` existed; the §9.1 benchmark is under "CI, licences, benchmarks"): 2.2 % of real time natively (overdrive 1.8 %, decimator 0.19 %,
   rotary 0.12 %, tone 0.10 %, output 0.01 %), 2.5 % under WASM (Node 24). Spec: §9.1.
 
 ## Panel model, MIDI, text, files, state
@@ -437,10 +459,10 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   a picked or dropped file; the core raises "Could not read ‹file name›" with the §5.4 shortening, so no notice
   text is formatted in the UI. Desktop code calls `Bridge::fileReadError`. Spec: §5.4, R-P3 ("one set of
   functions in the core").
-- AC-S1.1's plugin-side host path is left as a hook: `tests/panel/test_p_sync_hook.h` defines the seed-1 field
-  values, the expected state blob and the expected event counts for the S10 processor test; the core part (Host
-  commands through `postFromAudio`) is tested in `test_p_sync.cpp`. AC-D6.1 passes with the current engine
-  (stubbed stages included), so it carries no `[needs-engine]` tag. Spec: §13.4, §13.3.
+- AC-S1.1 is shared between the core and the plugin tests: `tests/panel/test_p_sync_hook.h` defines the seed-1
+  field values, the expected state blob and the expected event counts; the core part (Host commands through
+  `postFromAudio`) is tested in `test_p_sync.cpp`, the host path with the real `AudioProcessor` in
+  `tests/plugin/test_pl_sync.cpp`. Spec: §13.4, §13.3.
 - Foundation edit: `tests/run_wasm_tests.sh` writes `build-wasm/package.json` = `{"type":"commonjs"}` after the
   build, because the root `package.json` (UI slice) declares `"type": "module"`, which made Node load the emitted
   CommonJS test runner as an ES module. Spec: §13.
@@ -455,7 +477,8 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   Spec: §14, R-L2.
 - **One npm project at the repository root** (`package.json`, lock file); Vite root is `ui/`, output `ui/dist`. Scripts:
   `build` (vite build → `ui/dist`), `test` (Vitest), `check` (svelte-check with `--fail-on-warnings`),
-  `test:contrast`, `ui:harness`, `ui:screenshots`. `npm run web` is left to the web-build slice. Spec: §15.1, §15.2.
+  `test:contrast`, `ui:harness`, `ui:screenshots`; the web-build slice added `web`, `preview`, `test:e2e`,
+  `check:web` and `check:dist` ("Web build"). Spec: §15.1, §15.2.
 - **Bundle:** `base: './'` (relative asset paths, so JUCE's resource provider and Vite serve the same files),
   `assetsInlineLimit: 0` (fonts stay files), no module-preload polyfill, one JS and one CSS chunk. No raster files and no
   `data:image/` URIs exist anywhere in `ui/` (AC-SC3). The Vite config already sends COOP/COEP on `vite` and
@@ -1096,6 +1119,68 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   Rosetta 2: 4.71 %. Before the S8 speed-ups the native figure was 9.24 %. The CI job compares against the
   §9.1 limits on `ubuntu-24.04`. Spec: §9.1, AC-N1.1.
 
+## Final verification (S14)
+
+- **Linux checks from macOS: `tools/linux-docker-check.sh`** (README "Linux tests in Docker"). It runs the README's
+  Ubuntu 24.04 commands in `ubuntu:24.04` pinned by digest, as `linux/amd64` like the GitHub runners (Docker
+  Desktop on Apple silicon emulates it with Rosetta), on a copy of the working tree without ignored files, with
+  the README's packages plus clang, curl, unzip and Node 22.23.4 (nodejs.org, SHA-256 pinned). Steps: `core`
+  (GCC), `core-clang`, `plugin` (plugin build, plugin ctest and pluginval VST3 under `xvfb-run -a`). The copy is
+  indexed with `git add` and JUCE as a gitlink, because the licence and branding checks read `git ls-files`.
+  No benchmark runs there: numbers under emulation say nothing about a runner. Spec: KICKOFF "Operating systems
+  you are not running on", AC-B1, AC-E1.3, AC-PL1.
+- **Portability fix (Linux): the release core is position independent.** The first Linux plugin build failed
+  to link the VST3 (`VCX3.so`): `libvcx3_core.a` was compiled as PIE (Ubuntu's GCC default), and a shared object
+  cannot use its PC-relative references to default-visibility symbols ("relocation R_X86_64_PC32 ... recompile
+  with -fPIC"). macOS (PIC by default) and Windows (DLLs) never showed it. `core/CMakeLists.txt` now sets
+  `POSITION_INDEPENDENT_CODE ON` on `vcx3_core` and `vcx3_core_test` for every native build (not Emscripten),
+  so the tests, the benchmark and the plugin run the same code. It changes addressing only, no floating-point
+  operation: the AC-E1.3 goldens and every determinism hash still match with it (macOS arm64 and x86_64, Linux
+  GCC and clang). Spec: §9.2, AC-B1, AC-PL1.
+- **Ubuntu packages:** the README list gains `curl` and `unzip`, which `tools/run_pluginval.sh` needs to fetch and
+  unpack pluginval; the GitHub runner images have both, so `ci.yml` is unchanged. Spec: §15.1.
+- **Web-only files stay out of the desktop UI bundle.** `web/build.sh` writes `vcx3-core.js`, `vcx3-core.wasm`
+  and the page modules `vcx3-web*.js` into `ui/public/`, and Vite copies them into the root of `ui/dist`, so a
+  plugin built after a web build embedded them. `plugin/CMakeLists.txt` passes a regular expression for them
+  (root-level `vcx3-core.*`, `vcx3-web*.js`, `*.wasm`, `*.wasm.map`) to `pack_ui.cmake`, which leaves them out;
+  the AC-SC3 plugin test checks that none of them is served. Spec: §9.4 (desktop UI loading), §15.2.
+- Two GCC 13 warnings remain in first-party code, both harmless: `-Wtype-limits` in `core/organ/probe.cpp`
+  (a defensive `>= 0` on an enum with an unsigned underlying type, test build only) and `-Wredundant-decls` for
+  the `createPluginFilter` declaration in `plugin/src/StandaloneApp.cpp`, which JUCE's header repeats. Clang
+  reports neither.
+
 ## Spec conflicts
 
+Every `CONFLICT:` entry above, collected here (KICKOFF "When something is unclear": the more specific part wins;
+R, S and C values and the §7 formulas never change).
+
+- **The rotary speed button's legend** (§5.2 against the R-P3 example). §5.2, a rule table, names it the
+  "SLOW/FAST button"; the R-P3 example shows `SPEED: FAST`. A rule wins over an example, and a button's legend
+  is its printed text (§2), so the button prints `SLOW/FAST` and that is its ARIA name; the core's button
+  strings (tooltip) are `SLOW/FAST: SLOW` / `SLOW/FAST: FAST`. The host value strings of `rot_fast` stay the
+  Choice names `SLOW` / `FAST` (R-P3). Full entries: "Panel model, MIDI, text, files, state" (`CONFLICT: the
+  rotary speed button`) and "UI", "Names, roles, Tab order (R-U3)". Spec: §2, §5.2, R-P3.
+
+No other conflict between spec parts was found. Values the spec itself flags as uncertain (the click one-shot's
+6.5 ms against the printed 4 ms, the overdrive's small-signal gain of -1.8 against -2) are §15.4 follow-ups,
+not conflicts: the (R) and (C) values are used as specified.
+
 ## Retuned (D) constants
+
+Every `RETUNE:` entry above, collected here (KICKOFF: only (D) constants are retuned, by the smallest change
+that passes, and each with its old value, new value and reason).
+
+- **`CLICK_AMP_V`** (`kClickAmpV`, `core/organ/constants.h`, D, R-E9): **0.15 V -> 0.282 V**, the retune R-E9
+  names as expected.
+  - Reason: AC-E9.1 requires the mean peak-to-peak of the first 200 bursts after `prepare()` at the output node
+    (KC 127, OD 0, tone flat, rotary off, volume 127, 48 kHz, one key-down per 100 ms) to be 0.60 V +- 0.02 V.
+    With 0.15 V it measured 0.3554 V: the overdrive stage (small-signal gain -1.818 at OD 0, compressing as
+    its diodes conduct) and the decimator's band limit (the 4 f_s white noise is cut at f_s / 2) change the
+    burst's peak-to-peak.
+  - Choice: the relation was measured by injecting the captured X of the 0.15 V run, scaled, at the overdrive
+    input (0.270 V -> 0.578 V, 0.280 -> 0.596, 0.282 -> 0.5993, 0.283 -> 0.6011). The precedence rule asks
+    for the smallest change that passes; the orchestrator's brief asked for the centre of the band, so 0.282 V,
+    the 3-digit value nearest 0.600 V, was taken. Measured with it in place: 0.59934 V natively and under WASM.
+  - Consequences: the AC-E9.1 level test runs in the default suite; the Engine A determinism hash (which
+    includes CLICK) was re-pinned (native = WASM). No other constant changed.
+  - Full entry: "Engine (core/organ)", `RETUNE: CLICK_AMP_V`. Spec: R-E9, preface (precedence), AC-E9.1.

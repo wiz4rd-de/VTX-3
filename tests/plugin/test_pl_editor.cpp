@@ -57,6 +57,12 @@ TEST_CASE("AC-SC3 the embedded UI bundle is served by the resource provider", "[
   }
   CHECK(ui::resource("/index.html?x=1").has_value());
   CHECK_FALSE(ui::resource("/does-not-exist.js").has_value());
+  // The web build's files (web/build.sh -> ui/public -> ui/dist) are never embedded (plugin/CMakeLists.txt).
+  for (const char* webOnly : {"/vcx3-core.js", "/vcx3-core.wasm", "/vcx3-core.wasm.map", "/vcx3-web.js",
+                              "/vcx3-web-engine.js", "/vcx3-web-midi.js", "/vcx3-web-store.js"}) {
+    INFO(webOnly);
+    CHECK_FALSE(ui::resource(webOnly).has_value());
+  }
   CHECK(ui::mimeTypeFor("a.js") == "text/javascript");
   CHECK(ui::mimeTypeFor("a.css") == "text/css");
   CHECK(ui::mimeTypeFor("a.woff2") == "font/woff2");

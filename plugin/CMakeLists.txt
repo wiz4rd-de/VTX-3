@@ -36,13 +36,19 @@ endif()
 set(VCX3_UI_DIST_DIR "" CACHE PATH "Prebuilt UI bundle (a ui/dist directory); empty = build ui/ with npm")
 set(VCX3_UI_ZIP "${CMAKE_CURRENT_BINARY_DIR}/ui/ui_bundle.zip")
 set(VCX3_PACK_UI "${CMAKE_CURRENT_SOURCE_DIR}/cmake/pack_ui.cmake")
+# Web-only files are not embedded: web/build.sh writes the WASM core with its Audio Worklet glue
+# (vcx3-core.js, vcx3-core.wasm, a .wasm.map) and the page module (vcx3-web*.js) into ui/public/, and Vite copies
+# ui/public/ into the root of ui/dist. The desktop editor runs the core natively and never loads them. A
+# regular expression over the paths inside ui/dist (no backslashes or semicolons: it passes through the shell).
+set(VCX3_UI_WEB_ONLY "^(vcx3-core[.][^/]*|vcx3-web[^/]*[.]js|[^/]*[.]wasm|[^/]*[.]wasm[.]map)$")
 
 if(VCX3_UI_DIST_DIR)
   get_filename_component(vcx3_dist "${VCX3_UI_DIST_DIR}" ABSOLUTE)
   file(GLOB_RECURSE vcx3_dist_files CONFIGURE_DEPENDS "${vcx3_dist}/*")
   add_custom_command(
     OUTPUT "${VCX3_UI_ZIP}"
-    COMMAND "${CMAKE_COMMAND}" -DDIST=${vcx3_dist} -DOUT=${VCX3_UI_ZIP} -P "${VCX3_PACK_UI}"
+    COMMAND "${CMAKE_COMMAND}" -DDIST=${vcx3_dist} -DOUT=${VCX3_UI_ZIP} "-DEXCLUDE_REGEX=${VCX3_UI_WEB_ONLY}"
+            -P "${VCX3_PACK_UI}"
     WORKING_DIRECTORY "${vcx3_dist}"
     DEPENDS ${vcx3_dist_files} "${VCX3_PACK_UI}"
     COMMENT "Packing the prebuilt UI bundle ${vcx3_dist}"
@@ -72,7 +78,8 @@ else()
     OUTPUT "${VCX3_UI_ZIP}"
     COMMAND "${VCX3_NPM}" run build
     COMMAND "${CMAKE_COMMAND}" -E chdir "${vcx3_root}/ui/dist"
-            "${CMAKE_COMMAND}" -DDIST=${vcx3_root}/ui/dist -DOUT=${VCX3_UI_ZIP} -P "${VCX3_PACK_UI}"
+            "${CMAKE_COMMAND}" -DDIST=${vcx3_root}/ui/dist -DOUT=${VCX3_UI_ZIP} "-DEXCLUDE_REGEX=${VCX3_UI_WEB_ONLY}"
+            -P "${VCX3_PACK_UI}"
     WORKING_DIRECTORY "${vcx3_root}"
     DEPENDS "${vcx3_npm_stamp}" ${vcx3_ui_inputs} "${VCX3_PACK_UI}"
     COMMENT "Building the UI bundle (npm run build -> ui/dist)"
