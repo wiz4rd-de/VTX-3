@@ -1,10 +1,10 @@
 // R-E12 volume and output: output node = out x (volume/127) x (expression/127)^2 (volume and expression
-// ramp 5 ms at the host rate); engine output = node x 0.5 per volt, hard-clipped to +-1.0. Interface final;
-// implementation filled by slice S4 (Engine B).
+// ramp 5 ms at the host rate); engine output = node x 0.5 per volt, hard-clipped to +-1.0.
 #pragma once
 
 #include "organ/blocks.h"
 #include "organ/probe.h"
+#include "organ/smoothers.h"
 
 namespace vcx3::organ {
 
@@ -23,6 +23,8 @@ public:
 
 private:
   int hostRate_ = 48000;
+  int rampLen_ = 240;
+  LinearRamp volume_, expression_;
 };
 
 }  // namespace vcx3::organ

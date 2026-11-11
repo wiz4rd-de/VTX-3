@@ -1,10 +1,17 @@
 // R-E11 rotary effect (host rate): two rotors (rate 1-pole, triangle LFO, BBD delay), low and high paths,
 // mix, the Stereo right channel (second delay-line pair with -tri), ROTARY ON mix r (1 ms 1-pole). Runs at
-// all times. Interface final; implementation filled by slice S5 (Engine B).
+// all times.
+//
+// BBD model (§14 latitude): a fractional delay line read with 4-point Lagrange interpolation at
+// d x f_s samples, d = 256 / f_bbd evaluated per sample. The left and right delay lines of a rotor carry the
+// same input (both are fed from the shared input filters), so they share one buffer with two read taps.
+// Filters: bilinear transform pre-warped at each section's characteristic frequency.
 #pragma once
 
+#include "organ/b_filters.h"
 #include "organ/blocks.h"
 #include "organ/probe.h"
+#include "organ/smoothers.h"
 
 namespace vcx3::organ {
 
@@ -31,7 +38,28 @@ public:
   double mix() const;                         // r
 
 private:
+  void applyParams(const EngineParams& p);
+  double bbdDelay(int rotor, double tri) const;   // d = 256 / (f_c (1 + m depth tri)), seconds
+
   int hostRate_ = 48000;
+  double fs_ = 48000.0;
+  double invFs_ = 1.0 / 48000.0;
+  double maxDelaySamples_ = 0.0;
+
+  OnePole rate_[2];         // v of the low (0) and high (1) rotor
+  double phase_[2] = {0.0, 0.0};
+  double depth_[2] = {1.0, 1.0};   // depth trims / 100
+  double am_ = kRotAmDepth;        // AM-depth trim / 100
+  bool stereo_ = false;
+  OnePole mix_;             // r
+  double delay_[2][2] = {{0.0, 0.0}, {0.0, 0.0}};   // [rotor][channel], seconds
+
+  b::Biquad lowPre_;                     // 2-pole LP 4867 Hz, Q 0.91
+  b::FirstOrder highHp_;                 // 1-pole HP 800 Hz
+  b::Biquad highPre_;                    // 2-pole LP 4867 Hz, Q 0.91
+  b::Biquad lowPost_[2];                 // 2-pole LP 658 Hz, Q 0.81, per channel
+  b::Biquad highPostA_[2], highPostB_[2];   // two 2-pole LP 4522 Hz, Q 0.88, per channel
+  b::DelayLine line_[2];                 // BBD input of the low (0) and high (1) rotor
 };
 
 }  // namespace vcx3::organ
