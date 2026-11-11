@@ -1,10 +1,15 @@
 // R-E10 tone control: first-order low shelf (250 Hz) and high shelf (3 kHz) in series, bilinear with
 // pre-warping at the midpoints; the shelf gains in dB ramp (5 ms); exactly unity at 64. Voice-path rate.
-// Interface final; implementation filled by slice S4 (Engine B).
+//
+// Coefficients are recomputed on every sample of a ramp (§14: coefficient-update granularity). A shelf
+// whose gain is 0 dB and not ramping is bypassed (output = input exactly) as soon as its state has
+// settled (|x1 - y1| <= 1e-12 V, immediately after reset()); while bypassed its state tracks the input,
+// so leaving the bypass starts from the state of a unity filter.
 #pragma once
 
 #include "organ/blocks.h"
 #include "organ/probe.h"
+#include "organ/smoothers.h"
 
 namespace vcx3::organ {
 
@@ -19,8 +24,26 @@ public:
   double bassDb() const;      // smoothed bass shelf gain, dB
   double trebleDb() const;    // smoothed treble shelf gain, dB
 
+  // Shelf gain in dB for a knob value: 12 dB x clamp((v - 64) / 63, -1, 1).
+  static double knobDb(int v);
+
 private:
+  struct Shelf {
+    bool treble = false;
+    double t = 0.0;                 // tan(pi f_m / f_v), the pre-warping term at the midpoint
+    double b0 = 1.0, b1 = 0.0, a1 = 0.0;
+    double x1 = 0.0, y1 = 0.0;
+    double coeffDb = 0.0;           // gain the coefficients belong to
+    bool bypass = true;
+    LinearRamp db;
+
+    void design(double gainDb);
+    double process(double x, double denorm);
+  };
+
   int voiceRate_ = 192000;
+  int rampLen_ = 960;
+  Shelf bass_, treble_;
 };
 
 }  // namespace vcx3::organ

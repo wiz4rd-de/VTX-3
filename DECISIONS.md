@@ -89,6 +89,44 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
 
 ## Engine output stages (decimator, overdrive, tone, rotary, output)
 
+- Decimator design (R-E1, §14 latitude): one linear-phase FIR at the voice rate, a Kaiser-windowed
+  quarter-band low-pass (ideal response sin(pi k/4)/(pi k), every 4th tap exactly 0) with its cutoff at f_s/2, the
+  midpoint of f_pass and f_s - f_pass, designed in `prepare()` with dmath only (Bessel I0 by its power series,
+  sin(pi k/4) exact). Design stop band 100 dB (10 dB beyond R-E1); the length is Kaiser's estimate rounded up
+  to N = 8 D + 1, so the group delay is exactly D host samples (host sample i is the FIR output at voice sample
+  4 i) and `latencySamples()` = D. N / D: 281 / 35 at 44.1 kHz (and every rate below), 161 / 20 at 48 kHz,
+  49 / 6 at 88.2 and 96 kHz, 41 / 5 at 176.4 and 192 kHz. Measured through the instrument at 44.1,
+  48, 88.2, 96, 176.4, 192 kHz and every 3.7 kHz in between: passband deviation <= 0.0002 dB (limit 0.1 dB),
+  stop band <= -99.5 dB (limit -90 dB). The dot product uses four partial sums in a fixed order. Spec: R-E1,
+  §14.
+- Overdrive solver (R-E10, §14 latitude): Newton's method per voice sample, no extra oversampling. With
+  u = v_d / (n V_T) the R-E10 equations reduce to n V_T u + 2 I_s (R_p + 1 MOhm) sinh(u) = (1 MOhm / R_i) |X|;
+  the left side is increasing and convex, Newton starts from the smaller of two upper bounds
+  (s / (n V_T + 2 I_s (R_p + 1 MOhm)) and asinh(s / (2 I_s (R_p + 1 MOhm)))) and decreases monotonically onto
+  the root (stop at a step <= 1e-13 u, typically 3-5 steps); then |Y| = rho s + (1 - rho) n V_T u with
+  rho = R_p / (R_p + 1 MOhm), sign opposite to X, hard clip +-4.5 V. The start depends only on (X, R_p), so
+  the stage is a pure function of its input and R_p (no history, bit-identical regardless of block split).
+  X = 0 gives 0 without solving. R_p ramps (shared `LinearRamp`, round(0.005 x 4 f_s) voice samples). Measured:
+  transfer curve within 5e-15 relative of an independent Newton solution; aliases after decimation (OD 127,
+  1 kHz, 0.5 V) -94 dB at 48 kHz and -105 dB at 44.1 kHz (limit -60 dB): the diode curve's harmonics fall below
+  -100 dB above the 50th, so 4 f_s needs no further oversampling. Spec: R-E10, AC-E10.1, AC-E10.2, §14.
+- AC-E10.2 is also run at 44.1 kHz: at the test-registration rate of 48 kHz the voice rate is a multiple of
+  1 kHz, so every alias of a 1 kHz harmonic lands on a harmonic and cannot be seen; at 44.1 kHz the aliases fall
+  between the harmonics. Spec: AC-E10.2, §13 preamble.
+- Tone control (R-E10): direct form I first-order sections, bass then treble. During a BA/TR ramp the shelf
+  coefficients are recomputed on every voice sample from the ramped dB value (§14 coefficient-update
+  granularity); the pre-warping term tan(w_m T/2) is fixed per rate. A shelf at exactly 0 dB that is not ramping
+  is bypassed (output = input bit for bit) once its state has settled (|x1 - y1| <= 1e-12 V; at `reset()`
+  immediately); while bypassed its state tracks the input, so leaving the bypass starts from the state of a
+  unity filter. This realises "at 64 each shelf is exactly unity (bypassed)" without a step at the end of a
+  ramp to 64. Measured at 96 kHz: flat 0 dB at 64; within 0.0055 dB of the analytic shelves at 0 / 127
+  (limit 0.3 dB). Spec: R-E10, AC-E10.3, §14.
+- Output stage (R-E12): node = out x (v x e^2) with the smoothed v = volume/127 and e = expression/127 (both
+  `LinearRamp`, round(0.005 f_s) host samples); engine output = clamp(node x 0.5, -1, 1) in double, then
+  converted to float. Spec: R-E12.
+- Engine B stages add the frame's anti-denormal offset (`ctx.denorm`) to every recursive state update; the FIR
+  decimator, the overdrive and the output stage are not recursive. Spec: R-E14.
+
 ## Panel model, MIDI, text, files, state
 
 - Command / Event / StateBlob (latitude, §14): `Command` and `Event` are 64-byte PODs (type, source, param,
