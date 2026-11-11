@@ -22,12 +22,29 @@ inline DD twoSum(double a, double b) {
   const double err = (a - (s - bb)) + (b - bb);
   return {s, err};
 }
+inline DD fastTwoSum(double a, double b) {  // requires |a| >= |b| or a == 0
+  const double s = a + b;
+  return {s, b - (s - a)};
+}
+inline DD split(double a) {  // Veltkamp split, |a| < 2^995
+  const double c = 134217729.0 * a;  // 2^27 + 1
+  const double hi = c - (c - a);
+  return {hi, a - hi};
+}
+inline DD twoProd(double a, double b) {
+  const double p = a * b;
+  const DD as = split(a), bs = split(b);
+  const double err = ((as.hi * bs.hi - p) + as.hi * bs.lo + as.lo * bs.hi) + as.lo * bs.lo;
+  return {p, err};
+}
+
 
 // --- constants of the exp family ---
 constexpr double kLn2Hi = 0x1.62e42feep-1;             // 32 significant bits: k * kLn2Hi exact for |k| < 2^21
 constexpr double kLn2Lo = 0x1.a39ef35793c76p-33;       // ln2 - kLn2Hi
 constexpr double kInvLn2 = 0x1.71547652b82fep+0;
 constexpr double kExpOverflow = 709.782712893383973096;    // ln(DBL_MAX)
+constexpr double kSqrt2 = 0x1.6a09e667f3bcdp+0;
 
 // round(x) of SPEC §2: nearest integer, halves away from zero (exact).
 inline double roundHalfAway(double x) {
@@ -79,5 +96,51 @@ inline double expm1Small(double x) {
   const double t = pow2Normal(k);
   return (t - 1.0) + t * e;
 }
+
+// log(x) as a double-double, x > 0 finite.
+inline DD logDD(double x) {
+  int e = 0;
+  if (x < 0x1p-1022) {  // subnormal: scale up exactly
+    x *= 0x1p54;
+    e = -54;
+  }
+  uint64_t u = bits(x);
+  e += static_cast<int>((u >> 52) & 0x7ff) - 1023;
+  double m = fromBits((u & 0x000fffffffffffffULL) | 0x3ff0000000000000ULL);  // [1, 2)
+  if (m > kSqrt2) {
+    m *= 0.5;
+    e += 1;
+  }
+  const double f = m - 1.0;                     // exact
+  const DD d = twoSum(2.0, f);                  // 2 + f exactly
+  const double sHi = f / d.hi;
+  const DD p = twoProd(sHi, d.hi);
+  const double res = ((f - p.hi) - p.lo) - sHi * d.lo;
+  const double sLo = res / d.hi;                // s = f / (2 + f) = sHi + sLo
+  // log(m) = 2 atanh(s) = 2s + 2 s^3 T(s^2), T(z) = 1/3 + z/5 + z^2/7 + ...  (|s| <= 0.1716)
+  const double z = sHi * sHi;
+  double t = 1.0 / 27.0;
+  t = t * z + 1.0 / 25.0;
+  t = t * z + 1.0 / 23.0;
+  t = t * z + 1.0 / 21.0;
+  t = t * z + 1.0 / 19.0;
+  t = t * z + 1.0 / 17.0;
+  t = t * z + 1.0 / 15.0;
+  t = t * z + 1.0 / 13.0;
+  t = t * z + 1.0 / 11.0;
+  t = t * z + 1.0 / 9.0;
+  t = t * z + 1.0 / 7.0;
+  t = t * z + 1.0 / 5.0;
+  t = t * z + 1.0 / 3.0;
+  const double ed = static_cast<double>(e);
+  const DD a = twoSum(ed * kLn2Hi, 2.0 * sHi);
+  const double lo = a.lo + (ed * kLn2Lo + (2.0 * sLo + (2.0 * sHi) * z * t));
+  return fastTwoSum(a.hi, lo);
+}
+
+// asinh(a) for 2 < a <= 2^28: the branch of dmath::asinh for that range, log(2a + 1 / (sqrt(a^2 + 1) + a)),
+// where the logarithm's argument is a positive normal number, so dmath::log returns logDD(.).hi. Equal to
+// dmath::asinh(a) bit for bit on that range.
+inline double asinhLarge(double a) { return logDD(2.0 * a + 1.0 / (std::sqrt(a * a + 1.0) + a)).hi; }
 
 }  // namespace vcx3::dmath::kernel

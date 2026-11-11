@@ -191,7 +191,8 @@ void solveDiodeLanes(const double (&s)[kLanes], const double (&a)[kLanes], const
       continue;
     }
     const double z = s[l] / a[l];
-    const double lz = dmath::asinh(z);
+    // dmath::asinh, inlined on its usual range (equal bit for bit, dmath_kernels.h).
+    const double lz = (z > 2.0 && z <= 0x1p28) ? dmath::kernel::asinhLarge(z) : dmath::asinh(z);
     u[l] = lz - kNVt * lz / (kNVt + a[l] * dmath::sqrt(1.0 + z * z));
     const double ulin = s[l] / (kNVt + a[l]);
     if (ulin < u[l]) u[l] = ulin;

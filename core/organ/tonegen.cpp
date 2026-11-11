@@ -66,12 +66,16 @@ double ToneGenerator::frequency(int tone) const {
   return clockHz_ / kTopOctaveDivisors[k] / static_cast<double>(1 << stages);
 }
 
-void ToneGenerator::addEdge(int tone, int sample, double u, double delta) {
+void ToneGenerator::addEdge(int tone, int sample, const double (&r)[4], double delta) {
   int& c = edgeCount_[tone];
   if (c < kMaxEdges) {
-    edges_[tone][c].sample = sample;
-    edges_[tone][c].u = u;
-    edges_[tone][c].delta = delta;
+    Edge& e = edges_[tone][c];
+    e.sample = sample;
+    e.delta = delta;
+    e.r[0] = r[0];
+    e.r[1] = r[1];
+    e.r[2] = r[2];
+    e.r[3] = r[3];
     ++c;
   }
 }
@@ -101,20 +105,24 @@ void ToneGenerator::render(ToneBlock& out, int n) {
       if (tp.high) {
         const double u = static_cast<double>(tp.count - tp.fall) * dInv;
         tp.high = false;
-        addEdge(tp.tone, i, u, -2.0);
+        double r[4];
+        blepResidual(u, r);   // shared by the divider stages that toggle at the same instant
+        addEdge(tp.tone, i, r, -2.0);
         // Divider stage s toggles on each falling edge of stage s-1 (stage 0 = the top tone).
         for (int s = 0; s < tp.stages; ++s) {
           const uint16_t bit = static_cast<uint16_t>(1u << s);
           const bool wasHigh = (tp.chain & bit) != 0;
           tp.chain = static_cast<uint16_t>(tp.chain ^ bit);
-          addEdge(tp.tone - 12 * (s + 1), i, u, wasHigh ? -2.0 : 2.0);
+          addEdge(tp.tone - 12 * (s + 1), i, r, wasHigh ? -2.0 : 2.0);
           if (!wasHigh) break;   // a rising stage does not clock the next one
         }
       } else {
         tp.count -= tp.wrap;
         const double u = static_cast<double>(tp.count) * dInv;
         tp.high = true;
-        addEdge(tp.tone, i, u, 2.0);
+        double r[4];
+        blepResidual(u, r);
+        addEdge(tp.tone, i, r, 2.0);
       }
       ++i;
     }
@@ -124,7 +132,6 @@ void ToneGenerator::render(ToneBlock& out, int n) {
   //    the output row (w[m] = internal sample m-2 = output sample m: the output is delayed by
   //    kDelaySamples); w[n .. n+3] lie in the row's spare entries and carry the history and the spill.
   static_assert(ToneBlock::kToneRowSpare >= 4, "the tone rows need 4 spare entries");
-  double r[4];
   for (int t = 0; t < kNumTones; ++t) {
     double* w = out.t[t];
     w[0] = hist_[t][0];
@@ -146,12 +153,11 @@ void ToneGenerator::render(ToneBlock& out, int n) {
     w[3] += spill_[t][1];
     for (int j = 0; j < ec; ++j) {
       const Edge& ed = edges_[t][j];
-      blepResidual(ed.u, r);
       double* p = w + ed.sample;   // w[m] <-> internal sample m-2
-      p[0] += ed.delta * r[0];
-      p[1] += ed.delta * r[1];
-      p[2] += ed.delta * r[2];
-      p[3] += ed.delta * r[3];
+      p[0] += ed.delta * ed.r[0];
+      p[1] += ed.delta * ed.r[1];
+      p[2] += ed.delta * ed.r[2];
+      p[3] += ed.delta * ed.r[3];
     }
     hist_[t][0] = w[n];
     hist_[t][1] = w[n + 1];

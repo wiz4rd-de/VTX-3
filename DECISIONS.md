@@ -162,7 +162,7 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   Engine A determinism hash (which includes CLICK) was re-pinned to the retuned value (native = WASM).
   Spec: R-E9, preface (precedence), AC-E9.1.
 - Bit-exact speed-ups (S8, §9.1 / AC-N1.1; the benchmark load measured 9.24 % of real time on an Apple M4 Max
-  before, about 4 % after): every change keeps each sample's sequence of IEEE operations, so the rendered bits are
+  before, 3.86 % after): every change keeps each sample's sequence of IEEE operations, so the rendered bits are
   unchanged (the AC-E1.3 goldens were computed before the changes and still match natively, under WASM, on
   x86_64 and with the vector extensions disabled; the Engine A, Engine B and tone-generator hashes too).
   (1) Fixed filters: run in groups of 8 filters of one kind, interleaved per sample, two buses per vector
@@ -172,13 +172,15 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   (3) Tone generator: the top-octave counters jump straight to their next threshold crossing (exact integer
   arithmetic: steps = max(1, ceil((threshold - count) / d))); the naive levels are filled as constant runs
   between edges and written straight into the output rows, which carry 4 spare entries (`ToneBlock`) for the
-  BLEP look-ahead instead of a work buffer plus copy. (4) Buses: up to four terms per pass over the samples,
-  the A_S scaling folded into the last pass (same left-to-right sum). (5) Overdrive: the Newton solver runs 8
-  samples in lockstep (lanes that converged keep their u; at most 64 steps each), in vector pairs, with
-  dmath::expm1 inlined through `core/organ/dmath_kernels.h` (the exp kernels now shared by dmath.cpp; the
-  reduction path alone equals dmath::expm1 on [0, 40], tested bit for bit; outside it dmath::expm1 itself).
-  `tests/engine/test_s8_optim.cpp` checks the inline expm1 and the batched overdrive against their scalar
-  definitions bit for bit. The determinism lint treats `dmath_kernels.h` as part of dmath. Spec: R-E14, §9.1,
+  BLEP look-ahead instead of a work buffer plus copy; an edge's BLEP residual is computed once and shared by
+  the divider stages that toggle at the same instant. (4) Buses: up to four terms per pass over the samples,
+  the A_S scaling folded into the last pass (same left-to-right sum); a pass whose counts are all 1 adds the
+  tone values without the multiplication (1 x is exact). (5) Overdrive: the Newton solver runs 8 samples in
+  lockstep (lanes that converged keep their u; at most 64 steps each), in vector pairs, with dmath::expm1
+  and, on 2 < z <= 2^28, dmath::asinh inlined through `core/organ/dmath_kernels.h` (the exp and log kernels
+  now shared by dmath.cpp; the inline expm1 is the reduction path alone, equal to dmath::expm1 on [0, 40];
+  outside the inline ranges the dmath functions themselves run). `tests/engine/test_s8_optim.cpp` checks the
+  inline expm1 and asinh and the batched overdrive against their scalar definitions bit for bit. The determinism lint treats `dmath_kernels.h` as part of dmath. Spec: R-E14, §9.1,
   §14 (internal architecture).
 - Cross-platform review for the AC-E1.3 goldens (Linux GCC/Clang x86_64, Windows MSVC x64 vs macOS arm64 and
   WASM), results: no platform transcendental call or `long double` in core (lint); every double -> integer
@@ -592,6 +594,19 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
 ## Web build
 
 ## CI, licences, benchmarks
+
+- Benchmark (§9.1, AC-N1.1): `tools/bench/bench.cpp`, CMake target `vcx3_bench` (option `VCX3_BUILD_BENCH`,
+  default = `VCX3_BUILD_TESTS`, so it is built with the tests; it links the release core `vcx3_core`).
+  `tools/bench/run_bench.sh [native|wasm]` builds and runs it natively (build/) and with emcc under Node
+  (build-wasm-bench/, `-O3 -msimd128` as the web build, tests off so no Catch2 fetch). Load: Dual, 20 keys
+  per manual (keys 1, 4, ..., 58 on channels 1 and 2), all 18 drawbars 8, P4 and P3 on, OD 127, RO on, Stereo,
+  48 kHz, otherwise INIT; 10 s in 128-sample blocks, each of the 5 runs from prepare(); it reports the median
+  as % of real time and microseconds per 128-sample block and exits 1 if native >= 15 % or WASM >= 50 %
+  (`--limit` overrides, `--runs`, `--seconds`). Measured on the Apple M4 Max of this build (other agents
+  building at the same time, load average about 6): native 3.86 % of real time, 103 us per block; WASM
+  (Node 24.19 from emsdk) 4.17 %, 111 us per block; an x86_64 (SSE2) build of the benchmark run under
+  Rosetta 2: 4.71 %. Before the S8 speed-ups the native figure was 9.24 %. The CI job compares against the
+  §9.1 limits on `ubuntu-24.04`. Spec: §9.1, AC-N1.1.
 
 ## Spec conflicts
 

@@ -40,10 +40,23 @@ cmake --build build-wasm -j14 --target vcx3_tests
 node build-wasm/tests/vcx3_tests.js "~[native]"
 ```
 
+## Benchmark (§9.1)
+
+```sh
+tools/bench/run_bench.sh            # native (build/) and WASM under Node (build-wasm-bench/, -O3 -msimd128)
+tools/bench/run_bench.sh native     # or: cmake --build build --target vcx3_bench && build/tools/bench/vcx3_bench
+tools/bench/run_bench.sh wasm
+```
+
+Dual, 20 keys per manual, all drawbars 8, percussion on, OD 127, rotary on, Stereo, 48 kHz, 10 s; prints the
+median of 5 runs as % of real time and µs per 128-sample block and exits non-zero at native ≥ 15 % or
+WASM ≥ 50 %.
+
 ## CMake options
 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `VCX3_BUILD_TESTS` | ON | Catch2 test binary `vcx3_tests` (links `vcx3_core_test`, the core with the test interface) |
+| `VCX3_BUILD_BENCH` | = `VCX3_BUILD_TESTS` | Render benchmark `vcx3_bench` (`tools/bench`, links the release core) |
 | `VCX3_BUILD_PLUGIN` | OFF | JUCE plugin and standalone (adds `third_party/JUCE` and `plugin/`) |
 | `VCX3_BUILD_WEB` | OFF | Web AudioWorklet module (Emscripten only; `web/`) |

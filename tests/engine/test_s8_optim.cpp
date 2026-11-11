@@ -1,7 +1,8 @@
 // R-E14 guards for the S8 speed-ups: the inlined / lane-batched code paths must give exactly the bits of the
 // plain scalar definitions they replace (on every build: vector extensions or not). The pinned hashes
 // (AC-E1.3 goldens, Engine A/B hashes) cover the filters, summers, buses and tone generator; these tests
-// cover the overdrive solver's own pieces over a wide input range.
+// cover the overdrive solver's own pieces (inline expm1 and asinh, the lane-batched stage) over wide input
+// ranges.
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
@@ -31,7 +32,7 @@ uint64_t bitsOf(double x) {
 
 }  // namespace
 
-TEST_CASE("R-E14 dmath inline expm1 kernel equals dmath::expm1 bit for bit on [0, 40]", "[engine][dmath][s8]") {
+TEST_CASE("R-E14 dmath inline expm1 kernel equals dmath::expm1 bit for bit for 0 <= x <= 40", "[engine][dmath][s8]") {
   std::vector<double> xs = {0.0, 0x1p-1074, 0x1p-60, 0x1p-55, 0x1p-54, 0x1.0000000000001p-54, 1e-12, 1e-6,
                             0.3465, std::nextafter(0.3465, 1.0), std::nextafter(0.3465, 0.0), 0.5, 1.0, 40.0};
   // Every halfway point of the reduction (x / ln 2 = k + 0.5) and its neighbours.
@@ -53,6 +54,24 @@ TEST_CASE("R-E14 dmath inline expm1 kernel equals dmath::expm1 bit for bit on [0
   for (double x : xs) {
     if (x > 40.0) continue;
     if (bitsOf(dmath::kernel::expm1Small(x)) != bitsOf(dmath::expm1(x))) ++mismatches;
+  }
+  CHECK(mismatches == 0);
+}
+
+TEST_CASE("R-E14 dmath inline asinh kernel equals dmath::asinh bit for bit for 2 < z <= 2^28", "[engine][dmath][s8]") {
+  std::vector<double> zs = {std::nextafter(2.0, 3.0), 2.5, 3.0, 1e3, 1e6, 0x1p28, std::nextafter(0x1p28, 0.0)};
+  uint32_t r = 0x9E3779B9u;
+  for (int i = 0; i < 200000; ++i) {
+    r ^= r << 13;
+    r ^= r >> 17;
+    r ^= r << 5;
+    // log-uniform over (2, 2^28]
+    zs.push_back(2.0 * std::exp2(27.0 * static_cast<double>(r) / 4294967296.0));
+  }
+  int mismatches = 0;
+  for (double z : zs) {
+    if (!(z > 2.0 && z <= 0x1p28)) continue;
+    if (bitsOf(dmath::kernel::asinhLarge(z)) != bitsOf(dmath::asinh(z))) ++mismatches;
   }
   CHECK(mismatches == 0);
 }

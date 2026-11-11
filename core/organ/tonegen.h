@@ -46,12 +46,12 @@ public:
 private:
   struct Edge {
     int sample;       // first chunk sample (0..n-1) carrying the new level
-    double u;         // sample - edge time, in [0, 1)
     double delta;     // new level - old level (+2 or -2)
+    double r[4];      // BLEP residual at the 4 samples around the edge (a function of the edge time only)
   };
   static constexpr int kMaxEdges = 24;      // per tone per chunk (top tones: <= 13 at the highest rate)
 
-  void addEdge(int tone, int sample, double u, double delta);
+  void addEdge(int tone, int sample, const double (&r)[4], double delta);
 
   int voiceRate_ = 192000;
   int tune_ = 64;
