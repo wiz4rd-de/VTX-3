@@ -50,9 +50,10 @@ const NO_CONTEXT_RATE = 48000;
 /**
  * The AudioContext at the browser's default rate, or at 48 kHz when that is outside 44.1–192 kHz (R-E1). null
  * when Web Audio cannot create one (no audio output possible).
+ * @param {() => boolean} started  true once the start gesture has happened
  * @returns {AudioContext | null}
  */
-function createContext() {
+function createContext(started) {
   if (typeof globalThis.AudioContext !== 'function') return null;
   try {
     let ctx = new AudioContext({ latencyHint: 'interactive' });
@@ -61,8 +62,15 @@ function createContext() {
       ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: 48000 });
     }
     // Audio starts with the gesture (§5.6), also where the browser's autoplay policy would allow it earlier.
-    if (ctx.state === 'running') void ctx.suspend();
-    return ctx;
+    // Watched from construction on: WebKit lets a new context run by itself a moment later, which on a slow
+    // machine happens while IndexedDB is still opening, before the rest of the page is set up.
+    const c = ctx;
+    const hold = () => {
+      if (!started() && c.state === 'running') void c.suspend();
+    };
+    c.addEventListener('statechange', hold);
+    hold();
+    return c;
   } catch {
     return null;
   }
@@ -101,7 +109,8 @@ export async function loadEngine() {
     })
   );
 
-  const ctx = createContext();
+  let gesture = false; // the start gesture (§5.6) has happened
+  const ctx = createContext(() => gesture);
   const stored = await openStore();
   if (!core._vcx3_web_init(ctx ? ctx.sampleRate : NO_CONTEXT_RATE)) throw new Error('VCX3 core initialisation failed');
 
@@ -171,15 +180,10 @@ export async function loadEngine() {
 
   // --- Audio ---------------------------------------------------------------------------------------------------
   let audioFailed = ctx === null;
-  let gesture = false;
   let startTimedOut = false;
   let noAudioShown = false;
   const updateAudioStatus = () => {
-    if (!gesture) {
-      // Audio starts with the gesture (§5.6), also where the autoplay policy lets the context run earlier.
-      if (ctx && ctx.state === 'running') void ctx.suspend();
-      return;
-    }
+    if (!gesture) return; // before the gesture createContext keeps the context suspended
     const running = !audioFailed && ctx !== null && ctx.state === 'running';
     const show = audioFailed || (!running && startTimedOut);
     if (show !== noAudioShown) {

@@ -47,6 +47,41 @@ test('AC-SC2 before the first gesture the start card shows over the panel', asyn
   expect(await page.evaluate(() => window.__vcx3Test.midi.requests())).toBe(0);
 });
 
+test('AC-SC2 the context stays suspended before the gesture when the browser starts it while the page loads', async ({
+  page,
+}) => {
+  // WebKit lets a new AudioContext run by itself a moment after construction; on a slow machine (WebKit on Linux)
+  // that happens while the page still opens IndexedDB. Here every context starts itself 50 ms after construction
+  // and IndexedDB answers 500 ms late, so the start always falls into the page's start-up.
+  await page.addInitScript(() => {
+    const Native = AudioContext;
+    window.AudioContext = class extends Native {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        setTimeout(() => void this.resume().catch(() => undefined), 50);
+      }
+    };
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (...args: Parameters<IDBFactory['open']>) {
+      const req = open.apply(this, args);
+      let onsuccess: ((this: IDBRequest, ev: Event) => unknown) | null = null;
+      Object.defineProperty(req, 'onsuccess', { configurable: true, get: () => onsuccess, set: (f) => (onsuccess = f) });
+      req.addEventListener('success', (ev) => setTimeout(() => onsuccess?.call(req, ev), 500));
+      return req;
+    };
+  });
+  await h.load(page);
+  await page.waitForTimeout(600);
+  const states = [];
+  for (let i = 0; i < 5; i++) {
+    states.push(await page.evaluate(() => window.__vcx3Test.audio.contextState()));
+    await page.waitForTimeout(100);
+  }
+  expect(states, 'no audio before the gesture (§5.6)').not.toContain('running');
+  await h.start(page);
+  await h.audioRunning(page);
+});
+
 test('AC-SC2 served without COOP/COEP the page shows the isolation message', async ({ page }) => {
   await page.route('**/*', async (route) => {
     const response = await route.fetch();
