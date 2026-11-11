@@ -75,6 +75,8 @@ else()
   catch_discover_tests(vcx3_tests DISCOVERY_MODE PRE_TEST)
   add_test(NAME determinism_lint
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P "${CMAKE_CURRENT_SOURCE_DIR}/check_determinism.cmake")
+  add_test(NAME rt_lint
+    COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P "${CMAKE_CURRENT_SOURCE_DIR}/check_rt.cmake")
 
   # AC-L1.1, AC-L4.1, AC-L5.1 (SPEC §7.8): tools/check_licences.py and tools/check_branding.py, driven by
   # tests/compliance/test_compliance.py (Python 3.10+, standard library, git). With the plugin, AC-L5.1 also

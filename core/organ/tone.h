@@ -7,6 +7,8 @@
 // so leaving the bypass starts from the state of a unity filter.
 #pragma once
 
+#include <initializer_list>
+
 #include "organ/blocks.h"
 #include "organ/probe.h"
 #include "organ/smoothers.h"
@@ -23,6 +25,15 @@ public:
 
   double bassDb() const;      // smoothed bass shelf gain, dB
   double trebleDb() const;    // smoothed treble shelf gain, dB
+#if VCX3_TEST_BUILD
+  // AC-E14.1: both shelves' states, coefficients and dB ramps.
+  void forEachState(StateVisitor& v) const {
+    for (const Shelf* s : {&bass_, &treble_}) {
+      for (double x : {s->t, s->b0, s->b1, s->a1, s->x1, s->y1, s->coeffDb}) v.visit("tone.shelf", x);
+      s->db.forEachState(v, "tone.db");
+    }
+  }
+#endif
 
   // Shelf gain in dB for a knob value: 12 dB x clamp((v - 64) / 63, -1, 1).
   static double knobDb(int v);

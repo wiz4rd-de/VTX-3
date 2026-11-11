@@ -80,6 +80,15 @@ void TestAccess::renderDiscard(int64_t n, int block) {
   }
 }
 
+void TestAccess::forEachState(const std::function<void(const char* name, double value)>& f) const {
+  struct Adapter final : organ::StateVisitor {
+    const std::function<void(const char*, double)>& fn;
+    explicit Adapter(const std::function<void(const char*, double)>& g) : fn(g) {}
+    void visit(const char* name, double value) override { fn(name, value); }
+  } adapter(f);
+  inst_.impl_->organ.forEachState(adapter);
+}
+
 }  // namespace vcx3::test
 
 #endif

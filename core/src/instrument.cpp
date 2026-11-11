@@ -7,6 +7,7 @@
 
 #include "organ/dmath.h"
 #include "src/instrument_impl.h"
+#include "vcx3/rt_check.h"
 
 namespace vcx3 {
 
@@ -323,6 +324,7 @@ bool Instrument::post(const Command& c) {
 bool Instrument::pollEvent(Event& e) { return impl_->events.pop(e); }
 
 void Instrument::midi(const uint8_t* bytes, int len, int sampleOffset) {
+  [[maybe_unused]] const rt::RealtimeScope realtime;   // AC-E14.2: counted in test builds
   if (bytes == nullptr || len <= 0) return;
   Impl& m = *impl_;
   const int64_t pos = m.hostPos + (sampleOffset > 0 ? sampleOffset : 0);
@@ -338,6 +340,7 @@ void Instrument::midi(const uint8_t* bytes, int len, int sampleOffset) {
 }
 
 bool Instrument::postFromAudio(const Command& c) {
+  [[maybe_unused]] const rt::RealtimeScope realtime;
   Impl& m = *impl_;
   Item it;
   it.pos = m.hostPos;
@@ -347,6 +350,7 @@ bool Instrument::postFromAudio(const Command& c) {
 }
 
 void Instrument::render(float* L, float* R, int n) {
+  [[maybe_unused]] const rt::RealtimeScope realtime;
   if (n <= 0 || L == nullptr) return;
   Impl& m = *impl_;
   m.renderCount.fetch_add(1, std::memory_order_acq_rel);

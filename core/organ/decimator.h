@@ -12,6 +12,7 @@
 
 #include "organ/blocks.h"
 #include "organ/probe.h"
+#include "organ/state_visitor.h"
 
 namespace vcx3::organ {
 
@@ -24,6 +25,13 @@ public:
   void process(const double* voice, double* host, int nHost, const FrameCtx& ctx);
 
   int taps() const { return n_; }   // FIR length N
+#if VCX3_TEST_BUILD
+  // AC-E14.1: the FIR history and taps.
+  void forEachState(StateVisitor& v) const {
+    v.visitAll("decimator.hist", hist_.data(), static_cast<int>(hist_.size()));
+    v.visitAll("decimator.taps", taps_.data(), static_cast<int>(taps_.size()));
+  }
+#endif
 
 private:
   void push(double x) {

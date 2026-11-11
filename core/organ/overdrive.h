@@ -21,6 +21,15 @@ public:
   void process(const double* x, double* y, int n, const FrameCtx& ctx);
 
   double potResistance() const;   // smoothed R_p in ohms
+#if VCX3_TEST_BUILD
+  // AC-E14.1: the R_p ramp and the terms cached from it (the stage itself is memoryless).
+  void forEachState(StateVisitor& v) const {
+    rp_.forEachState(v, "overdrive.rp");
+    v.visit("overdrive.curRp", curRp_);
+    v.visit("overdrive.a", a_);
+    v.visit("overdrive.rho", rho_);
+  }
+#endif
 
   // The static transfer curve Y(X) at pot resistance rp (ohms), hard clip included.
   static double transfer(double x, double rp);

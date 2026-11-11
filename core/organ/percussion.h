@@ -23,6 +23,17 @@ public:
 
   double envelope() const;
   double volumeGain() const;   // smoothed PV/127
+#if VCX3_TEST_BUILD
+  // AC-E14.1: envelope, decay factors, switches, PV ramp.
+  void forEachState(StateVisitor& v) const {
+    v.visit("perc.e", e_);
+    v.visit("perc.k", k_);
+    v.visit("perc.sw4", sw4_);
+    v.visit("perc.sw3", sw3_);
+    v.visitAll("perc.decay", decay_, kPdSteps);
+    pv_.forEachState(v, "perc.pv");
+  }
+#endif
 
   // tau of R-E8 for PD 0..127, in seconds.
   static double decayTau(int pd);

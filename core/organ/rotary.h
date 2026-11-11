@@ -36,6 +36,28 @@ public:
   double phase(int rotor) const;              // phi in [0, 1)
   double delay(int rotor, int channel) const; // BBD delay in seconds
   double mix() const;                         // r
+#if VCX3_TEST_BUILD
+  // AC-E14.1: rates, phases, mix, delays, every filter section and both delay lines.
+  void forEachState(StateVisitor& v) const {
+    for (int r = 0; r < 2; ++r) {
+      rate_[r].forEachState(v, "rotary.rate");
+      v.visit("rotary.phase", phase_[r]);
+      v.visit("rotary.depth", depth_[r]);
+      v.visitAll("rotary.delay", delay_[r], 2);
+      line_[r].forEachState(v, "rotary.line");
+    }
+    v.visit("rotary.am", am_);
+    mix_.forEachState(v, "rotary.mix");
+    lowPre_.forEachState(v, "rotary.lowPre");
+    highHp_.forEachState(v, "rotary.highHp");
+    highPre_.forEachState(v, "rotary.highPre");
+    for (int c = 0; c < 2; ++c) {
+      lowPost_[c].forEachState(v, "rotary.lowPost");
+      highPostA_[c].forEachState(v, "rotary.highPostA");
+      highPostB_[c].forEachState(v, "rotary.highPostB");
+    }
+  }
+#endif
 
 private:
   void applyParams(const EngineParams& p);

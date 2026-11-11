@@ -27,6 +27,13 @@ public:
 
   double drawbarGain(int footage) const;   // current smoothed g(p)
   double gate(int selector) const;         // current gate 0 DRAWBAR, 1 I, 2 II, 3 III
+#if VCX3_TEST_BUILD
+  // AC-E14.1: drawbar ramps and selector gates.
+  void forEachState(StateVisitor& v) const {
+    for (const LinearRamp& r : drawbar_) r.forEachState(v, "mixer.drawbar");
+    for (const OnePole& g : gates_) g.forEachState(v, "mixer.gate");
+  }
+#endif
 
   // g(p) of R-E7 for drawbar position p (0..8) and law L dB per step: g(0) = 0, g(8) = 1 exactly.
   static double drawbarLaw(int position, double dbPerStep);

@@ -1,0 +1,23 @@
+# AC-E1.3 golden hashes (SPEC §13.1), checked by tests/engine/test_s8_goldens.cpp natively and under WASM.
+# SHA-256 of the interleaved little-endian float32 output (L, R per sample) of 72 000 samples at 48 kHz:
+# first-run state, default-bank slot selected and the variant set before prepare(); note-ons for keys 13, 25,
+# 29, 32 (MIDI notes 48, 60, 64, 67, channel 1) at sample 0, their note-offs at sample 48 000.
+# Variant "stored": the slot's rotary fields as stored; "fast": RO on, RF FAST.
+# A deliberate change of the rendered sound updates these lines (native and WASM must agree first).
+# slot variant sha256
+2 stored d613bd92327b9dfbcf15d5a2578aecc03e9e74a6605a3cc2beeaa945585308df
+2 fast   19b5e6dc21cdbca3b9709275b1559a51f3402616e26a6f7569f066de3debf6dd
+3 stored 7f1a558d6c3a654111601e13da97e22ff5e46d78cf03935b06096bf2729dd09a
+3 fast   7f1a558d6c3a654111601e13da97e22ff5e46d78cf03935b06096bf2729dd09a
+4 stored 2dc454a242e9403cac699252bc6205613e9c08d690c5da9d4446b380076f90f9
+4 fast   5527ab357811d158a0fe2a837c5224d19df3405b65483fd6436174da239befb0
+5 stored dcb085a644c7ef7ea00ba1aecbc1dc01c7ba5736d3ca5c1ce6cdfc9c5b9925de
+5 fast   4d0d50dd43a32f098ecb1e9f5c24ba3462967897df16e59c14a499a0e6160e25
+6 stored 76ebc16f453d928f7754ed0fa35865fa97fe4fd09ded52d12e22579f5d29e691
+6 fast   692fad6ce4ec312a637f609c4ff5978d33a854313a50b9b9f142e91680ec5a7c
+7 stored c232250d2928d15bf053baa4b214ee2393955ebc3a6a601639a679c87e3ca3db
+7 fast   c232250d2928d15bf053baa4b214ee2393955ebc3a6a601639a679c87e3ca3db
+8 stored 5d82b187375fec1977176c175d3ec0ce9e0e075f5462438083b5e1a9c1044a77
+8 fast   42899b5c3be57e87db80c9162e45acf761483dc68994cede29fde259a1f2c9a2
+9 stored bff9b314e5fd327ed1aff3de016de67b62fa473c410941ad2e69291f013c9f50
+9 fast   e661118428f57c0635cfa5f7115fb4cd9cd7b6e97833b52d10b6c6c2924e9313

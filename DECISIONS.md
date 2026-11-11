@@ -149,6 +149,96 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
 - Engine A determinism (R-E14): `tests/engine/test_a_determinism.cpp` hashes every fixed-filter output,
   (P) output, both M, PERC, CLICK and X of a Dual render with ramps, crossfades and a law-trim change; the
   hash is identical natively and under WASM. Spec: R-E14.
+- RETUNE: `CLICK_AMP_V` (`kClickAmpV`, D) 0.15 V -> 0.282 V. Why: R-E9 / AC-E9.1 require the mean peak-to-peak
+  of the first 200 bursts after `prepare()` at the output node (KC 127, OD 0, tone flat, rotary off, volume 127,
+  48 kHz, one key-down per 100 ms) to be 0.60 V +- 0.02 V; with 0.15 V it measured 0.3554 V, because the
+  overdrive stage (small-signal gain -1.818 at OD 0, compressing as the diodes conduct) and the decimator's
+  band limit (the 4 f_s white noise is cut at f_s / 2) change the burst's peak-to-peak. The relation is found by
+  injecting the captured X of the 0.15 V run, scaled, at the overdrive input (the chain after X is the real
+  engine): 0.270 V -> 0.578 V, 0.280 -> 0.596, 0.282 -> 0.5993, 0.283 -> 0.6011. The precedence rule asks for
+  the smallest change that passes; the orchestrator's brief asks for the centre: 0.282 V is the 3-digit value
+  nearest 0.600 V. Measured with the constant in place: 0.59934 V natively and under WASM. Only (D) constants
+  change; the AC-E9.1 level test now runs in the default suite (tag `[calibration]`, no longer hidden). The
+  Engine A determinism hash (which includes CLICK) was re-pinned to the retuned value (native = WASM).
+  Spec: R-E9, preface (precedence), AC-E9.1.
+- Bit-exact speed-ups (S8, §9.1 / AC-N1.1; the benchmark load measured 9.24 % of real time on an Apple M4 Max
+  before, 3.86 % after): every change keeps each sample's sequence of IEEE operations, so the rendered bits are
+  unchanged (the AC-E1.3 goldens were computed before the changes and still match natively, under WASM, on
+  x86_64 and with the vector extensions disabled; the Engine A, Engine B and tone-generator hashes too).
+  (1) Fixed filters: run in groups of 8 filters of one kind, interleaved per sample, two buses per vector
+  register (`core/organ/simd.h`: GCC/Clang vector extensions, element-wise IEEE operations; MSVC and
+  `-DVCX3_NO_VECTOR_EXT` builds use the same loops on scalars). (2) Footage summers: the weighted input sums
+  first (a plain loop over the samples), then the nine coupling high-passes interleaved, in vector pairs.
+  (3) Tone generator: the top-octave counters jump straight to their next threshold crossing (exact integer
+  arithmetic: steps = max(1, ceil((threshold - count) / d))); the naive levels are filled as constant runs
+  between edges and written straight into the output rows, which carry 4 spare entries (`ToneBlock`) for the
+  BLEP look-ahead instead of a work buffer plus copy; an edge's BLEP residual is computed once and shared by
+  the divider stages that toggle at the same instant. (4) Buses: up to four terms per pass over the samples,
+  the A_S scaling folded into the last pass (same left-to-right sum); a pass whose counts are all 1 adds the
+  tone values without the multiplication (1 x is exact). (5) Overdrive: the Newton solver runs 8 samples in
+  lockstep (lanes that converged keep their u; at most 64 steps each), in vector pairs, with dmath::expm1
+  and, on 2 < z <= 2^28, dmath::asinh inlined through `core/organ/dmath_kernels.h` (the exp and log kernels
+  now shared by dmath.cpp; the inline expm1 is the reduction path alone, equal to dmath::expm1 on [0, 40];
+  outside the inline ranges the dmath functions themselves run). `tests/engine/test_s8_optim.cpp` checks the
+  inline expm1 and asinh and the batched overdrive against their scalar definitions bit for bit. The determinism lint treats `dmath_kernels.h` as part of dmath. Spec: R-E14, §9.1,
+  §14 (internal architecture).
+- Cross-platform review for the AC-E1.3 goldens (Linux GCC/Clang x86_64, Windows MSVC x64 vs macOS arm64 and
+  WASM), results: no platform transcendental call or `long double` in core (lint); every double -> integer
+  conversion is of a bounded value (decimator order, delay-line index, dmath reductions after their range
+  checks; rates and tones go through dmath::lround with saturation); `char` is only compared within ASCII
+  ranges and UTF-8 is decoded as `unsigned char`; no unordered containers (the one `std::sort` is the JSON
+  duplicate-key check, order-insensitive); no unsequenced side effects (only nested calls); rounding is
+  dmath::round/lround everywhere; 32-bit x86 is forced to SSE2; hashes and state are explicitly
+  little-endian; no uninitialised state is read in the render path. Fixes: (a) the text embedder emitted bytes
+  above 0x7F as plain integers into `const char[]`, a narrowing error on every signed-`char` platform (x86,
+  Apple arm64, MSVC): it now writes `char(0xNN)`; (b) `.gitattributes` keeps `banks/**` and `tests/golden/**`
+  LF on Windows checkouts with `core.autocrlf` (the GitHub Windows runners enable it), so the embedded default
+  bank and the golden files are the same bytes on every OS (the golden reader also strips a trailing CR);
+  (c) CMake refuses MSVC older than VS 2022 (19.30), whose `/fp:precise` may contract into FMA under AVX2;
+  (d) a native test renders the 16 goldens with flush-to-zero / denormals-are-zero set (as hosts and JUCE's
+  ScopedNoDenormals do on the audio thread) and gets the same hashes (no subnormal arises, AC-E14.1).
+  Verified here: macOS arm64, WASM (Node), an x86_64 build run under Rosetta 2 (SSE2 code generation), and a
+  build without vector extensions (the MSVC code path) all produce the committed hashes. Spec: R-E14, AC-E1.3.
+- AC-E14.1 state visitor: in test builds every stage has `forEachState(StateVisitor&)` (`core/organ/state_visitor.h`)
+  that hands over each floating-point state value: filter, summer, shelf and rotary-filter states and
+  coefficients, ramps and 1-pole smoothers (all their members), percussion envelope and decay table, cached
+  overdrive terms, rotor rates/phases/delays, both delay-line buffers, the decimator history and taps, the tone
+  generator's BLEP history/spill; `Organ::forEachState` also visits the signal buffers between the stages (both
+  manuals, rendered or not, about 43 000 values). `TestAccess::forEachState(f)` exposes it. The test plays a
+  chord on both manuals with every recursive path in use (and a second registration on the bypass paths), then
+  renders 60 s of silence at 44.1/48/96 kHz and scans once per second: no subnormal, no NaN/Inf, and no
+  subnormal float in the output. A check of the check injects 1e-310 V at X and finds it. Native only
+  (`[native]`), as §13 says. Spec: R-E14, AC-E14.1.
+- AC-E14.2 hooks: `core/include/vcx3/rt_check.h` is the one lock/log facility for project code (`rt::Mutex`,
+  `rt::LockGuard`, `rt::logMessage`; release builds: std::mutex and a stderr line). In test builds
+  render(), midi() and postFromAudio() open an `rt::RealtimeScope` (a process-wide depth counter, lock-free) and
+  locks/logs inside it are counted. The test binary replaces every form of global operator new/delete and
+  interposes malloc: glibc by symbol interposition forwarding to `__libc_*`, macOS by wrapping the entries of
+  the first registered malloc zone (including the version-16 typed-malloc entries and try_free_default, which
+  modern macOS uses); Windows has operator new only. A check of the check proves each hook counts inside a
+  scope and not outside. The 10 s workload (notes on both manuals, every R-M1 CC, program changes, SysEx,
+  running status, host changes through postFromAudio, mode switches every ~1 s, Mono/Stereo and rotary
+  changes, slot selection, store, store-here, rename, copy, .vcx3 loads, two 66-command bank loads, snapshots,
+  trims, tune, receive channels, ResetState, a loadState) measured 0 allocations, 0 frees, 0 locks, 0 logs; no
+  fix was needed. CTest `rt_lint` (`tests/check_rt.cmake`) rejects direct mutexes and console output in core/
+  outside rt_check (plugin/ and web/ are not scanned; they should use the same header). Spec: R-E14, AC-E14.2.
+- AC-E14.3 is checked beyond the render: after prepare() with a chord held, every engine state value (the
+  visitor above, without the inter-stage scratch buffers, which every render writes before reading) is
+  bit-identical to a new instance loaded with the same state blob; the save blob is unchanged, expression is
+  127, rotor phases 0; the following render with a new chord matches, and the next click burst equals the
+  session's first burst bit for bit. Spec: R-E14, AC-E14.3.
+- AC-E1.2 full stream (`tests/engine/test_s8_determinism.cpp`): Dual, 150 000 samples at 48 and 44.1 kHz, notes on
+  both manuals (on/off inside a frame, velocity-0 note-offs, running status, F8, SysEx, pitch bend), every
+  R-M1 CC (CC16-24, 70-78, 80-90, 1, 64 toggles, 7, 11, 120, 123, an unlisted one), program changes 2, 6, 64,
+  and commands stamped with absolute positions (`TestAccess::postAt`: mode switches, Mono/Stereo, tune, trims,
+  footswitch, store-here, slot selections, a .vcx3 load, MIDI key release). Commands posted through `post()`
+  are stamped with the block start (R-E1), so only position-stamped commands can be block-size independent.
+  Spec: R-E1, AC-E1.2.
+- AC-E1.3 golden set-up: each render starts from a new instance in the first-run state (default bank, Single,
+  Mono, volume 100, tune 64, default trims), `SelectSlot` and for the "fast" variant RO 1 and RF 1 posted and
+  applied by `idle()` before `prepare(48000)`; the notes are MIDI on channel 1 (upper, receive ALL). Slots 3
+  (GOSPEL) and 7 (FULL) store rotary on/fast, so both variants hash the same. `tests/golden/ac_e1_3_hashes.txt`
+  holds the 16 hashes. Spec: AC-E1.3, §15.3.
 
 ## Engine output stages (decimator, overdrive, tone, rotary, output)
 
@@ -966,6 +1056,19 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   `package.json`'s `"type": "module"`.
 - `docs/STATE.md` exists (Panel slice); `docs/LICENSES.md` is new.
 - Spec: §15.1.
+
+- Benchmark (§9.1, AC-N1.1): `tools/bench/bench.cpp`, CMake target `vcx3_bench` (option `VCX3_BUILD_BENCH`,
+  default = `VCX3_BUILD_TESTS`, so it is built with the tests; it links the release core `vcx3_core`).
+  `tools/bench/run_bench.sh [native|wasm]` builds and runs it natively (build/) and with emcc under Node
+  (build-wasm-bench/, `-O3 -msimd128` as the web build, tests off so no Catch2 fetch). Load: Dual, 20 keys
+  per manual (keys 1, 4, ..., 58 on channels 1 and 2), all 18 drawbars 8, P4 and P3 on, OD 127, RO on, Stereo,
+  48 kHz, otherwise INIT; 10 s in 128-sample blocks, each of the 5 runs from prepare(); it reports the median
+  as % of real time and microseconds per 128-sample block and exits 1 if native >= 15 % or WASM >= 50 %
+  (`--limit` overrides, `--runs`, `--seconds`). Measured on the Apple M4 Max of this build (other agents
+  building at the same time, load average about 6): native 3.86 % of real time, 103 us per block; WASM
+  (Node 24.19 from emsdk) 4.17 %, 111 us per block; an x86_64 (SSE2) build of the benchmark run under
+  Rosetta 2: 4.71 %. Before the S8 speed-ups the native figure was 9.24 %. The CI job compares against the
+  §9.1 limits on `ubuntu-24.04`. Spec: §9.1, AC-N1.1.
 
 ## Spec conflicts
 

@@ -5,6 +5,13 @@
 #   - no fast-math family optimisations
 #   - never -mrelaxed-simd (Emscripten); -msimd128 is allowed because strict IEEE semantics are kept
 #   - `long double` is banned in project code (checked by the determinism lint test)
+#   - MSVC: Visual Studio 2022 (MSVC 19.30) or later. Earlier versions may contract a*b+c into an FMA under
+#     /fp:precise when AVX2 code generation is enabled; since VS 2022 contractions need an explicit /fp:contract.
+if(MSVC AND MSVC_VERSION LESS 1930)
+  message(FATAL_ERROR "VCX3 needs Visual Studio 2022 (MSVC 19.30) or later: older /fp:precise may emit FMA "
+                      "contractions, which break bit-identical rendering (R-E14)")
+endif()
+
 function(vcx3_apply_determinism target)
   if(MSVC)
     target_compile_options(${target} PRIVATE /fp:precise)

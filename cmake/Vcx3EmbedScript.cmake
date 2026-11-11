@@ -5,6 +5,10 @@ math(EXPR size "${hexlen} / 2")
 string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," bytes "${hex}")
 string(REGEX REPLACE "(0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f])"
        "\\1\n" bytes "${bytes}")
+# Bytes above 0x7F do not fit a signed `char` as plain integer literals (a narrowing error where char is
+# signed: x86, Apple arm64, MSVC); the functional cast keeps every byte's bits on every platform.
+string(REPLACE "0x" "char(0x" bytes "${bytes}")
+string(REPLACE "," ")," bytes "${bytes}")
 file(WRITE "${OUT}"
   "// Generated from ${IN}; do not edit.\n"
   "extern const char ${SYMBOL}[];\n"

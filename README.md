@@ -53,6 +53,7 @@ The submodule is needed for plugin builds and by the test AC-L4.1 (it reads JUCE
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `VCX3_BUILD_TESTS` | ON | Catch2 test binary `vcx3_tests` (links `vcx3_core_test`, the core with the test interface), the licence and branding tests, and with the plugin `vcx3_plugin_tests` |
+| `VCX3_BUILD_BENCH` | = `VCX3_BUILD_TESTS` | render benchmark `vcx3_bench` (`tools/bench`, links the release core) |
 | `VCX3_BUILD_PLUGIN` | OFF | JUCE plugin and standalone (adds `third_party/JUCE` and `plugin/`) |
 | `VCX3_BUILD_WEB` | OFF | Web AudioWorklet module (Emscripten only; `web/`, configured by `web/build.sh`) |
 | `VCX3_UI_DIST_DIR` | empty | an already built `ui/dist` for the plugin build, so it runs no npm |
@@ -169,12 +170,14 @@ the npm packages after a dependency change.
 ## Benchmarks (§9.1, AC-N1.1)
 
 ```sh
-tools/bench/run_bench.sh
+tools/bench/run_bench.sh            # native (build/) and WASM under Node (build-wasm-bench/, -O3 -msimd128)
+tools/bench/run_bench.sh native     # or: cmake --build build --target vcx3_bench && build/tools/bench/vcx3_bench
+tools/bench/run_bench.sh wasm
 ```
 
 Dual mode, 20 keys per manual, everything on, 48 kHz, 10 s, median of 5 runs, natively and compiled with emcc under
 Node; it prints the render time as a share of real time and in µs per 128-sample block. The limits (native 15 %,
-WASM 50 %) apply to a GitHub `ubuntu-24.04` runner.
+WASM 50 %) apply to a GitHub `ubuntu-24.04` runner; the script exits non-zero above them.
 
 ## Where state lives
 

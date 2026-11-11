@@ -4,6 +4,8 @@
 // correctly rounded sqrt/fabs/floor/ceil/trunc/fmod are used, plus exact IEEE bit manipulation.
 #include "organ/dmath.h"
 
+#include "organ/dmath_kernels.h"
+
 #include <cmath>
 #include <cstring>
 #include <initializer_list>
@@ -13,51 +15,36 @@ namespace vcx3::dmath {
 
 namespace {
 
+// Shared with the inline kernels (dmath_kernels.h).
+using kernel::bits;
+using kernel::DD;
+using kernel::expm1Kernel;
+using kernel::expQ;
+using kernel::fromBits;
+using kernel::kExpOverflow;
+using kernel::kInvLn2;
+using kernel::kLn2Hi;
+using kernel::kLn2Lo;
+using kernel::fastTwoSum;
+using kernel::logDD;
+using kernel::split;
+using kernel::twoProd;
+using kernel::twoSum;
+
 constexpr double kInf = std::numeric_limits<double>::infinity();
 constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
-inline uint64_t bits(double x) { uint64_t u; std::memcpy(&u, &x, sizeof u); return u; }
-inline double fromBits(uint64_t u) { double x; std::memcpy(&x, &u, sizeof x); return x; }
 inline bool isNaN(double x) { return x != x; }
 inline bool isInf(double x) { return x == kInf || x == -kInf; }
 
-// --- error-free transformations (valid without FMA; -ffp-contract=off) ---
-struct DD { double hi, lo; };
-
-inline DD twoSum(double a, double b) {
-  const double s = a + b;
-  const double bb = s - a;
-  const double err = (a - (s - bb)) + (b - bb);
-  return {s, err};
-}
-inline DD fastTwoSum(double a, double b) {  // requires |a| >= |b| or a == 0
-  const double s = a + b;
-  return {s, b - (s - a)};
-}
-inline DD split(double a) {  // Veltkamp split, |a| < 2^995
-  const double c = 134217729.0 * a;  // 2^27 + 1
-  const double hi = c - (c - a);
-  return {hi, a - hi};
-}
-inline DD twoProd(double a, double b) {
-  const double p = a * b;
-  const DD as = split(a), bs = split(b);
-  const double err = ((as.hi * bs.hi - p) + as.hi * bs.lo + as.lo * bs.hi) + as.lo * bs.lo;
-  return {p, err};
-}
-
 // --- constants ---
-constexpr double kLn2Hi = 0x1.62e42feep-1;             // 32 significant bits: k * kLn2Hi exact for |k| < 2^21
-constexpr double kLn2Lo = 0x1.a39ef35793c76p-33;       // ln2 - kLn2Hi
 constexpr double kLn2D = 0x1.62e42fefa39efp-1;         // nearest double to ln2
 constexpr double kLn2DLo = 0x1.abc9e3b39803fp-56;      // ln2 - kLn2D
-constexpr double kInvLn2 = 0x1.71547652b82fep+0;
 constexpr double kInvLn2Lo = 0x1.777d0ffda0d24p-56;
 constexpr double kInvLn10 = 0x1.bcb7b1526e50ep-2;
 constexpr double kInvLn10Lo = 0x1.95355baaafad3p-57;
 constexpr double kLn10D = 0x1.26bb1bbb55516p+1;
 constexpr double kLn10DLo = -0x1.f48ad494ea3e9p-53;
-constexpr double kSqrt2 = 0x1.6a09e667f3bcdp+0;
 constexpr double kPio2Hi = 0x1.921fb54442d18p+0;
 constexpr double kPio2Lo = 0x1.1a62633145c07p-54;
 constexpr double kPio4Hi = 0x1.921fb54442d18p-1;
@@ -73,33 +60,7 @@ constexpr double kPio2C2 = 0x1.0b4611a6p-34;
 constexpr double kPio2C3 = 0x1.3198a2ep-69;
 constexpr double kPio2C4 = 0x1.b839a252049c1p-104;
 
-constexpr double kExpOverflow = 709.782712893383973096;    // ln(DBL_MAX)
 constexpr double kExpUnderflow = -745.1332191019412076;    // below: exp(x) rounds to 0
-
-// --- exp kernel: q(r) = sum_{i=0..13} r^i / (i+1)!, so exp(r) = 1 + r q(r), |r| <= ln2/2 + tiny ---
-inline double expQ(double r) {
-  double q = 1.0 / 87178291200.0;   // 1/14!
-  q = q * r + 1.0 / 6227020800.0;   // 1/13!
-  q = q * r + 1.0 / 479001600.0;    // 1/12!
-  q = q * r + 1.0 / 39916800.0;     // 1/11!
-  q = q * r + 1.0 / 3628800.0;      // 1/10!
-  q = q * r + 1.0 / 362880.0;       // 1/9!
-  q = q * r + 1.0 / 40320.0;        // 1/8!
-  q = q * r + 1.0 / 5040.0;         // 1/7!
-  q = q * r + 1.0 / 720.0;          // 1/6!
-  q = q * r + 1.0 / 120.0;          // 1/5!
-  q = q * r + 1.0 / 24.0;           // 1/4!
-  q = q * r + 1.0 / 6.0;            // 1/3!
-  q = q * r + 0.5;                  // 1/2!
-  q = q * r + 1.0;                  // 1/1!
-  return q;
-}
-
-// exp(rh + rl) - 1 for |rh| <= ~0.35, |rl| << |rh|.
-inline double expm1Kernel(double rh, double rl) {
-  const double e = rh * expQ(rh);
-  return e + rl * (1.0 + e);
-}
 
 // exp(hi + lo) for a double-double argument; handles overflow/underflow.
 double expDD(double hi, double lo) {
@@ -114,46 +75,6 @@ double expDD(double hi, double lo) {
   return ldexp(m, k);
 }
 
-// log(x) as a double-double, x > 0 finite.
-DD logDD(double x) {
-  int e = 0;
-  if (x < 0x1p-1022) {  // subnormal: scale up exactly
-    x *= 0x1p54;
-    e = -54;
-  }
-  uint64_t u = bits(x);
-  e += static_cast<int>((u >> 52) & 0x7ff) - 1023;
-  double m = fromBits((u & 0x000fffffffffffffULL) | 0x3ff0000000000000ULL);  // [1, 2)
-  if (m > kSqrt2) {
-    m *= 0.5;
-    e += 1;
-  }
-  const double f = m - 1.0;                     // exact
-  const DD d = twoSum(2.0, f);                  // 2 + f exactly
-  const double sHi = f / d.hi;
-  const DD p = twoProd(sHi, d.hi);
-  const double res = ((f - p.hi) - p.lo) - sHi * d.lo;
-  const double sLo = res / d.hi;                // s = f / (2 + f) = sHi + sLo
-  // log(m) = 2 atanh(s) = 2s + 2 s^3 T(s^2), T(z) = 1/3 + z/5 + z^2/7 + ...  (|s| <= 0.1716)
-  const double z = sHi * sHi;
-  double t = 1.0 / 27.0;
-  t = t * z + 1.0 / 25.0;
-  t = t * z + 1.0 / 23.0;
-  t = t * z + 1.0 / 21.0;
-  t = t * z + 1.0 / 19.0;
-  t = t * z + 1.0 / 17.0;
-  t = t * z + 1.0 / 15.0;
-  t = t * z + 1.0 / 13.0;
-  t = t * z + 1.0 / 11.0;
-  t = t * z + 1.0 / 9.0;
-  t = t * z + 1.0 / 7.0;
-  t = t * z + 1.0 / 5.0;
-  t = t * z + 1.0 / 3.0;
-  const double ed = static_cast<double>(e);
-  const DD a = twoSum(ed * kLn2Hi, 2.0 * sHi);
-  const double lo = a.lo + (ed * kLn2Lo + (2.0 * sLo + (2.0 * sHi) * z * t));
-  return fastTwoSum(a.hi, lo);
-}
 
 // --- trigonometric kernels on |r| <= pi/4 (+ tiny), argument rh + rl ---
 inline double sinKernel(double r, double rl) {
@@ -249,13 +170,7 @@ double ceil(double x) { return std::ceil(x); }
 double trunc(double x) { return std::trunc(x); }
 double fmod(double x, double y) { return std::fmod(x, y); }
 
-double round(double x) {
-  const double t = std::trunc(x);
-  const double d = x - t;  // exact
-  if (d >= 0.5) return t + 1.0;
-  if (d <= -0.5) return t - 1.0;
-  return t;
-}
+double round(double x) { return kernel::roundHalfAway(x); }
 
 int64_t lround(double x) {
   const double r = round(x);
