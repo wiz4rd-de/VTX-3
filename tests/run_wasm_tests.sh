@@ -32,6 +32,9 @@ emcmake cmake -S "$ROOT" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DVCX3_
 cmake --build "$BUILD" --target vcx3_tests -j "$CPUS"
 
 TESTJS="$BUILD/tests/vcx3_tests.js"
+# The repository root package.json declares "type": "module"; the emcc test bundle is CommonJS, so pin the
+# module type for the build directory (Node uses the nearest package.json).
+printf '{"type":"commonjs"}\n' >"$BUILD/tests/package.json"
 SPEC=("~[native]")
 EXTRA=("$@")
 if [ ${#EXTRA[@]} -gt 0 ] && [[ "${EXTRA[0]}" != -* ]]; then

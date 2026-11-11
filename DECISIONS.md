@@ -86,6 +86,69 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   values; before snapping the offset is added on every update. Spec: R-E1, R-E14.
 - "No tone above tone 96 exists" (AC-E2.2) is checked on the tone set itself: the generator has exactly 97
   outputs and the test interface has no tone index 97. Spec: R-E2.
+- Filter A discretisation (R-E5, §14 latitude): the network's exact transfer function is H(s) = 1 / (1 + b1 s
+  + b2 s^2 + b3 s^3) with b1 = (R1 + R2) C3 + R0 C3 + R0 C1, b2 = R1 R2 C2 C3 (1 + R0/R1) + R0 C1 (R1 + R2) C3,
+  b3 = R0 C1 R1 R2 C2 C3 (R0 = 39 kOhm; the R0/R1 terms are the loading of node a by R1; C2 is bootstrapped
+  by the unity follower). It is discretised at the voice rate by impulse invariance: in prepare() the real pole
+  is found by safeguarded Newton (bracketed, bisection fallback), the cubic is deflated to the remaining pair,
+  the residues give H(z) = T sum r_k / (1 - e^{p_k T} z^-1), realised in parallel form as one real-pole section
+  plus one transposed-direct-form-II biquad (all coefficient maths in `core/organ/a_design.cpp` with explicit
+  complex formulas and dmath only). Why: the filters are third-order low-passes with a Q ~ 2.4-3.2 pole pair
+  (peaks up to +4.8 dB), relative degree 3, so the impulse response starts at 0 and aliasing at 4 f_s is
+  ~1e-3 of the response; plain bilinear fails near 16 kHz on the steep upper filters (-0.61 to -0.83 dB at
+  44.1 kHz host for F6*, F7, F8', F9*, F10) and pre-warping per section only fixes the pole frequencies, not
+  the slope. Measured (AC-E5.1, all 45 buses, every 2^16-FFT bin 20 Hz-16 kHz within 60 dB of the maximum):
+  worst |error| 0.0037 dB at 44.1 kHz, 0.0026 dB at 48 kHz, 0.0002 dB at 96 kHz. Spec: R-E5, §14.
+- Filter B (F8) discretisation (R-E5, §14): the one pole 1 / (1 + s 39k 560p) has its pole matched (z = e^{-T/RC})
+  and one zero placed so that the DC gain is 1 and |H| at Nyquist equals the analog |H(j pi f_voice)|
+  (H = g (1 + beta z^-1) / (1 - a z^-1)). Measured worst |error| 0.091 dB at 44.1 kHz, 0.077 dB at 48 kHz,
+  0.019 dB at 96 kHz (bilinear: 0.20 dB, pre-warped bilinear 0.16 dB, impulse invariance 0.24 dB at 44.1 kHz).
+  Spec: R-E5, §14.
+- Every recursive state of the fixed filters (the real-pole state, both biquad states, the F8 state) and of the
+  summer high-pass adds ctx.denorm on each update. Spec: R-E14.
+- Footage summers (R-E6, §14): per footage u = -R_f x (sum over buses 1..5 of filter_out_b x (1/R_in,b)), then
+  the coupling high-pass s / (s + G/C_c) by the bilinear transform pre-warped at its corner (exact -3 dB at
+  G/C_c; at 10 kHz the deviation from the analog response is < 0.001 dB). Measured (AC-E6.1): gains within
+  0.003 dB of R_f/R_in at 10 kHz, phase -178.6 ... -179.8 deg, corners within 0.3 % of the R-E6 table.
+  Spec: R-E6, §14.
+- Drawbar gains (R-E7, R-E1): g(p) = 10^(-L (8 - p)/20) with dmath::pow10, g(8) = 1 and g(0) = 0 set exactly.
+  A drawbar-law trim change re-targets all drawbar gains of both manuals at the frame boundary and they ramp
+  over 5 ms like a drawbar move (the trim value itself steps, R-E1; drawbar gains always ramp). The ramp runs
+  at the mixer's rate (voice rate: 960 samples at 48 kHz). Spec: R-E1, R-E7, §4.4.
+- Mixes (R-E7): D = g0 P16 + g1 P5 1/3 + ... + g8 P1 accumulated in panel order from the first product; the
+  presets are plain sums of their footages in panel order from the first selected footage, so a preset is
+  bit-identical to D with its footages at 8 (x + 1 * P = x + P and adding 0 * P changes nothing but the sign of
+  an exact zero). All four mixes are computed every sample and M = -0.33 x (gate_D D + gate_I I + gate_II II +
+  gate_III III), in that order. Spec: R-E7, AC-E7.2.
+- Engine A test references (§13 "Analytic response"): `tests/engine/test_a_reference.{h,cpp}` transcribe the
+  R-E2, R-E4, R-E5 and R-E6 values from SPEC.md independently of `harp_table.h`/`constants.h` and compute the
+  network responses by solving the node equations of the filter A network with complex arithmetic at each
+  frequency (not from the engine's polynomial). AC-E5.1 injects one 2^16-sample period of white noise
+  repeatedly at all 45 buses (independent filters) and compares FFT(out)/FFT(in) of the steady-state period
+  after >= 1 s with the analytic response at every bin. Spec: §13.
+- Percussion envelope (R-E8, §14): exact discretisation e <- e x exp(-1/(tau f_voice)) + denorm, with the 128
+  factors (PD 0..127) computed in prepare() (dmath::pow10 for the pot law a = (10^(2x) - 1)/99, dmath::exp).
+  At an any-key trigger e = 1 from the first voice sample of the trigger frame; PD and the switches step at the
+  frame boundary, PV/127 ramps over 5 ms at the voice rate. PERC = ((-0.33 x 5) x PV/127) x e x S_p with the
+  switches as factors 0/1. While never triggered, the R-E14 offset keeps e near 1e-18 instead of 0 (PERC
+  ~1e-33 V). Measured: time to 1/e 0.1034 s, 1.1237 s, 11.103 s at PD 0, 64, 127 (the formula's values, which
+  the spec rounds to 0.103, 1.12, 11.1); AC-E8.2 ratio 5.990. Spec: R-E8, R-E1, R-E14.
+- Key click gate (R-E9): a counter of round(0.004 x f_voice) voice samples (706, 768, 1536 at 44.1, 48, 96 kHz)
+  is loaded at a key-down trigger only if it is 0 at that frame boundary (closed), and counts down one per
+  voice sample; the noise generator advances only on those samples. CLICK = (CLICK_AMP_V x KC/127) x n, the
+  KC ramp at the voice rate. CLICK_AMP_V stays at its start value 0.15 V in this slice: its calibration needs
+  the decimator and overdrive (slice S8); with the pass-through stubs of those stages the calibration test
+  measures 0.297 V p-p. Spec: R-E9, R-E14.
+- AC-E9.1 is split: gate/burst length and the averaged spectrum (third-octave bands of 8 averaged Hann-windowed
+  2^16 FFTs after 1 s; measured within -1.2 ... +1.3 dB) run by default; the output-node level part is its own
+  test tagged `[.calibration]`, hidden from the default run natively and under WASM (Catch2 hidden tag; run it
+  with `vcx3_tests "[calibration]"`) until the calibration slice. Spec: R-E9, §13.
+- AC-E1.4 for KC and U3 is an Engine A test (the click and mixer stages own these ramps): both traced gains
+  reach their target after exactly round(0.005 x 4 f_s) = 960 voice samples at 48 kHz, linear within 1e-12.
+  Spec: R-E1.
+- Engine A determinism (R-E14): `tests/engine/test_a_determinism.cpp` hashes every fixed-filter output,
+  (P) output, both M, PERC, CLICK and X of a Dual render with ramps, crossfades and a law-trim change; the
+  hash is identical natively and under WASM. Spec: R-E14.
 
 ## Engine output stages (decimator, overdrive, tone, rotary, output)
 
