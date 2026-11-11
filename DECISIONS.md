@@ -86,8 +86,143 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   values; before snapping the offset is added on every update. Spec: R-E1, R-E14.
 - "No tone above tone 96 exists" (AC-E2.2) is checked on the tone set itself: the generator has exactly 97
   outputs and the test interface has no tone index 97. Spec: R-E2.
+- Filter A discretisation (R-E5, §14 latitude): the network's exact transfer function is H(s) = 1 / (1 + b1 s
+  + b2 s^2 + b3 s^3) with b1 = (R1 + R2) C3 + R0 C3 + R0 C1, b2 = R1 R2 C2 C3 (1 + R0/R1) + R0 C1 (R1 + R2) C3,
+  b3 = R0 C1 R1 R2 C2 C3 (R0 = 39 kOhm; the R0/R1 terms are the loading of node a by R1; C2 is bootstrapped
+  by the unity follower). It is discretised at the voice rate by impulse invariance: in prepare() the real pole
+  is found by safeguarded Newton (bracketed, bisection fallback), the cubic is deflated to the remaining pair,
+  the residues give H(z) = T sum r_k / (1 - e^{p_k T} z^-1), realised in parallel form as one real-pole section
+  plus one transposed-direct-form-II biquad (all coefficient maths in `core/organ/a_design.cpp` with explicit
+  complex formulas and dmath only). Why: the filters are third-order low-passes with a Q ~ 2.4-3.2 pole pair
+  (peaks up to +4.8 dB), relative degree 3, so the impulse response starts at 0 and aliasing at 4 f_s is
+  ~1e-3 of the response; plain bilinear fails near 16 kHz on the steep upper filters (-0.61 to -0.83 dB at
+  44.1 kHz host for F6*, F7, F8', F9*, F10) and pre-warping per section only fixes the pole frequencies, not
+  the slope. Measured (AC-E5.1, all 45 buses, every 2^16-FFT bin 20 Hz-16 kHz within 60 dB of the maximum):
+  worst |error| 0.0037 dB at 44.1 kHz, 0.0026 dB at 48 kHz, 0.0002 dB at 96 kHz. Spec: R-E5, §14.
+- Filter B (F8) discretisation (R-E5, §14): the one pole 1 / (1 + s 39k 560p) has its pole matched (z = e^{-T/RC})
+  and one zero placed so that the DC gain is 1 and |H| at Nyquist equals the analog |H(j pi f_voice)|
+  (H = g (1 + beta z^-1) / (1 - a z^-1)). Measured worst |error| 0.091 dB at 44.1 kHz, 0.077 dB at 48 kHz,
+  0.019 dB at 96 kHz (bilinear: 0.20 dB, pre-warped bilinear 0.16 dB, impulse invariance 0.24 dB at 44.1 kHz).
+  Spec: R-E5, §14.
+- Every recursive state of the fixed filters (the real-pole state, both biquad states, the F8 state) and of the
+  summer high-pass adds ctx.denorm on each update. Spec: R-E14.
+- Footage summers (R-E6, §14): per footage u = -R_f x (sum over buses 1..5 of filter_out_b x (1/R_in,b)), then
+  the coupling high-pass s / (s + G/C_c) by the bilinear transform pre-warped at its corner (exact -3 dB at
+  G/C_c; at 10 kHz the deviation from the analog response is < 0.001 dB). Measured (AC-E6.1): gains within
+  0.003 dB of R_f/R_in at 10 kHz, phase -178.6 ... -179.8 deg, corners within 0.3 % of the R-E6 table.
+  Spec: R-E6, §14.
+- Drawbar gains (R-E7, R-E1): g(p) = 10^(-L (8 - p)/20) with dmath::pow10, g(8) = 1 and g(0) = 0 set exactly.
+  A drawbar-law trim change re-targets all drawbar gains of both manuals at the frame boundary and they ramp
+  over 5 ms like a drawbar move (the trim value itself steps, R-E1; drawbar gains always ramp). The ramp runs
+  at the mixer's rate (voice rate: 960 samples at 48 kHz). Spec: R-E1, R-E7, §4.4.
+- Mixes (R-E7): D = g0 P16 + g1 P5 1/3 + ... + g8 P1 accumulated in panel order from the first product; the
+  presets are plain sums of their footages in panel order from the first selected footage, so a preset is
+  bit-identical to D with its footages at 8 (x + 1 * P = x + P and adding 0 * P changes nothing but the sign of
+  an exact zero). All four mixes are computed every sample and M = -0.33 x (gate_D D + gate_I I + gate_II II +
+  gate_III III), in that order. Spec: R-E7, AC-E7.2.
+- Engine A test references (§13 "Analytic response"): `tests/engine/test_a_reference.{h,cpp}` transcribe the
+  R-E2, R-E4, R-E5 and R-E6 values from SPEC.md independently of `harp_table.h`/`constants.h` and compute the
+  network responses by solving the node equations of the filter A network with complex arithmetic at each
+  frequency (not from the engine's polynomial). AC-E5.1 injects one 2^16-sample period of white noise
+  repeatedly at all 45 buses (independent filters) and compares FFT(out)/FFT(in) of the steady-state period
+  after >= 1 s with the analytic response at every bin. Spec: §13.
+- Percussion envelope (R-E8, §14): exact discretisation e <- e x exp(-1/(tau f_voice)) + denorm, with the 128
+  factors (PD 0..127) computed in prepare() (dmath::pow10 for the pot law a = (10^(2x) - 1)/99, dmath::exp).
+  At an any-key trigger e = 1 from the first voice sample of the trigger frame; PD and the switches step at the
+  frame boundary, PV/127 ramps over 5 ms at the voice rate. PERC = ((-0.33 x 5) x PV/127) x e x S_p with the
+  switches as factors 0/1. While never triggered, the R-E14 offset keeps e near 1e-18 instead of 0 (PERC
+  ~1e-33 V). Measured: time to 1/e 0.1034 s, 1.1237 s, 11.103 s at PD 0, 64, 127 (the formula's values, which
+  the spec rounds to 0.103, 1.12, 11.1); AC-E8.2 ratio 5.990. Spec: R-E8, R-E1, R-E14.
+- Key click gate (R-E9): a counter of round(0.004 x f_voice) voice samples (706, 768, 1536 at 44.1, 48, 96 kHz)
+  is loaded at a key-down trigger only if it is 0 at that frame boundary (closed), and counts down one per
+  voice sample; the noise generator advances only on those samples. CLICK = (CLICK_AMP_V x KC/127) x n, the
+  KC ramp at the voice rate. CLICK_AMP_V stays at its start value 0.15 V in this slice: its calibration needs
+  the decimator and overdrive (slice S8); with the pass-through stubs of those stages the calibration test
+  measures 0.297 V p-p. Spec: R-E9, R-E14.
+- AC-E9.1 is split: gate/burst length and the averaged spectrum (third-octave bands of 8 averaged Hann-windowed
+  2^16 FFTs after 1 s; measured within -1.2 ... +1.3 dB) run by default; the output-node level part is its own
+  test tagged `[.calibration]`, hidden from the default run natively and under WASM (Catch2 hidden tag; run it
+  with `vcx3_tests "[calibration]"`) until the calibration slice. Spec: R-E9, §13.
+- AC-E1.4 for KC and U3 is an Engine A test (the click and mixer stages own these ramps): both traced gains
+  reach their target after exactly round(0.005 x 4 f_s) = 960 voice samples at 48 kHz, linear within 1e-12.
+  Spec: R-E1.
+- Engine A determinism (R-E14): `tests/engine/test_a_determinism.cpp` hashes every fixed-filter output,
+  (P) output, both M, PERC, CLICK and X of a Dual render with ramps, crossfades and a law-trim change; the
+  hash is identical natively and under WASM. Spec: R-E14.
 
 ## Engine output stages (decimator, overdrive, tone, rotary, output)
+
+- Decimator design (R-E1, §14 latitude): one linear-phase FIR at the voice rate, a Kaiser-windowed
+  quarter-band low-pass (ideal response sin(pi k/4)/(pi k), every 4th tap exactly 0) with its cutoff at f_s/2, the
+  midpoint of f_pass and f_s - f_pass, designed in `prepare()` with dmath only (Bessel I0 by its power series,
+  sin(pi k/4) exact). Design stop band 100 dB (10 dB beyond R-E1); the length is Kaiser's estimate rounded up
+  to N = 8 D + 1, so the group delay is exactly D host samples (host sample i is the FIR output at voice sample
+  4 i) and `latencySamples()` = D. N / D: 281 / 35 at 44.1 kHz (and every rate below), 161 / 20 at 48 kHz,
+  49 / 6 at 88.2 and 96 kHz, 41 / 5 at 176.4 and 192 kHz. Measured through the instrument at 44.1,
+  48, 88.2, 96, 176.4, 192 kHz and every 3.7 kHz in between: passband deviation <= 0.0002 dB (limit 0.1 dB),
+  stop band <= -99.5 dB (limit -90 dB). The dot product uses four partial sums in a fixed order. Spec: R-E1,
+  §14.
+- Overdrive solver (R-E10, §14 latitude): Newton's method per voice sample, no extra oversampling. With
+  u = v_d / (n V_T) the R-E10 equations reduce to n V_T u + 2 I_s (R_p + 1 MOhm) sinh(u) = (1 MOhm / R_i) |X|;
+  the left side is increasing and convex, Newton starts from the smaller of two upper bounds
+  (s / (n V_T + 2 I_s (R_p + 1 MOhm)), and L = asinh(s / (2 I_s (R_p + 1 MOhm))) improved by one Newton step
+  that needs no exponential because sinh(L) and cosh(L) are known) and decreases monotonically onto the root
+  (stop after a step <= 1e-8 u; quadratic convergence leaves rounding-level error; about 3 steps of one expm1
+  each); then |Y| = rho s + (1 - rho) n V_T u with
+  rho = R_p / (R_p + 1 MOhm), sign opposite to X, hard clip +-4.5 V. The start depends only on (X, R_p), so
+  the stage is a pure function of its input and R_p (no history, bit-identical regardless of block split).
+  X = 0 gives 0 without solving. R_p ramps (shared `LinearRamp`, round(0.005 x 4 f_s) voice samples). Measured:
+  transfer curve within 5e-15 relative of an independent Newton solution; aliases after decimation (OD 127,
+  1 kHz, 0.5 V) -94 dB at 48 kHz and -105 dB at 44.1 kHz (limit -60 dB): the diode curve's harmonics fall below
+  -100 dB above the 50th, so 4 f_s needs no further oversampling. Spec: R-E10, AC-E10.1, AC-E10.2, §14.
+- AC-E10.2 is also run at 44.1 kHz: at the test-registration rate of 48 kHz the voice rate is a multiple of
+  1 kHz, so every alias of a 1 kHz harmonic lands on a harmonic and cannot be seen; at 44.1 kHz the aliases fall
+  between the harmonics. Spec: AC-E10.2, §13 preamble.
+- Tone control (R-E10): direct form I first-order sections, bass then treble. During a BA/TR ramp the shelf
+  coefficients are recomputed on every voice sample from the ramped dB value (§14 coefficient-update
+  granularity); the pre-warping term tan(w_m T/2) is fixed per rate. A shelf at exactly 0 dB that is not ramping
+  is bypassed (output = input bit for bit) once its state has settled (|x1 - y1| <= 1e-12 V; at `reset()`
+  immediately); while bypassed its state tracks the input, so leaving the bypass starts from the state of a
+  unity filter. This realises "at 64 each shelf is exactly unity (bypassed)" without a step at the end of a
+  ramp to 64. Measured at 96 kHz: flat 0 dB at 64; within 0.0055 dB of the analytic shelves at 0 / 127
+  (limit 0.3 dB). Spec: R-E10, AC-E10.3, §14.
+- Output stage (R-E12): node = out x (v x e^2) with the smoothed v = volume/127 and e = expression/127 (both
+  `LinearRamp`, round(0.005 f_s) host samples); engine output = clamp(node x 0.5, -1, 1) in double, then
+  converted to float. Spec: R-E12.
+- Engine B stages add the frame's anti-denormal offset (`ctx.denorm`) to every recursive state update; the FIR
+  decimator, the overdrive and the output stage are not recursive. Spec: R-E14.
+- BBD model (R-E11, §14 latitude): a fractional delay line read with 4-point (cubic) Lagrange interpolation at
+  d x f_s samples, d = 256 / (f_c (1 + m x depth x tri)) evaluated per host sample (write first, then read).
+  The left and right delay lines of a rotor are fed the same signal (the shared input filters), so they are one
+  buffer with two read taps (identical to two lines). Buffers are sized in `prepare()` for the longest delay
+  (tri = -1 at 200 % depth: 8.05 ms); reads are clamped to that length. No noise, distortion or clock bleed.
+  Measured with impulse trains: every delay within 0.002 ms of the formula (limit 0.05 ms) at depth 0, 100 and
+  200 %. Spec: R-E11, AC-E11.2, §14.
+- Rotary filters (R-E11, §14 latitude): bilinear transform pre-warped at each section's f0 / fc (2-pole
+  low-passes in the standard w0^2 / (s^2 + s w0/Q + w0^2) form, the 1-pole high-pass s / (s + wc)), direct
+  form I in double. Largest deviation from the analytic cascades over the AC-E11.3 bands: wet_low 0.11 dB,
+  wet_high 0.98 dB at 48 kHz (1.27 dB at 44.1 kHz, 0.23 dB at 96 kHz; limit 1.5 dB) - the bilinear
+  compression of the three low-passes near 4.5 kHz towards 6 kHz. Spec: R-E11, AC-E11.3, §14.
+- Rotor LFO and rates (R-E11): per host sample n the 1-pole rate state is advanced first (shared `OnePole`,
+  exact discretisation, snapping within 1e-6 Hz), tri is taken from phi_n, then phi_{n+1} = phi_n + v_n / f_s
+  (wrapped by one subtraction). The phase, rate and delay traces report the values used at sample n. RF sets
+  the rate targets at the frame boundary; the slow-rate trims change the SLOW targets there (the rate then
+  follows with its time constant); depth and AM trims and the Mono/Stereo setting step at the frame boundary.
+  Spec: R-E11, R-E1.
+- ROTARY ON (R-E11): `out = (1 - r) in + r rot` per channel, computed as `in` exactly while r = 0 (settled
+  off) so both channels carry the input bit for bit; Mono copies the left result to the right channel, while
+  the right paths (wet_low / wet_high channel 1 at the probes) keep running. Spec: R-E11, AC-E11.5, AC-E11.6.
+- Engine B test methods (§13 "analytic response"): transfer functions (AC-E10.3, AC-E11.3) use one period of
+  white noise repeated past the 1 s pre-roll and the ratio of the 2^16-point FFTs of one output and input period
+  (exact for an LTI path in steady state). BBD delays (AC-E11.2, AC-E11.6) are the energy centroid of each
+  impulse's wet response minus the energy centroid of the path's analytic filters, computed in the test as
+  int tau_g |H|^2 / int |H|^2. The AM envelope (AC-E11.4, AC-E11.6) is taken from the half-cycle peaks of the
+  2 kHz carrier (parabolic interpolation): Hilbert or I/Q estimators are biased by the Doppler shift of the
+  moving delay; the true envelope at AM 0 varies by 0.6 % (the post filters seen at 2 kHz +- 2 %). Spec: §13.
+- Measured cost of the Engine B stages alone (overdrive at OD 127 on a 2 V signal, tone at BA 80 / TR 50,
+  decimator, rotary on FAST Stereo, output; 48 kHz; no bench harness exists yet, so measured with a temporary
+  stage loop on an Apple M4 Max): 2.2 % of real time natively (overdrive 1.8 %, decimator 0.19 %,
+  rotary 0.12 %, tone 0.10 %, output 0.01 %), 2.5 % under WASM (Node 24). Spec: §9.1.
 
 ## Panel model, MIDI, text, files, state
 
@@ -140,6 +275,85 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   desktop and the AudioWorklet port on the web; raw intents in, values + display strings out; the snapshot is
   produced from the core's snapshot event burst so it is ordered with every other change. Spec: §9.4, R-P3,
   R-S3, §14.
+- CONFLICT: the rotary speed button. §5.2 (a rule table) names it the "SLOW/FAST button"; the R-P3 example shows
+  `SPEED: FAST`. Rule over example (KICKOFF), and the legend of a button is its printed text (§2): the core's
+  button strings are `SLOW/FAST: SLOW` / `SLOW/FAST: FAST`. Host value strings of `rot_fast` stay the Choice names
+  `SLOW` / `FAST` (R-P3). Spec: §2, §5.2, R-P3.
+- Other button strings: `4': on|off`, `2 2/3': on|off` (the printed 4′ / 2⅔′ in the ASCII form of the host names),
+  `ROTARY ON: on|off`; selector buttons `<choice>: selected` / `<choice>: off`; the `display` of `u_sel`/`l_sel`
+  is the selected choice name. Spec: R-P3, §12.
+- R-P3 numbers are exact where the formula is rational: knob v = round(100 v / 127) tenths, Tune
+  round((v − 64) × 125 / 16) tenths, drawbar dB = −law × (8 − p) tenths, OD round(1000 (127 − OD) / 127) kΩ,
+  BA/TR round(120 d / 63) tenths, all in integers with §2 rounding. Volume-type dB (20 log10(v/127)) and the
+  percussion τ use `dmath::gainToDb` / `dmath::pow10`, so every build formats identically. τ shows in ms when it
+  rounds to under 1000 ms, else in s (no PD value is near 1 s: PD 60 = 971 ms, PD 61 = 1.01 s). Spec: R-P3, R-E14.
+- Typed entry (R-U1, §5.5, §4.6 host text): a number is optional blanks, an optional sign and decimal digits with
+  an optional point (`7.9`, `.5`, `+10.`; no exponent, no unit); the commit value is computed exactly on the typed
+  decimal (digits after the ninth decimal place are ignored; magnitudes ≥ 10^6 saturate, then clamp). Trims are
+  typed in their "Shown as" unit without the unit (`1.50`), rounded to the step, then clamped. Host text entry
+  also accepts `ON`/`OFF` and the choice names (any case) or a number for Bool/Choice parameters. Settings have no
+  typed entry. Spec: R-U1, §5.5, §4.6.
+- Name decoding (§4.3): strict UTF-8 (RFC 3629: overlong forms, surrogates and code points above U+10FFFF are
+  invalid). At an invalid sequence its first byte counts as one character and decoding resumes at the next byte,
+  so every byte of an invalid sequence is one `?`. JSON `\u` escapes of lone surrogates decode to U+FFFD (one
+  `?`). Spec: §4.3.
+- File-name notices (§5.4): the directory is removed (after the last `/` or `\`); a name of more than 40
+  characters becomes its first 20 characters, `…`, its last 19 (40 characters). Characters are counted as in
+  §4.3. Spec: §5.4.
+- JSON: an in-repo strict RFC 8259 reader/writer (`core/panel/json.{h,cpp}`, no third-party code). Duplicate keys
+  are rejected in every object, including the values of unknown keys; nesting deeper than 64 levels is malformed (a
+  stack bound; VCX3 files need 3); the whole file must be valid UTF-8; an integer is a number token without `.`,
+  `e`, `E` (`-0` reads as 0; huge tokens saturate and fail the range check). A `"vcx3"` key inside a bank's
+  registration is an unknown key (ignored). The file type comes from the extension of the base name. Spec: §4.5,
+  §14.
+- Export names: the reserved-name check compares the whole replaced name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`,
+  `LPT1`–`LPT9`, any case); `COM0` is not reserved. Spec: §4.5.
+- State blob (`docs/STATE.md`): magic, u16 version, a u32 prefix length (2827, the size of the version-1 fields),
+  the fields, CRC32. Later versions keep the prefix length and append after the prefix. A version-1 blob must end
+  exactly after prefix + CRC (extra bytes are corrupt). Out-of-range values read as INIT/default; a name length
+  above 12 reads as `INIT`; stored names are normalised; an EDITED byte other than 0/1 reads as CLEAN; a slot
+  outside 1–64 as 1. Spec: §4.7, R-D1.
+- The default bank is parsed once, on first use, from the embedded `banks/vcx3-default.vcx3bank` (the Instrument
+  constructor makes that call); later calls (e.g. `ResetState` on the audio thread) never allocate. A build without
+  the file gets an all-INIT bank. Spec: §15.3, R-E14.
+- Default bank programming (§15.3; sound quality not gated; every slot has upper 8′ or a preset so key 25 sounds):
+  2 JAZZ upper 888000000, perc 2⅔′ fast decay (PD 30), click 50, rotary on slow. 3 GOSPEL 888800008, click 70,
+  OD 24, bass/treble +, rotary on fast. 4 ROCK 888800000, OD 90, click 60, bass/treble boost, rotary on slow.
+  5 BALLAD 008740000, soft click 15, treble cut, rotary on slow. 6 PERC 008000000 with both percussion switches,
+  PV 120, PD 24, rotary off. 7 FULL all nine at 8 with selector III (lower II), OD 40, rotary on fast.
+  8 FLUTES 008604000, click 10, treble cut, rotary on slow. 9 REGGAE 608800004, perc 4′ very short (PD 10),
+  click 80, bass cut, treble boost, rotary off. Lower manuals carry a matching accompaniment registration.
+  Sources: `banks/default/NN-name.json` (each a loadable `.vcx3`); slots without a file are INIT. Spec: §15.3, §14.
+- Slot events: `SlotName` is emitted when a slot's name or registration changes (one per changed slot, also for
+  host program names) and carries the 30 fields in `text[16, 46)`, so the bridge mirrors the bank exactly for
+  exports; `RequestSnapshot.value` is a token echoed by `SnapshotBegin` / `SnapshotEnd`. A STORE of unchanged
+  content emits no `SlotName` (still CLEAN and the notice). Spec: R-S1, §4.6, §14.
+- Every slot selection (◀ ▶, manager, MIDI program change, host program) reports its field changes with source
+  `Slot`, so the plugin reports them to the host (R-S3); `EditedChanged` carries the cause as its source. A
+  `.vcx3` load always sets EDITED, even with identical content (R-P2 "loading a .vcx3 file"). A bank load or row
+  copy over the current slot leaves the panel state and EDITED as they are (F-5). Spec: F-3, F-5, R-P2, R-S3.
+- R-M1 controllers: CCs on any accepted channel (including the Dual lower channel) use the same table; only
+  CC120/CC123 use the routed manual, released at the frame boundary at which the message is applied. CC64 and CC1
+  are registration changes (EDITED). Messages on no accepted channel (also CC64) are ignored and leave the CC64
+  last value alone. Spec: R-M1, R-S2.
+- Bridge (`core/panel/bridge.cpp`, ARCHITECTURE §12): messages queued by `handleEvent` go out on `flush()` (one
+  per poll tick) as one message or one batch; an export waits for a snapshot round trip so it includes every
+  earlier UI command; on the web the bridge itself sends `download` (`BridgeHost::saveFile` is desktop only);
+  `sendToUi` takes a `std::string_view` (allocation-free event path); a notice raised while no UI is connected is
+  kept (latest only) and sent inside the next `snapshot`; notice and status texts are cut at 2048 bytes; `set`
+  needs a JSON integer; the file notices (`Loaded`, `Bank loaded from`, `Not a VCX3 file`, `Could not read`)
+  come from the bridge, which parses imports. Spec: §5.3, §5.4, R-S3, §14.
+- `{"t":"file_read_error","name":…}` (UI → core, added on the orchestrator's request): the browser could not read
+  a picked or dropped file; the core raises "Could not read ‹file name›" with the §5.4 shortening, so no notice
+  text is formatted in the UI. Desktop code calls `Bridge::fileReadError`. Spec: §5.4, R-P3 ("one set of
+  functions in the core").
+- AC-S1.1's plugin-side host path is left as a hook: `tests/panel/test_p_sync_hook.h` defines the seed-1 field
+  values, the expected state blob and the expected event counts for the S10 processor test; the core part (Host
+  commands through `postFromAudio`) is tested in `test_p_sync.cpp`. AC-D6.1 passes with the current engine
+  (stubbed stages included), so it carries no `[needs-engine]` tag. Spec: §13.4, §13.3.
+- Foundation edit: `tests/run_wasm_tests.sh` writes `build-wasm/package.json` = `{"type":"commonjs"}` after the
+  build, because the root `package.json` (UI slice) declares `"type": "module"`, which made Node load the emitted
+  CommonJS test runner as an ES module. Spec: §13.
 
 ## UI
 

@@ -1,0 +1,18 @@
+{
+  "vcx3": 1,
+  "name": "JAZZ",
+  "upper": [8, 8, 8, 0, 0, 0, 0, 0, 0],
+  "upper_sel": 0,
+  "lower": [0, 0, 8, 4, 0, 0, 0, 0, 0],
+  "lower_sel": 0,
+  "perc_4": 0,
+  "perc_223": 1,
+  "perc_vol": 100,
+  "perc_decay": 30,
+  "click": 50,
+  "overdrive": 0,
+  "bass": 64,
+  "treble": 60,
+  "rotary_on": 1,
+  "rotary_fast": 0
+}

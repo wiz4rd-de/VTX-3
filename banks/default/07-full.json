@@ -1,0 +1,18 @@
+{
+  "vcx3": 1,
+  "name": "FULL",
+  "upper": [8, 8, 8, 8, 8, 8, 8, 8, 8],
+  "upper_sel": 3,
+  "lower": [8, 0, 8, 8, 0, 8, 0, 0, 8],
+  "lower_sel": 2,
+  "perc_4": 0,
+  "perc_223": 0,
+  "perc_vol": 100,
+  "perc_decay": 40,
+  "click": 60,
+  "overdrive": 40,
+  "bass": 68,
+  "treble": 66,
+  "rotary_on": 1,
+  "rotary_fast": 1
+}
