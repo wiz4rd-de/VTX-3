@@ -12,14 +12,18 @@ constexpr double kInputRatio = kOdFeedbackOhm / kOdInputOhm;   // 1 MOhm / R_i
 
 double targetRp(int od) { return kOdPotOhm * (1.0 - static_cast<double>(od) / 127.0); }
 
-// Solves n V_T u + a sinh(u) = s for u >= 0, given s >= 0 and a > 0. The left side is increasing and
-// convex for u >= 0, so Newton's method started above the root decreases monotonically onto it. Both
-// starting values are upper bounds: s / (n V_T + a) because sinh(u) >= u, and asinh(s / a) because
-// n V_T u >= 0; the smaller one is used.
+// Solves g(u) = n V_T u + a sinh(u) - s = 0 for u >= 0, given s > 0 and a > 0. g is increasing and convex
+// for u >= 0, so every Newton step taken from above the root stays above it and decreases monotonically.
+// Starting points (both upper bounds): L = asinh(s / a) (g(L) = n V_T L >= 0), improved by one Newton step
+// that needs no exponential because sinh(L) = s / a and cosh(L) = sqrt(1 + (s / a)^2); and s / (n V_T + a)
+// (sinh(u) >= u). The smaller one is used. Convergence is quadratic, so after a step below 1e-8 u the
+// remaining error is at rounding level.
 double solveDiode(double s, double a) {
-  double u = s / (kNVt + a);
-  const double ub = dmath::asinh(s / a);
-  if (ub < u) u = ub;
+  const double z = s / a;
+  const double l = dmath::asinh(z);
+  double u = l - kNVt * l / (kNVt + a * dmath::sqrt(1.0 + z * z));
+  const double ulin = s / (kNVt + a);
+  if (ulin < u) u = ulin;
   for (int it = 0; it < 64; ++it) {
     const double em = dmath::expm1(u);
     const double e = em + 1.0;
@@ -28,7 +32,7 @@ double solveDiode(double s, double a) {
     const double g = kNVt * u + a * sh - s;
     const double du = g / (kNVt + a * ch);
     u -= du;
-    if (du <= 1e-13 * u) break;
+    if (du <= 1e-8 * u) break;
   }
   return u;
 }

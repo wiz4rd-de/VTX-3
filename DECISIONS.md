@@ -102,8 +102,10 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
 - Overdrive solver (R-E10, §14 latitude): Newton's method per voice sample, no extra oversampling. With
   u = v_d / (n V_T) the R-E10 equations reduce to n V_T u + 2 I_s (R_p + 1 MOhm) sinh(u) = (1 MOhm / R_i) |X|;
   the left side is increasing and convex, Newton starts from the smaller of two upper bounds
-  (s / (n V_T + 2 I_s (R_p + 1 MOhm)) and asinh(s / (2 I_s (R_p + 1 MOhm)))) and decreases monotonically onto
-  the root (stop at a step <= 1e-13 u, typically 3-5 steps); then |Y| = rho s + (1 - rho) n V_T u with
+  (s / (n V_T + 2 I_s (R_p + 1 MOhm)), and L = asinh(s / (2 I_s (R_p + 1 MOhm))) improved by one Newton step
+  that needs no exponential because sinh(L) and cosh(L) are known) and decreases monotonically onto the root
+  (stop after a step <= 1e-8 u; quadratic convergence leaves rounding-level error; about 3 steps of one expm1
+  each); then |Y| = rho s + (1 - rho) n V_T u with
   rho = R_p / (R_p + 1 MOhm), sign opposite to X, hard clip +-4.5 V. The start depends only on (X, R_p), so
   the stage is a pure function of its input and R_p (no history, bit-identical regardless of block split).
   X = 0 gives 0 without solving. R_p ramps (shared `LinearRamp`, round(0.005 x 4 f_s) voice samples). Measured:
@@ -126,6 +128,38 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   converted to float. Spec: R-E12.
 - Engine B stages add the frame's anti-denormal offset (`ctx.denorm`) to every recursive state update; the FIR
   decimator, the overdrive and the output stage are not recursive. Spec: R-E14.
+- BBD model (R-E11, §14 latitude): a fractional delay line read with 4-point (cubic) Lagrange interpolation at
+  d x f_s samples, d = 256 / (f_c (1 + m x depth x tri)) evaluated per host sample (write first, then read).
+  The left and right delay lines of a rotor are fed the same signal (the shared input filters), so they are one
+  buffer with two read taps (identical to two lines). Buffers are sized in `prepare()` for the longest delay
+  (tri = -1 at 200 % depth: 8.05 ms); reads are clamped to that length. No noise, distortion or clock bleed.
+  Measured with impulse trains: every delay within 0.002 ms of the formula (limit 0.05 ms) at depth 0, 100 and
+  200 %. Spec: R-E11, AC-E11.2, §14.
+- Rotary filters (R-E11, §14 latitude): bilinear transform pre-warped at each section's f0 / fc (2-pole
+  low-passes in the standard w0^2 / (s^2 + s w0/Q + w0^2) form, the 1-pole high-pass s / (s + wc)), direct
+  form I in double. Largest deviation from the analytic cascades over the AC-E11.3 bands: wet_low 0.11 dB,
+  wet_high 0.98 dB at 48 kHz (1.27 dB at 44.1 kHz, 0.23 dB at 96 kHz; limit 1.5 dB) - the bilinear
+  compression of the three low-passes near 4.5 kHz towards 6 kHz. Spec: R-E11, AC-E11.3, §14.
+- Rotor LFO and rates (R-E11): per host sample n the 1-pole rate state is advanced first (shared `OnePole`,
+  exact discretisation, snapping within 1e-6 Hz), tri is taken from phi_n, then phi_{n+1} = phi_n + v_n / f_s
+  (wrapped by one subtraction). The phase, rate and delay traces report the values used at sample n. RF sets
+  the rate targets at the frame boundary; the slow-rate trims change the SLOW targets there (the rate then
+  follows with its time constant); depth and AM trims and the Mono/Stereo setting step at the frame boundary.
+  Spec: R-E11, R-E1.
+- ROTARY ON (R-E11): `out = (1 - r) in + r rot` per channel, computed as `in` exactly while r = 0 (settled
+  off) so both channels carry the input bit for bit; Mono copies the left result to the right channel, while
+  the right paths (wet_low / wet_high channel 1 at the probes) keep running. Spec: R-E11, AC-E11.5, AC-E11.6.
+- Engine B test methods (§13 "analytic response"): transfer functions (AC-E10.3, AC-E11.3) use one period of
+  white noise repeated past the 1 s pre-roll and the ratio of the 2^16-point FFTs of one output and input period
+  (exact for an LTI path in steady state). BBD delays (AC-E11.2, AC-E11.6) are the energy centroid of each
+  impulse's wet response minus the energy centroid of the path's analytic filters, computed in the test as
+  int tau_g |H|^2 / int |H|^2. The AM envelope (AC-E11.4, AC-E11.6) is taken from the half-cycle peaks of the
+  2 kHz carrier (parabolic interpolation): Hilbert or I/Q estimators are biased by the Doppler shift of the
+  moving delay; the true envelope at AM 0 varies by 0.6 % (the post filters seen at 2 kHz +- 2 %). Spec: §13.
+- Measured cost of the Engine B stages alone (overdrive at OD 127 on a 2 V signal, tone at BA 80 / TR 50,
+  decimator, rotary on FAST Stereo, output; 48 kHz; no bench harness exists yet, so measured with a temporary
+  stage loop on an Apple M4 Max): 2.2 % of real time natively (overdrive 1.8 %, decimator 0.19 %,
+  rotary 0.12 %, tone 0.10 %, output 0.01 %), 2.5 % under WASM (Node 24). Spec: §9.1.
 
 ## Panel model, MIDI, text, files, state
 

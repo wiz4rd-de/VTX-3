@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <vector>
 
 #include "common/dsp.h"
@@ -116,4 +117,40 @@ TEST_CASE("R-E1 ramps of R_p, bass/treble dB, volume and expression are linear a
   CHECK(ta.value(Point::OverdriveRp) == 0.0);
   CHECK(ta.value(Point::BassDb) == -12.0);
   CHECK(ta.value(Point::TrebleDb) == 12.0);
+}
+
+TEST_CASE("R-E14 prepare() restarts every Engine B stage: the render equals a new instance's", "[engine][output]") {
+  const double fs = 48000.0;
+  const std::initializer_list<ParamValue> params = {{Param::OD, 100}, {Param::BA, 90}, {Param::TR, 30},
+                                                    {Param::RO, 1},   {Param::RF, 1},  {Param::RotaryOutput, 1},
+                                                    {Param::Volume, 100}};
+  const std::size_t n = 24000;
+  const std::vector<double> x = whiteNoise(1.5, 4 * n, 99u);
+  auto a = makeTestInstrument(fs, params);
+  TestAccess ta(*a);
+  ta.inject(Point::MixerX, 0, x);
+  const Stereo first = render(*a, static_cast<int64_t>(n), 64);
+  // A ramp in flight and a moving rotor when prepare() is called again.
+  ta.postAt(Command::setParam(Param::BA, 10, Source::Test), ta.hostPosition());
+  ta.postAt(Command::setParam(Param::RF, 0, Source::Test), ta.hostPosition());
+  render(*a, 300, 64);
+  CHECK(ta.value(Point::RotorPhase, 0) > 0.0);
+  a->prepare(fs, 512);
+  CHECK(ta.value(Point::RotorPhase, 0) == 0.0);
+  CHECK(ta.value(Point::RotorPhase, 1) == 0.0);
+  ta.clearInjections();
+  ta.inject(Point::MixerX, 0, x);
+  const Stereo again = render(*a, static_cast<int64_t>(n), 64);
+  auto b = makeTestInstrument(fs, params);
+  TestAccess tb(*b);
+  tb.postAt(Command::setParam(Param::BA, 10, Source::Test), 0);
+  tb.postAt(Command::setParam(Param::RF, 0, Source::Test), 0);
+  b->prepare(fs, 512);
+  tb.inject(Point::MixerX, 0, x);
+  const Stereo fresh = render(*b, static_cast<int64_t>(n), 64);
+  CHECK(std::memcmp(again.L.data(), fresh.L.data(), n * sizeof(float)) == 0);
+  CHECK(std::memcmp(again.R.data(), fresh.R.data(), n * sizeof(float)) == 0);
+  double energy = 0.0;
+  for (float v : first.L) energy += static_cast<double>(v) * v;
+  CHECK(energy > 0.0);
 }
