@@ -119,13 +119,14 @@ constexpr double kPercTauAtPd127 = 11.1;            // (C from D) R-E8
 // ---------------------------------------------------------------------------------------------------------
 // R-E9 Key click
 constexpr double kClickGateSeconds = 0.004;         // (R) R-E9: 4 ms burst
-// (D) R-E9: CLICK_AMP_V. RETUNED (precedence rule): 0.15 V -> 0.271 V. Reason: with 0.15 V the mean
-// peak-to-peak of the first 200 bursts at the output node (KC 127, OD 0, tone flat, rotary off, volume 127,
-// 48 kHz) measured 0.355 V against the (R) target 0.60 V +-0.02 V: the overdrive stage (small-signal gain
-// -1.818, compressing above it) and the decimator's band limit change the burst's peak-to-peak. 0.271 V is
-// the smallest change that passes at 0.001 V resolution (KICKOFF / preface): it measures 0.580046 V, 0.270 V
-// measures 0.578285 V (AC-E9.1). An earlier band-centre value, 0.282 V (0.59934 V), was superseded.
-constexpr double kClickAmpV = 0.271;
+// (D) R-E9: CLICK_AMP_V. RETUNED (precedence rule): 0.15 V -> 0.271 V -> 0.206 V. Reason: AC-E9.1 measures
+// the mean peak-to-peak of the first 200 bursts at the output node (KC 127, OD 0, tone flat, rotary off,
+// volume 127, 48 kHz) against the (R) target 0.60 V +-0.02 V. With 0.15 V it measured 0.355 V (the old
+// overdrive at OD 0 had gain -1.818 and compressed; the decimator's band limit also changes the peak-to-peak);
+// 0.271 V, the smallest change that passed (0.580046 V), followed. The overdrive pot law change of 2026-11-30
+// (R-E10: OD 0 is linear, gain -2) raised 0.271 V to 0.81197 V; 0.206 V is the smallest change from 0.271 V
+// that passes at 0.001 V resolution (KICKOFF / preface): it measures 0.617217 V, 0.207 V measures 0.620213 V.
+constexpr double kClickAmpV = 0.206;
 constexpr double kClickTargetPpV = 0.60;            // (R target) R-E9: mean p-p of the first 200 bursts
 constexpr uint32_t kClickSeed = 0x56435833u;        // (D) R-E14: xorshift32 seed at prepare()
 
@@ -133,7 +134,7 @@ constexpr uint32_t kClickSeed = 0x56435833u;        // (D) R-E14: xorshift32 see
 // R-E10 Overdrive and tone control
 constexpr double kOdInputOhm = 500e3;               // (S) R-E10: R_i
 constexpr double kOdFeedbackOhm = 1e6;              // (S) R-E10
-constexpr double kOdPotOhm = 1e6;                   // (S) R-E10: 1 MOhm B pot, R_p = 1 MOhm x (1 - OD/127)
+constexpr double kOdPotOhm = 1e6;                   // (S) R-E10: 1 MOhm B pot, a divider Y -> ground; R_p (Y to wiper) = 1 MOhm x (1 - OD/127)
 constexpr double kOdDiodeIs = 2.52e-9;              // (D) R-E10: I_s
 constexpr double kOdDiodeN = 1.752;                 // (D) R-E10: n
 constexpr double kOdThermalV = 25.85e-3;            // (D) R-E10: V_T

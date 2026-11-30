@@ -1,6 +1,6 @@
 # VCX3 — Product Spec
 
-Nov 11, 2026 · Marco Funk · v1.2 (ambiguity-reviewed; every change from v1.1 is listed in `VCX3-REVIEW.md`)
+Nov 11, 2026 · Marco Funk · v1.2 (ambiguity-reviewed; every change from v1.1 is listed in `VCX3-REVIEW.md`) · v1.3 Nov 30, 2026: R-E10 overdrive pot law, OD 0 is linear (`DECISIONS.md`, "Owner changes")
 
 This is the single source of truth for building VCX3. Sections 1–13 and 15 are decided. §14 lists what is deliberately left to the implementer. Anything this spec does not cover is handled by the rule in KICKOFF.md: choose the simplest behaviour consistent with the overview, glossary and existing rules — the one that adds no new state, setting or UI — record it in `DECISIONS.md`, and continue.
 
@@ -462,12 +462,12 @@ The 10 µF output capacitors into the 10 kΩ drawbars (1.6 Hz) are not modelled 
 
 **R-E10 Overdrive and tone control.**
 
-- **Overdrive stage** (S: parts; D: topology): an inverting stage with input resistor R_i = 500 kΩ and a feedback network of 1 MΩ in parallel with a branch made of the pot resistance R_p in series with two anti-parallel diodes. `R_p = 1 MΩ × (1 − OD/127)`. For input X the output Y solves
+- **Overdrive stage** (S: parts; D: topology): an inverting stage with input resistor R_i = 500 kΩ and a feedback network of 1 MΩ in parallel with two anti-parallel diodes. The diodes are fed from the wiper of the 1 MΩ B pot, which is wired as a voltage divider from the stage output Y to ground. `R_p = 1 MΩ × (1 − OD/127)` is the resistance between Y and the wiper and `α = 1 − R_p / 1 MΩ` (= OD/127) the wiper position, so the wiper is a source α Y behind α R_p. For input X the output Y solves
 
-  `X / R_i = −( Y / 1 MΩ + i_d )`, `Y = i_d × R_p + v_d`, `i_d = 2 × I_s × sinh( v_d / (n × V_T) )`
+  `X / R_i = −( Y / 1 MΩ + i_d )`, `α Y = i_d × α R_p + v_d`, `i_d = 2 × I_s × sinh( v_d / (n × V_T) )`
 
-  with I_s = 2.52 nA, n = 1.752, V_T = 25.85 mV (D). The stage is memoryless. Its output is then hard-clipped to ± 4.5 V (D: op-amp swing on the 12 V supply).
-- **Small-signal gain** (C from D): as X → 0 the diodes act as r_d = n V_T / (2 I_s) ≈ 8.99 MΩ, so the gain is `−(1 MΩ ∥ (R_p + r_d)) / R_i`: −1.818 at OD 0, −1.809 at OD 64, −1.800 at OD 127. The stage never has a gain of exactly −2.
+  with I_s = 2.52 nA, n = 1.752, V_T = 25.85 mV (D). At OD 0 (α = 0) no current flows through the diodes: Y = −2 X exactly, a clean stage. At OD 127 (R_p = 0) the diodes sit directly across the 1 MΩ. The stage is memoryless. Its output is then hard-clipped to ± 4.5 V (D: op-amp swing on the 12 V supply).
+- **Small-signal gain** (C from D): as X → 0 the diodes act as r_d = n V_T / (2 I_s) ≈ 8.99 MΩ and the diode branch draws α Y / (α R_p + r_d), so the gain is `−(1 MΩ ∥ ((α R_p + r_d) / α)) / R_i`: −2.000 at OD 0, −1.897 at OD 64, −1.800 at OD 127.
 - **Tone control** (R: flat at centre; D: the rest): a first-order low shelf and a first-order high shelf in series, each the bilinear transform (with pre-warping at its midpoint) of
 
   `H_bass(s) = (s + ω_b √k_b) / (s + ω_b / √k_b)`, `H_treble(s) = k_t (s + ω_t / √k_t) / (s + ω_t √k_t)`
@@ -831,7 +831,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E9.1 | KC 127, drawbars 0 | Key-downs, one per 100 ms | The click gate, and the burst at X, last round(0.004 × 4 f_s) voice-path samples; at the output node the mean peak-to-peak over the first 200 bursts is 0.60 V ± 0.02 V (inside the printed 0.5–0.7 V) and the averaged spectrum is flat ± 3 dB from 500 Hz to 15 kHz |
 | AC-E9.2 | KC 127 | Three key-downs in one frame; a key-down 2 ms after another; one 6 ms after | One burst; no second burst; a second burst. Lower-manual key-downs (Dual) also fire |
 | AC-E9.3 | KC 64 | Level at X of the first burst after `prepare()` | 64/127 of the KC 127 level ± 1 % |
-| AC-E10.1 | OD 0, 64, 127; sine at the overdrive input, 20 amplitudes from 1 mV to 5 V | Static transfer curve | Matches an independent Newton solution of the R-E10 equations within 1 % of Y or 1 mV; small-signal gain (1 mV) equals −(1 MΩ ∥ (R_p + r_d)) / R_i ± 1 % (−1.818, −1.809, −1.800); output never exceeds ± 4.5 V |
+| AC-E10.1 | OD 0, 64, 127; sine at the overdrive input, 20 amplitudes from 1 mV to 5 V | Static transfer curve | Matches an independent Newton solution of the R-E10 equations within 1 % of Y or 1 mV; small-signal gain (1 mV) equals −(1 MΩ ∥ ((α R_p + r_d) / α)) / R_i ± 1 % (−2.000, −1.897, −1.800); output never exceeds ± 4.5 V |
 | AC-E10.2 | OD 127, 1 kHz sine at 0.5 V at the overdrive input | Spectrum after decimation | Alias components ≤ −60 dB relative to the fundamental |
 | AC-E10.3 | BA and TR at 0, 64, 127; white noise or swept sines at the tone-control input, 96 kHz host rate | Response | 64: flat ± 0.01 dB; 0 / 127: the analytic shelves of R-E10 ± 0.3 dB from 20 Hz to 16 kHz, so half the dB gain at 250 Hz / 3 kHz, −11.90 / +11.90 dB at 20 Hz (bass) and −11.47 / +11.47 dB at 16 kHz (treble) |
 | AC-E11.1 | RF SLOW ↔ FAST | Rotor rates read | FAST settles to 6.897 Hz and 7.692 Hz ± 0.1 % (periods 145 ms / 130 ms); SLOW to the trims; after a switch the low rotor covers 63.2 % of the change in 4.84 s ± 2 %, the high rotor in 1.0 s ± 2 % |
@@ -992,7 +992,7 @@ Each row is a (D) value a document check or a hardware measurement can replace, 
 | Drawbar law | 3 dB per step | Nine level readings on one drawbar |
 | Percussion | decay law, 6:1 ratio, linear VCA | Scope the envelope at decay min / max |
 | Key click | uniform noise, not retriggerable, instant gate edges, `CLICK_AMP_V` (the one-shot parts 270 kΩ / 0.022 µF compute to 6.5 ms against the printed 4 ms; its output is smoothed by 1 MΩ / 1000 pF) | Record bursts for single keys and fast repeats |
-| Overdrive | topology, diode parameters, ± 4.5 V (the chosen diodes give a small-signal gain of −1.8, not −2) | Re-read the stage on a cleaner scan; sine sweep at three knob positions |
+| Overdrive | topology (v1.3: the pot divides Y to the diodes, so OD 0 is clean; the earlier series topology distorted 4–8 % at OD 0), diode parameters, ± 4.5 V (the chosen diodes give a small-signal gain of −1.8 at OD 127) | Re-read the stage on a cleaner scan; sine sweep at three knob positions |
 | Tone control | ± 12 dB, 250 Hz, 3 kHz | Derive from the Baxandall values, or sweep at min / centre / max |
 | Rotary effect | f_c, m, slow rates, AM depth and phase, mix gains, 800 Hz high-pass, pre-filter of the high path, 1.0 s high-rotor time constant | Sine sweeps and impulses into RETURN, recorded at the output on slow, fast and during switching; frequency-count both BBD clocks |
 | Dual mode | shared master oscillator, percussion on upper only | Two-manual service manual |

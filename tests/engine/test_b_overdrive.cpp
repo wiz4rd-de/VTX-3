@@ -24,16 +24,20 @@ constexpr double kRi = 500e3, kRf = 1e6, kPot = 1e6, kIs = 2.52e-9, kN = 1.752, 
 
 double potOf(int od) { return kPot * (1.0 - od / 127.0); }
 
-// Independent solution of the R-E10 equations
-//   X / R_i = -(Y / R_f + i_d),  Y = i_d R_p + v_d,  i_d = 2 I_s sinh(v_d / (n V_T))
-// in the unknown v_d: h(v_d) = (i_d R_p + v_d) / R_f + i_d + X / R_i = 0 (h is increasing). Safeguarded
-// Newton: Newton steps on v_d, falling back to bisection whenever a step leaves the bracket.
+// Independent solution of the R-E10 equations (the pot divides Y to ground, R_p from Y to the wiper,
+// alpha = 1 - R_p / 1 MOhm)
+//   X / R_i = -(Y / R_f + i_d),  alpha Y = i_d alpha R_p + v_d,  i_d = 2 I_s sinh(v_d / (n V_T))
+// in the unknown v_d, with Y(v_d) = -R_f (X / R_i + i_d): h(v_d) = v_d + alpha R_p i_d - alpha Y(v_d) = 0
+// (h is increasing). Safeguarded Newton: Newton steps on v_d, falling back to bisection whenever a step
+// leaves the bracket.
 double referenceY(double x, double rp) {
+  const double alpha = 1.0 - rp / kPot;
   auto id = [](double vd) { return 2.0 * kIs * std::sinh(vd / (kN * kVT)); };
-  auto h = [&](double vd) { return (id(vd) * rp + vd) / kRf + id(vd) + x / kRi; };
+  auto yOf = [&](double vd) { return -kRf * (x / kRi + id(vd)); };
+  auto h = [&](double vd) { return vd + alpha * rp * id(vd) - alpha * yOf(vd); };
   auto dh = [&](double vd) {
     const double did = 2.0 * kIs * std::cosh(vd / (kN * kVT)) / (kN * kVT);
-    return (did * rp + 1.0) / kRf + did;
+    return 1.0 + alpha * (rp + kRf) * did;
   };
   double lo = -2.0, hi = 2.0;   // |v_d| < 2 V for every |X| <= 1e3 V
   double vd = 0.0;
@@ -49,13 +53,14 @@ double referenceY(double x, double rp) {
     }
     vd = next;
   }
-  const double y = id(vd) * rp + vd;
-  return std::clamp(y, -kClip, kClip);
+  return std::clamp(yOf(vd), -kClip, kClip);
 }
 
+// -(R_f || ((alpha R_p + r_d) / alpha)) / R_i: the diode branch draws alpha Y / (alpha R_p + r_d) from Y.
 double smallSignalGain(double rp) {
+  const double alpha = 1.0 - rp / kPot;
   const double rd = kN * kVT / (2.0 * kIs);
-  const double par = 1.0 / (1.0 / kRf + 1.0 / (rp + rd));
+  const double par = 1.0 / (1.0 / kRf + alpha / (alpha * rp + rd));
   return -par / kRi;
 }
 
@@ -63,7 +68,7 @@ double smallSignalGain(double rp) {
 
 TEST_CASE("AC-E10.1 overdrive static transfer curve, small-signal gain and clip", "[engine][overdrive]") {
   const double fs = 48000.0;
-  const double spec[3] = {-1.818, -1.809, -1.800};
+  const double spec[3] = {-2.000, -1.897, -1.800};
   const int ods[3] = {0, 64, 127};
   for (int o = 0; o < 3; ++o) {
     const int od = ods[o];
@@ -113,8 +118,31 @@ TEST_CASE("AC-E10.1 overdrive static transfer curve, small-signal gain and clip"
     INFO("OD " << od << " gain " << g << ", expected " << expect);
     CHECK(std::fabs(g / expect - 1.0) <= 0.01);
     CHECK(std::fabs(expect - spec[o]) <= 0.0005);   // the R-E10 reference numbers
-    CHECK(g < -1.79);                               // never a gain of -2
+    CHECK(g < -1.79);
   }
+}
+
+TEST_CASE("R-E10 OD 0 is linear: Y = -2 X exactly below the clip", "[engine][overdrive]") {
+  auto inst = makeTestInstrument(48000.0, {{Param::OD, 0}});
+  TestAccess ta(*inst);
+  const double fv = ta.voiceRate();
+  // 1 kHz sine, amplitudes from 1 mV up to 2.2 V (|Y| = 4.4 V, just below the clip).
+  std::vector<double> x;
+  for (double amp : {1e-3, 0.05, 0.5, 1.0, 2.2}) {
+    const std::vector<double> s = sine(amp, 1000.0, fv, static_cast<std::size_t>(fv / 500.0));
+    x.insert(x.end(), s.begin(), s.end());
+  }
+  ta.inject(Point::MixerX, 0, x);
+  ta.capture(Point::MixerX, 0, x.size());
+  ta.capture(Point::OverdriveOut, 0, x.size());
+  render(*inst, static_cast<int64_t>(x.size() / 4), 64);
+  const std::vector<double>& in = ta.captured(Point::MixerX, 0);
+  const std::vector<double>& y = ta.captured(Point::OverdriveOut, 0);
+  REQUIRE(y.size() == x.size());
+  int mismatches = 0;
+  for (std::size_t i = 0; i < y.size(); ++i)
+    if (y[i] != -2.0 * in[i]) ++mismatches;
+  CHECK(mismatches == 0);
 }
 
 TEST_CASE("AC-E10.1 the hard clip holds for large inputs at every OD", "[engine][overdrive]") {

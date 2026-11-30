@@ -280,13 +280,16 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   stop band <= -99.5 dB (limit -90 dB). The dot product uses four partial sums in a fixed order. Spec: R-E1,
   §14.
 - Overdrive solver (R-E10, §14 latitude): Newton's method per voice sample, no extra oversampling. With
-  u = v_d / (n V_T) the R-E10 equations reduce to n V_T u + 2 I_s (R_p + 1 MOhm) sinh(u) = (1 MOhm / R_i) |X|;
+  u = v_d / (n V_T), alpha = 1 - R_p / 1 MOhm and c = n V_T / alpha, the R-E10 equations (v1.3 pot law)
+  reduce to c u + 2 I_s (R_p + 1 MOhm) sinh(u) = (1 MOhm / R_i) |X| = s;
   the left side is increasing and convex, Newton starts from the smaller of two upper bounds
-  (s / (n V_T + 2 I_s (R_p + 1 MOhm)), and L = asinh(s / (2 I_s (R_p + 1 MOhm))) improved by one Newton step
+  (s / (c + 2 I_s (R_p + 1 MOhm)), and L = asinh(s / (2 I_s (R_p + 1 MOhm))) improved by one Newton step
   that needs no exponential because sinh(L) and cosh(L) are known) and decreases monotonically onto the root
   (stop after a step <= 1e-8 u; quadratic convergence leaves rounding-level error; about 3 steps of one expm1
-  each); then |Y| = rho s + (1 - rho) n V_T u with
-  rho = R_p / (R_p + 1 MOhm), sign opposite to X, hard clip +-4.5 V. The start depends only on (X, R_p), so
+  each); then |Y| = rho s + (1 - rho) c u with
+  rho = R_p / (R_p + 1 MOhm), sign opposite to X, hard clip +-4.5 V. alpha <= 0 (OD 0 settled: R_p = 1 MOhm)
+  skips the solver: |Y| = s, i.e. Y = -2 X bit for bit. At R_p = 0, alpha is exactly 1 and c exactly n V_T, so
+  OD 127 renders bit-identically to the pre-v1.3 stage. The start depends only on (X, R_p), so
   the stage is a pure function of its input and R_p (no history, bit-identical regardless of block split).
   X = 0 gives 0 without solving. R_p ramps (shared `LinearRamp`, round(0.005 x 4 f_s) voice samples). Measured:
   transfer curve within 5e-15 relative of an independent Newton solution; aliases after decimation (OD 127,
@@ -1167,7 +1170,7 @@ R, S and C values and the §7 formulas never change).
   rotary speed button`) and "UI", "Names, roles, Tab order (R-U3)". Spec: §2, §5.2, R-P3.
 
 No other conflict between spec parts was found. Values the spec itself flags as uncertain (the click one-shot's
-6.5 ms against the printed 4 ms, the overdrive's small-signal gain of -1.8 against -2) are §15.4 follow-ups,
+6.5 ms against the printed 4 ms, the overdrive's small-signal gain of -1.8 against -2, since v1.3 only at OD 127) are §15.4 follow-ups,
 not conflicts: the (R) and (C) values are used as specified.
 
 ## Retuned (D) constants
@@ -1175,8 +1178,11 @@ not conflicts: the (R) and (C) values are used as specified.
 Every `RETUNE:` entry above, collected here (KICKOFF: only (D) constants are retuned, by the smallest change
 that passes, and each with its old value, new value and reason).
 
-- **`CLICK_AMP_V`** (`kClickAmpV`, `core/organ/constants.h`, D, R-E9): **0.15 V -> 0.271 V**, the retune R-E9
-  names as expected.
+- **`CLICK_AMP_V`** (`kClickAmpV`, `core/organ/constants.h`, D, R-E9): **0.15 V -> 0.271 V -> 0.206 V**, the
+  retune R-E9 names as expected, then again after the v1.3 overdrive pot law (see "Owner changes" below).
+  - Second retune (2026-11-30): with OD 0 now linear (gain -2, no compression) 0.271 V measured 0.81197 V.
+    Smallest change from 0.271 V that passes at 0.001 V resolution: **0.206 V -> 0.617217 V** (passes),
+    0.207 V -> 0.620213 V (fails). The Engine A determinism hash (CLICK) was re-pinned with it.
   - Reason: AC-E9.1 requires the mean peak-to-peak of the first 200 bursts after `prepare()` at the output node
     (KC 127, OD 0, tone flat, rotary off, volume 127, 48 kHz, one key-down per 100 ms) to be 0.60 V +- 0.02 V.
     With 0.15 V it measured 0.3554 V: the overdrive stage (small-signal gain -1.818 at OD 0, compressing as
@@ -1191,3 +1197,26 @@ that passes, and each with its old value, new value and reason).
     includes CLICK) and the 16 AC-E1.3 golden hashes were re-pinned; native arm64, x86_64 under Rosetta, WASM
     and Linux GCC / clang give the same hashes. No other constant changed.
   - Full entry: "Engine (core/organ)", `RETUNE: CLICK_AMP_V`. Spec: R-E9, preface (precedence), AC-E9.1.
+
+## Owner changes
+
+Changes the spec owner decided after the build (each one also changes `SPEC.md`, whose version line names it).
+
+- **SPEC v1.3, R-E10 overdrive pot law (2026-11-30): OD 0 is a clean stage.** What: the 1 MOhm B pot is now a
+  voltage divider from the stage output Y to ground whose wiper feeds the anti-parallel diodes (R_p, Y to
+  wiper, = 1 MOhm x (1 - OD/127); alpha = 1 - R_p / 1 MOhm); before, R_p was a rheostat in series with the
+  diodes. Same (S) parts; only the (D) topology changed. Why: with the series topology R_p could not exceed
+  1 MOhm, so the diodes (I_s 2.52 nA, n 1.752) conducted at ordinary mixer levels even at OD 0. Measured at
+  OD 0, volume 100, as the residual of Y against its best linear fit: one key of the INIT registration -27 dB
+  (about 4.5 %), a triad -22.6 dB, six keys -22.3 dB, eight keys on all drawbars -24.5 dB; a constant grit the
+  owner heard as "distorted at overdrive 0". Nothing in the (R)/(S) record says the hardware distorts at its
+  minimum setting: the topology, the diode parameters and the absolute signal level (A_S) are all (D).
+  Effects: small-signal gain -2.000 / -1.897 / -1.800 at OD 0 / 64 / 127 (was -1.818 / -1.809 / -1.800);
+  OD 0 is Y = -2 X exactly below the clip (new test "R-E10 OD 0 is linear"); OD 127 is unchanged bit for bit;
+  AC-E10.1's reference solution and expected gains follow the new equations; `CLICK_AMP_V` retuned to 0.206 V
+  (above); re-pinned: the 16 AC-E1.3 goldens, the three Engine B parity hashes, the Engine A determinism hash.
+  The new hashes were produced natively with GCC 16 and agree with clang and with the WASM test build under
+  emcc 7.0.1 (all 126 test cases pass); a run with the pinned emcc 6.0.13 is still to be confirmed. Side effect: the old OD-0 compression also hid the
+  gain staging's headroom; at OD 0 eight keys on 888888888 (X peak 2.29 V) now reach the +-4.5 V stage clip and,
+  at volume 100, the engine's +-1.0 output clip. Ordinary registrations stay well below it (INIT triad: output
+  peak 0.40). Spec: R-E10, AC-E10.1, R-E9, AC-E9.1, §15.4.

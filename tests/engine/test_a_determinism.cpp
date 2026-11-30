@@ -67,5 +67,5 @@ TEST_CASE("R-E14 Engine A stages (filters, summers, mixer, percussion, click) ar
   CHECK(peak(ta.captured(Point::Click, 0)) > 0.0);
   const std::string h = sha256Hex(all.data(), all.size() * sizeof(double));
   INFO("engine A hash " << h);
-  CHECK(h == "6fd36afc68069d6f86ebe1ca66cb5484fbf08bd65e0f93b6b04906b28ed4986a");
+  CHECK(h == "581d97640d89693143fe717b1fb1e642e44acb2f159033ae9fca94d590bf6eae");
 }

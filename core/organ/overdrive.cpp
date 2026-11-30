@@ -14,39 +14,63 @@ constexpr double kInputRatio = kOdFeedbackOhm / kOdInputOhm;   // 1 MOhm / R_i
 
 double targetRp(int od) { return kOdPotOhm * (1.0 - static_cast<double>(od) / 127.0); }
 
-// Solves g(u) = n V_T u + a sinh(u) - s = 0 for u >= 0, given s > 0 and a > 0. g is increasing and convex
-// for u >= 0, so every Newton step taken from above the root stays above it and decreases monotonically.
-// Starting points (both upper bounds): L = asinh(s / a) (g(L) = n V_T L >= 0), improved by one Newton step
-// that needs no exponential because sinh(L) = s / a and cosh(L) = sqrt(1 + (s / a)^2); and s / (n V_T + a)
-// (sinh(u) >= u). The smaller one is used. Convergence is quadratic, so after a step below 1e-8 u the
-// remaining error is at rounding level.
-double solveDiode(double s, double a) {
+// The terms of the pot setting R_p (ohms). The pot is a divider from Y to ground; R_p lies between Y and the
+// wiper, so the wiper is a source alpha Y behind alpha R_p with alpha = 1 - R_p / R_pot (= OD / 127 when
+// settled). a = 2 I_s (R_p + R_f), rho = R_p / (R_p + R_f), c = n V_T / alpha; alpha <= 0 (the wiper at
+// ground) leaves the diodes without current: the stage is linear. At R_p = 0, alpha is exactly 1 and c is
+// exactly n V_T.
+struct PotTerms {
+  double a, rho, c;
+  bool linear;
+};
+
+PotTerms potTerms(double rp) {
+  PotTerms t;
+  t.a = 2.0 * kOdDiodeIs * (rp + kOdFeedbackOhm);
+  t.rho = rp / (rp + kOdFeedbackOhm);
+  const double alpha = (kOdPotOhm - rp) / kOdPotOhm;
+  t.linear = !(alpha > 0.0);
+  t.c = t.linear ? 0.0 : kNVt / alpha;
+  return t;
+}
+
+// Solves g(u) = c u + a sinh(u) - s = 0 for u >= 0, given s > 0, a > 0 and c = n V_T / alpha >= n V_T. g is
+// increasing and convex for u >= 0, so every Newton step taken from above the root stays above it and
+// decreases monotonically. Starting points (both upper bounds): L = asinh(s / a) (g(L) = c L >= 0), improved
+// by one Newton step that needs no exponential because sinh(L) = s / a and cosh(L) = sqrt(1 + (s / a)^2); and
+// s / (c + a) (sinh(u) >= u). The smaller one is used. Convergence is quadratic, so after a step below 1e-8 u
+// the remaining error is at rounding level.
+double solveDiode(double s, double a, double c) {
   const double z = s / a;
   const double l = dmath::asinh(z);
-  double u = l - kNVt * l / (kNVt + a * dmath::sqrt(1.0 + z * z));
-  const double ulin = s / (kNVt + a);
+  double u = l - c * l / (c + a * dmath::sqrt(1.0 + z * z));
+  const double ulin = s / (c + a);
   if (ulin < u) u = ulin;
   for (int it = 0; it < 64; ++it) {
     const double em = dmath::expm1(u);
     const double e = em + 1.0;
     const double sh = 0.5 * em * (em + 2.0) / e;   // sinh(u), accurate for small u
     const double ch = sh + 1.0 / e;                // cosh(u)
-    const double g = kNVt * u + a * sh - s;
-    const double du = g / (kNVt + a * ch);
+    const double g = c * u + a * sh - s;
+    const double du = g / (c + a * ch);
     u -= du;
     if (du <= 1e-8 * u) break;
   }
   return u;
 }
 
-// Y for input x with a = 2 I_s (R_p + R_f) and rho = R_p / (R_p + R_f). From
-// X / R_i = -(Y / R_f + i_d) and Y = i_d R_p + v_d: v_d + i_d (R_p + R_f) = -(R_f / R_i) X, so
-// |Y| = rho s + (1 - rho) n V_T u with s = (R_f / R_i) |X|, and Y has the opposite sign of X.
-double shape(double x, double a, double rho) {
+// Y for input x with a = 2 I_s (R_p + R_f), rho = R_p / (R_p + R_f) and c = n V_T / alpha (alpha > 0). From
+// X / R_i = -(Y / R_f + i_d) and alpha Y = i_d alpha R_p + v_d: v_d + alpha i_d (R_p + R_f) = -alpha (R_f / R_i) X,
+// i.e. (dividing by alpha) c u + a sinh(u) = s with s = (R_f / R_i) |X|, and |Y| = s - R_f i_d =
+// rho s + (1 - rho) c u. Y has the opposite sign of X. alpha = 0 (OD 0, no diode current): |Y| = s.
+double shape(double x, double a, double rho, double c, bool linear) {
   if (x == 0.0) return 0.0;
   const double s = kInputRatio * dmath::fabs(x);
-  const double u = solveDiode(s, a);
-  const double mag = rho * s + (1.0 - rho) * (kNVt * u);
+  double mag = s;
+  if (!linear) {
+    const double u = solveDiode(s, a, c);
+    mag = rho * s + (1.0 - rho) * (c * u);
+  }
   double y = x > 0.0 ? -mag : mag;
   if (y > kOdClipV) y = kOdClipV;
   if (y < -kOdClipV) y = -kOdClipV;
@@ -111,18 +135,18 @@ inline f64x2 expm1Small2(f64x2 x) {
 }
 
 // The Newton loop of solveDiodeLanes, lanes in pairs.
-void newtonLanes(const double (&s)[kLanes], const double (&a)[kLanes], const bool (&active)[kLanes],
-                 double (&u)[kLanes]) {
+void newtonLanes(const double (&s)[kLanes], const double (&a)[kLanes], const double (&c)[kLanes],
+                 const bool (&active)[kLanes], double (&u)[kLanes]) {
   constexpr int P = kLanes / 2;
-  f64x2 sv[P], av[P], uv[P];
+  f64x2 sv[P], av[P], cv[P], uv[P];
   i64x2 act[P];
   for (int k = 0; k < P; ++k) {
     sv[k] = simd::make(s[2 * k], s[2 * k + 1]);
     av[k] = simd::make(a[2 * k], a[2 * k + 1]);
+    cv[k] = simd::make(c[2 * k], c[2 * k + 1]);
     uv[k] = simd::make(u[2 * k], u[2 * k + 1]);
     act[k] = i64x2{active[2 * k] ? -1 : 0, active[2 * k + 1] ? -1 : 0};
   }
-  const f64x2 nvt = simd::splat(kNVt);
   for (int it = 0; it < 64; ++it) {
     i64x2 any = i64x2{0, 0};
     for (int k = 0; k < P; ++k) {
@@ -136,8 +160,8 @@ void newtonLanes(const double (&s)[kLanes], const double (&a)[kLanes], const boo
       const f64x2 e = em + simd::splat(1.0);
       const f64x2 sh = simd::splat(0.5) * em * (em + simd::splat(2.0)) / e;
       const f64x2 ch = sh + simd::splat(1.0) / e;
-      const f64x2 g = nvt * ul + av[k] * sh - sv[k];
-      const f64x2 du = g / (nvt + av[k] * ch);
+      const f64x2 g = cv[k] * ul + av[k] * sh - sv[k];
+      const f64x2 du = g / (cv[k] + av[k] * ch);
       const f64x2 un = ul - du;
       uv[k] = select(act[k], un, ul);
       act[k] = act[k] & ~(i64x2)(du <= simd::splat(1e-8) * un);
@@ -157,8 +181,8 @@ inline double expm1Exact(double u) {
 }
 
 // The Newton loop of solveDiodeLanes, scalar lanes.
-void newtonLanes(const double (&s)[kLanes], const double (&a)[kLanes], const bool (&activeIn)[kLanes],
-                 double (&u)[kLanes]) {
+void newtonLanes(const double (&s)[kLanes], const double (&a)[kLanes], const double (&c)[kLanes],
+                 const bool (&activeIn)[kLanes], double (&u)[kLanes]) {
   bool active[kLanes];
   for (int l = 0; l < kLanes; ++l) active[l] = activeIn[l];
   for (int it = 0; it < 64; ++it) {
@@ -169,8 +193,8 @@ void newtonLanes(const double (&s)[kLanes], const double (&a)[kLanes], const boo
       const double e = em + 1.0;
       const double sh = 0.5 * em * (em + 2.0) / e;
       const double ch = sh + 1.0 / e;
-      const double g = kNVt * ul + a[l] * sh - s[l];
-      const double du = g / (kNVt + a[l] * ch);
+      const double g = c[l] * ul + a[l] * sh - s[l];
+      const double du = g / (c[l] + a[l] * ch);
       const double un = ul - du;
       u[l] = active[l] ? un : ul;
       active[l] = active[l] && !(du <= 1e-8 * un);
@@ -181,8 +205,8 @@ void newtonLanes(const double (&s)[kLanes], const double (&a)[kLanes], const boo
 }
 #endif
 
-void solveDiodeLanes(const double (&s)[kLanes], const double (&a)[kLanes], const bool (&solve)[kLanes],
-                     double (&u)[kLanes]) {
+void solveDiodeLanes(const double (&s)[kLanes], const double (&a)[kLanes], const double (&c)[kLanes],
+                     const bool (&solve)[kLanes], double (&u)[kLanes]) {
   bool active[kLanes];
   for (int l = 0; l < kLanes; ++l) {
     active[l] = solve[l];
@@ -193,22 +217,24 @@ void solveDiodeLanes(const double (&s)[kLanes], const double (&a)[kLanes], const
     const double z = s[l] / a[l];
     // dmath::asinh, inlined on its usual range (equal bit for bit, dmath_kernels.h).
     const double lz = (z > 2.0 && z <= 0x1p28) ? dmath::kernel::asinhLarge(z) : dmath::asinh(z);
-    u[l] = lz - kNVt * lz / (kNVt + a[l] * dmath::sqrt(1.0 + z * z));
-    const double ulin = s[l] / (kNVt + a[l]);
+    u[l] = lz - c[l] * lz / (c[l] + a[l] * dmath::sqrt(1.0 + z * z));
+    const double ulin = s[l] / (c[l] + a[l]);
     if (ulin < u[l]) u[l] = ulin;
   }
-  double sl[kLanes], al[kLanes];
+  double sl[kLanes], al[kLanes], cl[kLanes];
   for (int l = 0; l < kLanes; ++l) {
     sl[l] = solve[l] ? s[l] : 1.0;
     al[l] = solve[l] ? a[l] : 1.0;
+    cl[l] = solve[l] ? c[l] : 1.0;
   }
-  newtonLanes(sl, al, active, u);
+  newtonLanes(sl, al, cl, active, u);
 }
 
 }  // namespace
 
 double Overdrive::transfer(double x, double rp) {
-  return shape(x, 2.0 * kOdDiodeIs * (rp + kOdFeedbackOhm), rp / (rp + kOdFeedbackOhm));
+  const PotTerms t = potTerms(rp);
+  return shape(x, t.a, t.rho, t.c, t.linear);
 }
 
 void Overdrive::prepare(int voiceRate) {
@@ -218,8 +244,11 @@ void Overdrive::prepare(int voiceRate) {
 
 void Overdrive::setPot(double rp) {
   curRp_ = rp;
-  a_ = 2.0 * kOdDiodeIs * (rp + kOdFeedbackOhm);
-  rho_ = rp / (rp + kOdFeedbackOhm);
+  const PotTerms t = potTerms(rp);
+  a_ = t.a;
+  rho_ = t.rho;
+  c_ = t.c;
+  linear_ = t.linear;
 }
 
 void Overdrive::reset(const EngineParams& p) {
@@ -233,29 +262,32 @@ void Overdrive::onFrame(const EngineParams& p, const FrameCtx&) { rp_.retarget(t
 void Overdrive::process(const double* x, double* y, int n, const FrameCtx&) {
   for (int i = 0; i < n; i += kLanes) {
     const int m = n - i < kLanes ? n - i : kLanes;
-    double s[kLanes], a[kLanes], rho[kLanes], u[kLanes];
-    bool solve[kLanes];
+    double s[kLanes], a[kLanes], rho[kLanes], c[kLanes], u[kLanes];
+    bool solve[kLanes], linear[kLanes];
     for (int l = 0; l < kLanes; ++l) {
-      solve[l] = false;
-      s[l] = a[l] = rho[l] = 0.0;
+      solve[l] = linear[l] = false;
+      s[l] = a[l] = rho[l] = c[l] = 0.0;
       if (l >= m) continue;
       const double rp = rp_.next();
       VCX3_TRACE(probe_, test::Point::OverdriveRp, 0, rp);
       if (rp != curRp_) setPot(rp);
       a[l] = a_;
       rho[l] = rho_;
+      c[l] = c_;
+      linear[l] = linear_;
       const double xl = x[i + l];
-      solve[l] = xl != 0.0;
+      solve[l] = xl != 0.0 && !linear_;
       s[l] = kInputRatio * dmath::fabs(xl);
     }
-    solveDiodeLanes(s, a, solve, u);
+    solveDiodeLanes(s, a, c, solve, u);
     for (int l = 0; l < m; ++l) {
       const double xl = x[i + l];
-      if (!solve[l]) {
+      if (xl == 0.0) {
         y[i + l] = 0.0;   // shape(): X = 0 gives 0 without solving
         continue;
       }
-      const double mag = rho[l] * s[l] + (1.0 - rho[l]) * (kNVt * u[l]);
+      // shape(): no diode current at alpha = 0, so |Y| = s.
+      const double mag = linear[l] ? s[l] : rho[l] * s[l] + (1.0 - rho[l]) * (c[l] * u[l]);
       double yl = xl > 0.0 ? -mag : mag;
       if (yl > kOdClipV) yl = kOdClipV;
       if (yl < -kOdClipV) yl = -kOdClipV;
