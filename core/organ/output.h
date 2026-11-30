@@ -1,5 +1,6 @@
 // R-E12 volume and output: output node = out x (volume/127) x (expression/127)^2 (volume and expression
-// ramp 5 ms at the host rate); engine output = node x 0.5 per volt, hard-clipped to +-1.0.
+// ramp 5 ms at the host rate); engine output = node x 0.25 per volt through the soft output knee (rail.h: linear
+// to 0.85, ceiling +-1.0).
 #pragma once
 
 #include "organ/blocks.h"

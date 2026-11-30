@@ -19,6 +19,14 @@ using test::TestAccess;
 
 namespace {
 
+// The R-E10 soft rail (v1.4), written out here: linear to 3.5 V, then y = m - (m - 3.5)^2 / 4 up to
+// |v| = 5.5 V, then 4.5 V.
+double rail(double v) {
+  const double m = std::fabs(v);
+  const double y = m <= 3.5 ? m : (m >= 5.5 ? 4.5 : m - (m - 3.5) * (m - 3.5) / 4.0);
+  return std::copysign(y, v);
+}
+
 // SPEC R-E10 component values.
 constexpr double kRi = 500e3, kRf = 1e6, kPot = 1e6, kIs = 2.52e-9, kN = 1.752, kVT = 25.85e-3, kClip = 4.5;
 
@@ -53,7 +61,7 @@ double referenceY(double x, double rp) {
     }
     vd = next;
   }
-  return std::clamp(yOf(vd), -kClip, kClip);
+  return rail(yOf(vd));
 }
 
 // -(R_f || ((alpha R_p + r_d) / alpha)) / R_i: the diode branch draws alpha Y / (alpha R_p + r_d) from Y.
@@ -122,13 +130,13 @@ TEST_CASE("AC-E10.1 overdrive static transfer curve, small-signal gain and clip"
   }
 }
 
-TEST_CASE("R-E10 OD 0 is linear: Y = -2 X exactly below the clip", "[engine][overdrive]") {
+TEST_CASE("R-E10 OD 0 is linear: Y = -2 X exactly below the rail's knee", "[engine][overdrive]") {
   auto inst = makeTestInstrument(48000.0, {{Param::OD, 0}});
   TestAccess ta(*inst);
   const double fv = ta.voiceRate();
-  // 1 kHz sine, amplitudes from 1 mV up to 2.2 V (|Y| = 4.4 V, just below the clip).
+  // 1 kHz sine, amplitudes from 1 mV up to 1.75 V (|Y| = 3.5 V, where the soft rail's knee starts).
   std::vector<double> x;
-  for (double amp : {1e-3, 0.05, 0.5, 1.0, 2.2}) {
+  for (double amp : {1e-3, 0.05, 0.5, 1.0, 1.75}) {
     const std::vector<double> s = sine(amp, 1000.0, fv, static_cast<std::size_t>(fv / 500.0));
     x.insert(x.end(), s.begin(), s.end());
   }

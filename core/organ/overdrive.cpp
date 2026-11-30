@@ -3,6 +3,7 @@
 
 #include "organ/dmath.h"
 #include "organ/dmath_kernels.h"
+#include "organ/rail.h"
 #include "organ/simd.h"
 
 namespace vcx3::organ {
@@ -71,10 +72,7 @@ double shape(double x, double a, double rho, double c, bool linear) {
     const double u = solveDiode(s, a, c);
     mag = rho * s + (1.0 - rho) * (c * u);
   }
-  double y = x > 0.0 ? -mag : mag;
-  if (y > kOdClipV) y = kOdClipV;
-  if (y < -kOdClipV) y = -kOdClipV;
-  return y;
+  return opAmpRail(x > 0.0 ? -mag : mag);
 }
 
 // The solver of solveDiode() for kLanes samples at once (solveDiodeLanes): the same start and the same Newton
@@ -288,10 +286,7 @@ void Overdrive::process(const double* x, double* y, int n, const FrameCtx&) {
       }
       // shape(): no diode current at alpha = 0, so |Y| = s.
       const double mag = linear[l] ? s[l] : rho[l] * s[l] + (1.0 - rho[l]) * (c[l] * u[l]);
-      double yl = xl > 0.0 ? -mag : mag;
-      if (yl > kOdClipV) yl = kOdClipV;
-      if (yl < -kOdClipV) yl = -kOdClipV;
-      y[i + l] = yl;
+      y[i + l] = opAmpRail(xl > 0.0 ? -mag : mag);
     }
   }
 }

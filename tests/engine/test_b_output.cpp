@@ -64,7 +64,7 @@ void checkRamp(const std::vector<double>& trace, std::size_t b, double from, dou
 }  // namespace
 
 TEST_CASE("AC-E12.1 volume and expression gains from the rotary output to the engine output", "[engine][output]") {
-  const double half = 0.5;
+  const double half = 0.25;   // kOutputPerVolt (R-E12, v1.4)
   CHECK(outputGain(0, 127) == 0.0);
   CHECK(std::fabs(db(outputGain(64, 127) / (64.0 / 127.0 * half))) <= 0.01);
   CHECK(std::fabs(db(outputGain(127, 127) / half)) <= 0.01);

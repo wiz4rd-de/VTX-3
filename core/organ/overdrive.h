@@ -1,6 +1,6 @@
 // R-E10 overdrive stage: inverting stage R_i = 500 kOhm, feedback 1 MOhm in parallel with anti-parallel
 // diodes fed from the wiper of the 1 MOhm pot, which divides Y to ground; R_p (Y to wiper) =
-// 1 MOhm x (1 - OD/127) ramps (5 ms), alpha = 1 - R_p / 1 MOhm. Memoryless, hard clip +-4.5 V. Voice-path
+// 1 MOhm x (1 - OD/127) ramps (5 ms), alpha = 1 - R_p / 1 MOhm. Memoryless; the op-amp's soft rail (rail.h, +-4.5 V). Voice-path
 // rate. OD 0 (alpha 0): no diode current, Y = -2 X exactly.
 //
 // Solver (§14 latitude): Newton's method per sample on the diode voltage, started from an upper bound

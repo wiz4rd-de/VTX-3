@@ -21,9 +21,9 @@ TEST_CASE("R-E14 Engine B stages render bit-identically natively and under WASM 
     double fs;
     const char* sha;
   } expected[] = {
-      {44100.0, "1d3eaa59618261c2df90a6676a833658faf57f157acc700fb67aaa3a58bdacdc"},
-      {48000.0, "a6ce703b8952555c858cb61c55c4f2e872502faf44763efe62d6e024a7243b88"},
-      {96000.0, "86cbde8ecb6cec22131e45eb2f4cecd5feccd53a0667ec4aa6b89374680dc531"},
+      {44100.0, "e0e7d9bcac6855d67d55e3aafa45f08c8f96b309a3f454809e952c341109a6bd"},
+      {48000.0, "2ea1c92c9cdc4891827f6a306bef2294834f9439a82fc04f86e7e9a335024490"},
+      {96000.0, "4b698aacf3e867566996c0c6e03529aad497cc9475e6227a99df7cd89bf89e4f"},
   };
   for (const auto& e : expected) {
     auto inst = makeTestInstrument(e.fs, {{Param::OD, 100}, {Param::BA, 90}, {Param::TR, 30}, {Param::RO, 1},

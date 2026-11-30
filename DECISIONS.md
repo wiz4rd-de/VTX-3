@@ -287,7 +287,7 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   that needs no exponential because sinh(L) and cosh(L) are known) and decreases monotonically onto the root
   (stop after a step <= 1e-8 u; quadratic convergence leaves rounding-level error; about 3 steps of one expm1
   each); then |Y| = rho s + (1 - rho) c u with
-  rho = R_p / (R_p + 1 MOhm), sign opposite to X, hard clip +-4.5 V. alpha <= 0 (OD 0 settled: R_p = 1 MOhm)
+  rho = R_p / (R_p + 1 MOhm), sign opposite to X, then the op-amp rail (v1.4: soft, +-4.5 V; before, a hard clip). alpha <= 0 (OD 0 settled: R_p = 1 MOhm)
   skips the solver: |Y| = s, i.e. Y = -2 X bit for bit. At R_p = 0, alpha is exactly 1 and c exactly n V_T, so
   OD 127 renders bit-identically to the pre-v1.3 stage. The start depends only on (X, R_p), so
   the stage is a pure function of its input and R_p (no history, bit-identical regardless of block split).
@@ -1220,3 +1220,24 @@ Changes the spec owner decided after the build (each one also changes `SPEC.md`,
   gain staging's headroom; at OD 0 eight keys on 888888888 (X peak 2.29 V) now reach the +-4.5 V stage clip and,
   at volume 100, the engine's +-1.0 output clip. Ordinary registrations stay well below it (INIT triad: output
   peak 0.40). Spec: R-E10, AC-E10.1, R-E9, AC-E9.1, §15.4.
+- **SPEC v1.4, soft op-amp rails (R-E10) and output knee (R-E12) (2026-11-30).** What: one shape, linear up to
+  a knee start a, then y = |v| - (|v| - a)^2 / (4 w) up to |v| = a + 2 w, then the ceiling a + w (continuous
+  slope; `core/organ/rail.h`). Op-amp rail: a = 3.5 V, w = 1 V, ceiling 4.5 V, on the overdrive output
+  (replacing its hard clip) and, new, on the tone-control output, both at the voice rate before the decimator,
+  so the saturation stays alias-free. Output knee: a = 0.85, w = 0.15, ceiling 1.0, replacing the hard clip at
+  the host rate. Why: the owner asked for overloads to behave like the analog circuit, not like a digital clip.
+  The hardware's op-amps saturate softly at their swing; the tone-control stage had no limit at all, so a bass
+  boost on a loud signal grew far past the rails and only the digital clip stopped it. A dynamic (tape-style)
+  compressor was considered and not taken: it adds memory and pumping on sustained chords and is not part of
+  the instrument. Cascade: both stages use the same rails, so a signal near 4.5 V is rounded again by the
+  tone-control stage even at flat settings, as two op-amps in series would. Below the knees nothing changes
+  bit for bit. New tests: `tests/engine/test_b_rails.cpp`.
+  Output scaling 0.5 -> 0.25 per volt (`kOutputPerVolt`, D, -6.02 dB), decided with it: at 0.5 per volt the
+  rail-limited 4.5 V mapped to 2.25 x full scale, so the digital ceiling, not the rails, limited loud playing
+  (slot 6 "PERC" on the four-key golden chord at volume 100: 3.55 V at the overdrive output, barely into the
+  rail's knee, but 1.40 x full scale at the output, flat at 1.0). At 0.25 per volt 4.5 V maps to 1.125, inside
+  the output knee, so with the rotary off the rails limit; the knee catches rotary peaks. Every level at the
+  engine output is 6 dB lower (INIT triad peak 0.20, was 0.40); levels in volts inside the engine, and so
+  AC-E9.1, are unchanged. Re-pinned: all 16 AC-E1.3 goldens and the three Engine B parity hashes; the Engine A
+  hash is unchanged. GCC 16, clang and the WASM test build (emcc 7.0.1) give the same hashes (129 test cases).
+  Spec: R-E10, R-E12, AC-E12.1, §15.4.

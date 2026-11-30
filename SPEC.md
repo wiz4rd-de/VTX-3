@@ -1,6 +1,6 @@
 # VCX3 — Product Spec
 
-Nov 11, 2026 · Marco Funk · v1.2 (ambiguity-reviewed; every change from v1.1 is listed in `VCX3-REVIEW.md`) · v1.3 Nov 30, 2026: R-E10 overdrive pot law, OD 0 is linear (`DECISIONS.md`, "Owner changes")
+Nov 11, 2026 · Marco Funk · v1.2 (ambiguity-reviewed; every change from v1.1 is listed in `VCX3-REVIEW.md`) · v1.3 Nov 30, 2026: R-E10 overdrive pot law, OD 0 is linear · v1.4 Nov 30, 2026: soft op-amp rails (R-E10) and output knee (R-E12) (`DECISIONS.md`, "Owner changes")
 
 This is the single source of truth for building VCX3. Sections 1–13 and 15 are decided. §14 lists what is deliberately left to the implementer. Anything this spec does not cover is handled by the rule in KICKOFF.md: choose the simplest behaviour consistent with the overview, glossary and existing rules — the one that adds no new state, setting or UI — record it in `DECISIONS.md`, and continue.
 
@@ -466,8 +466,9 @@ The 10 µF output capacitors into the 10 kΩ drawbars (1.6 Hz) are not modelled 
 
   `X / R_i = −( Y / 1 MΩ + i_d )`, `α Y = i_d × α R_p + v_d`, `i_d = 2 × I_s × sinh( v_d / (n × V_T) )`
 
-  with I_s = 2.52 nA, n = 1.752, V_T = 25.85 mV (D). At OD 0 (α = 0) no current flows through the diodes: Y = −2 X exactly, a clean stage. At OD 127 (R_p = 0) the diodes sit directly across the 1 MΩ. The stage is memoryless. Its output is then hard-clipped to ± 4.5 V (D: op-amp swing on the 12 V supply).
+  with I_s = 2.52 nA, n = 1.752, V_T = 25.85 mV (D). At OD 0 (α = 0) no current flows through the diodes: Y = −2 X exactly, a clean stage. At OD 127 (R_p = 0) the diodes sit directly across the 1 MΩ. The stage is memoryless. Its output then passes the op-amp rail (below).
 - **Small-signal gain** (C from D): as X → 0 the diodes act as r_d = n V_T / (2 I_s) ≈ 8.99 MΩ and the diode branch draws α Y / (α R_p + r_d), so the gain is `−(1 MΩ ∥ ((α R_p + r_d) / α)) / R_i`: −2.000 at OD 0, −1.897 at OD 64, −1.800 at OD 127.
+- **Op-amp rail** (D, v1.4): the overdrive output and the tone-control output each pass `S(v)`: `v` for |v| ≤ 3.5 V; `sign(v) × (|v| − (|v| − 3.5 V)² / 4 V)` for 3.5 V < |v| < 5.5 V; ± 4.5 V beyond. The op-amps' swing on the 12 V supply is ± 4.5 V and they approach it softly over the last volt: S has a continuous slope, falling from 1 at 3.5 V to 0 at 5.5 V. Both stages run on the same rails, so a signal already near 4.5 V is rounded again by the tone-control stage, as in two cascaded op-amps. S runs at the voice-path rate, before the decimator.
 - **Tone control** (R: flat at centre; D: the rest): a first-order low shelf and a first-order high shelf in series, each the bilinear transform (with pre-warping at its midpoint) of
 
   `H_bass(s) = (s + ω_b √k_b) / (s + ω_b / √k_b)`, `H_treble(s) = k_t (s + ω_t / √k_t) / (s + ω_t √k_t)`
@@ -493,7 +494,7 @@ The 10 µF output capacitors into the 10 kΩ drawbars (1.6 Hz) are not modelled 
 - **Stereo setting:** the left channel is the path above. The right channel is a second pair of delay lines fed from the same input filters, with `tri` replaced by `−tri` in the delay and AM formulas of both rotors (D). The right delay lines run at all times, whatever the setting. With the Mono setting both output channels carry the left-channel signal.
 - **ROTARY ON:** `out = (1 − r) × input + r × rot`, where r follows RO (0 or 1) with a 1-pole response of τ = 1 ms (D), snapping per R-E1. With RO off and r settled, both channels carry the input exactly.
 
-**R-E12 Volume and output.** Output node (the hardware's high-level output) = `out × (volume/127) × (expression/127)²` (S: linear volume pot; D: expression law). The engine output is the output node × **0.5 per volt** (D), hard-clipped to ±1.0. The hardware's low-level output, SEND/RETURN jacks and footswitch jack are not reproduced; CC64 stands in for the footswitch (R-M1).
+**R-E12 Volume and output.** Output node (the hardware's high-level output) = `out × (volume/127) × (expression/127)²` (S: linear volume pot; D: expression law). The engine output is the output node × **0.25 per volt** (D; v1.4, was 0.5) through the output knee (D, v1.4): with v = node × 0.25, `v` for |v| ≤ 0.85; `sign(v) × (|v| − (|v| − 0.85)² / 0.6)` for 0.85 < |v| < 1.15; ± 1.0 beyond (continuous slope, never above ± 1.0). At 0.25 per volt the rail-limited 4.5 V maps to 1.125, so with the rotary off the op-amp rails, not the digital ceiling, limit the level; the knee is a safety net for rotary peaks. The hardware's low-level output, SEND/RETURN jacks and footswitch jack are not reproduced; CC64 stands in for the footswitch (R-M1).
 
 **R-E13 Dual mode.** The lower manual is a second set of key states, harp table, 45 buses, fixed filters, footage summers, drawbars, presets and selector, identical in every constant to the upper, fed by the same 97 tones. It has no percussion. Its key-downs fire the key click. Its output joins the mixer (R-E7). In Single mode the lower manual is not rendered; on Single → Dual its filter and summer states start at zero.
 
@@ -840,7 +841,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E11.4 | FAST, AM trim 35 and 0; 2 kHz sine at the rotary input | Envelope of `wet_high` | Modulated at 7.692 Hz between 1.0 and 0.65 of its maximum ± 0.01; unmodulated at 0 |
 | AC-E11.5 | 200 Hz sine at the rotary input, depth trims 0 | RO off vs on, measured at `out` (the volume input) | Off: `out` = input bit for bit after 20 ms; on: `0.5·in + 0.7·wet_low + 0.7·wet_high` ± 0.1 dB; the RO change follows a 1 ms time constant ± 5 % |
 | AC-E11.6 | Mono vs Stereo, FAST | L and R compared | Mono: L = R bit-identical; Stereo: L bit-identical to the Mono render, R delays and AM are those of `−tri` |
-| AC-E12.1 | Expression 127: volume 0, 64, 127; then volume 127, expression 64 | Gain from rotary output to engine output | 0; 64/127 × 0.5; 0.5 (± 0.01 dB); 0.5 × (64/127)²; engine output never exceeds ± 1.0 |
+| AC-E12.1 | Expression 127: volume 0, 64, 127; then volume 127, expression 64 | Gain from rotary output to engine output | 0; 64/127 × 0.25; 0.25 (± 0.01 dB); 0.25 × (64/127)²; engine output never exceeds ± 1.0 (a 10 V sine at volume 127 reaches exactly ± 1.0) |
 | AC-E13.1 | Dual; the same key and drawbars on upper and lower | (P) outputs captured | Lower equals upper bit for bit; M_lower joins the mixer; Single mode renders no lower signal even with lower fields set |
 | AC-E14.1 | Native build with subnormal checks | 60 s of silence after a chord, 44.1/48/96 kHz | No subnormal in any state variable |
 | AC-E14.2 | Native build; allocation hook (replaced `operator new`/`malloc`) and a test-build mutex/log wrapper used by all project code | 10 s of notes, CCs, commands, mode switches | Zero allocations, locks or logs in `render()`/`midi()` |
@@ -988,11 +989,11 @@ Each row is a (D) value a document check or a hardware measurement can replace, 
 | Top-octave divisors and duty | N set, `TOS_DUTY` 0.50 | Divider data sheet (some listings give this part a 30 % duty) |
 | Bus summing law, edge phase | linear, falling-edge | Tone-LSI data sheet, or scope one bus with 1, 2, 3 keys |
 | Scan clock | 2.6 ms frame | Scope the scan clock; record single-key attacks with KEY CLICK at 0 |
-| Signal level | A_S 0.25 V, 0.5 per volt | Output voltage of one 8′ key at full volume |
+| Signal level | A_S 0.25 V, 0.25 per volt | Output voltage of one 8′ key at full volume |
 | Drawbar law | 3 dB per step | Nine level readings on one drawbar |
 | Percussion | decay law, 6:1 ratio, linear VCA | Scope the envelope at decay min / max |
 | Key click | uniform noise, not retriggerable, instant gate edges, `CLICK_AMP_V` (the one-shot parts 270 kΩ / 0.022 µF compute to 6.5 ms against the printed 4 ms; its output is smoothed by 1 MΩ / 1000 pF) | Record bursts for single keys and fast repeats |
-| Overdrive | topology (v1.3: the pot divides Y to the diodes, so OD 0 is clean; the earlier series topology distorted 4–8 % at OD 0), diode parameters, ± 4.5 V (the chosen diodes give a small-signal gain of −1.8 at OD 127) | Re-read the stage on a cleaner scan; sine sweep at three knob positions |
+| Overdrive | topology (v1.3: the pot divides Y to the diodes, so OD 0 is clean; the earlier series topology distorted 4–8 % at OD 0), diode parameters, ± 4.5 V and the soft rail's 1 V knee (v1.4) (the chosen diodes give a small-signal gain of −1.8 at OD 127) | Re-read the stage on a cleaner scan; sine sweep at three knob positions |
 | Tone control | ± 12 dB, 250 Hz, 3 kHz | Derive from the Baxandall values, or sweep at min / centre / max |
 | Rotary effect | f_c, m, slow rates, AM depth and phase, mix gains, 800 Hz high-pass, pre-filter of the high path, 1.0 s high-rotor time constant | Sine sweeps and impulses into RETURN, recorded at the output on slow, fast and during switching; frequency-count both BBD clocks |
 | Dual mode | shared master oscillator, percussion on upper only | Two-manual service manual |

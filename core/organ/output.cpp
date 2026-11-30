@@ -1,16 +1,15 @@
 // R-E12 volume and output, see output.h.
 #include "organ/output.h"
 
+#include "organ/rail.h"
+
 namespace vcx3::organ {
 
 namespace {
 double knobGain(int v) { return static_cast<double>(v) / 127.0; }
 
 float engineOut(double node) {
-  double v = node * kOutputPerVolt;
-  if (v > kOutputClip) v = kOutputClip;
-  if (v < -kOutputClip) v = -kOutputClip;
-  return static_cast<float>(v);
+  return static_cast<float>(outputKnee(node * kOutputPerVolt));
 }
 }  // namespace
 

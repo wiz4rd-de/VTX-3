@@ -138,7 +138,8 @@ constexpr double kOdPotOhm = 1e6;                   // (S) R-E10: 1 MOhm B pot, 
 constexpr double kOdDiodeIs = 2.52e-9;              // (D) R-E10: I_s
 constexpr double kOdDiodeN = 1.752;                 // (D) R-E10: n
 constexpr double kOdThermalV = 25.85e-3;            // (D) R-E10: V_T
-constexpr double kOdClipV = 4.5;                    // (D) R-E10: op-amp swing on the 12 V supply
+constexpr double kRailV = 4.5;                      // (D) R-E10: op-amp swing on the 12 V supply (overdrive and tone-control outputs)
+constexpr double kRailKneeV = 1.0;                  // (D) R-E10 v1.4: soft rail, linear up to kRailV - 1 V, reaches kRailV at kRailV + 1 V
 constexpr double kToneBassHz = 250.0;               // (D) R-E10: low-shelf midpoint
 constexpr double kToneTrebleHz = 3000.0;            // (D) R-E10: high-shelf midpoint
 constexpr double kToneRangeDb = 12.0;               // (D) R-E10: gain = 12 dB x clamp((v - 64)/63, -1, 1)
@@ -173,8 +174,9 @@ constexpr double kRotOnTauS = 1e-3;                 // (D) R-E11: ROTARY ON mix 
 
 // ---------------------------------------------------------------------------------------------------------
 // R-E12 Volume and output
-constexpr double kOutputPerVolt = 0.5;              // (D) R-E12: engine output = output node x 0.5 per volt
-constexpr double kOutputClip = 1.0;                 // (D) R-E12: hard clip to +-1.0
+constexpr double kOutputPerVolt = 0.25;             // (D) R-E12: engine output = output node x 0.25 per volt (v1.4; was 0.5)
+constexpr double kOutputClip = 1.0;                 // (D) R-E12: ceiling +-1.0
+constexpr double kOutputKnee = 0.85;                // (D) R-E12 v1.4: soft knee, linear up to 0.85, reaches 1.0 at 1.15
 constexpr double kExpressionExponent = 2.0;         // (D) R-E12: (expression/127)^2
 
 // ---------------------------------------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 // R-E10 tone control: first-order low shelf (250 Hz) and high shelf (3 kHz) in series, bilinear with
-// pre-warping at the midpoints; the shelf gains in dB ramp (5 ms); exactly unity at 64. Voice-path rate.
+// pre-warping at the midpoints; the shelf gains in dB ramp (5 ms); exactly unity at 64. The stage output passes
+// the op-amp soft rail (rail.h, v1.4). Voice-path rate.
 //
 // Coefficients are recomputed on every sample of a ramp (§14: coefficient-update granularity). A shelf
 // whose gain is 0 dB and not ramping is bypassed (output = input exactly) as soon as its state has
