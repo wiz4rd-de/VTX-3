@@ -1,9 +1,10 @@
 <script lang="ts">
-  // The 900 × 420 overlay frame (§5.1), centred on the canvas. Focus moves into it on open, is trapped inside
+  // The overlay frame (§5.1: 900 × 420, in Single 820 × 420), centred on the canvas. Focus moves into it on open, is trapped inside
   // (R-U3) and returns to where it was on close.
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
-  import { CANVAS_H, CANVAS_W, OVERLAY_H, OVERLAY_W } from '../layout';
+  import { useApp } from '../ctx';
+  import { CANVAS_H, OVERLAY_H, canvasW, overlayW } from '../layout';
   import { FOCUSABLE_SELECTOR, trapIndex } from '../tabOrder';
 
   let {
@@ -13,6 +14,7 @@
     initialFocus,
   }: { title: string; testid: string; children: Snippet; initialFocus?: string } = $props();
 
+  const { store } = useApp();
   let dialog: HTMLDivElement;
 
   function focusables(): HTMLElement[] {
@@ -55,9 +57,9 @@
   aria-label={title}
   tabindex="-1"
   data-testid={testid}
-  style:left={`${(CANVAS_W - OVERLAY_W) / 2}px`}
+  style:left={`${(canvasW(store.mode) - overlayW(store.mode)) / 2}px`}
   style:top={`${(CANVAS_H - OVERLAY_H) / 2}px`}
-  style:width={`${OVERLAY_W}px`}
+  style:width={`${overlayW(store.mode)}px`}
   style:height={`${OVERLAY_H}px`}
   onkeydown={keydown}
 >

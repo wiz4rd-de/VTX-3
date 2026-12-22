@@ -1,6 +1,6 @@
 <script lang="ts">
   // The front panel (§5.2): upper plate then lower plate, sections left to right. DOM order is Tab order (R-U3).
-  import { CANVAS_W, CHEEK_W, LID_H, PANEL_BOTTOM, panelRight, panelSections, type GroupLegend, type SectionId } from '../layout';
+  import { STEP_Y, panelRight, panelSections, type GroupLegend, type SectionId } from '../layout';
   import { useApp } from '../ctx';
   import { paramInfo } from '../model';
   import Knob from './Knob.svelte';
@@ -66,18 +66,14 @@
     {/if}
   </div>
 {/each}
-{#if store.mode === 'single'}
-  <div
-    class="wordmark"
-    data-testid="wordmark"
-    style:left={`${panelRight('single')}px`}
-    style:top={`${LID_H}px`}
-    style:width={`${CANVAS_W - CHEEK_W - panelRight('single')}px`}
-    style:height={`${PANEL_BOTTOM - LID_H}px`}
-  >
-    VTX-3
-  </div>
-{/if}
+<div
+  class="wordmark"
+  data-testid="wordmark"
+  style:left={`${panelRight(store.mode) - 64}px`}
+  style:top={`${STEP_Y - 32}px`}
+>
+  VTX-3
+</div>
 
 <style>
   .section {
@@ -105,18 +101,18 @@
     stroke: var(--legend);
     stroke-width: 1;
   }
+  /* nameplate in the lower right corner of the upper plate */
   .wordmark {
     position: absolute;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    width: 60px;
+    text-align: center;
     font-family: 'Oswald', sans-serif;
     font-weight: 500;
-    font-size: 84px;
-    letter-spacing: 0.12em;
-    text-indent: 0.12em;
+    font-size: 17px;
+    line-height: 22px;
+    letter-spacing: 0.1em;
+    text-indent: 0.1em;
     color: var(--cap-ivory);
-    text-shadow: 0 2px 3px rgb(0 0 0 / 0.55);
     pointer-events: none;
     user-select: none;
   }

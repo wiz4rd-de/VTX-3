@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOXES, DRAWBAR_CAP_H, DRAWBAR_REST, DRAWBAR_STEP, DRAWBAR_TRAVEL, DRAWBAR_W, STEP_Y, fitScale, panelRight, panelSections } from '../src/layout';
+import { BOXES, DRAWBAR_CAP_H, DRAWBAR_REST, DRAWBAR_STEP, DRAWBAR_TRAVEL, DRAWBAR_W, STEP_Y, canvasW, fitScale, overlayW, panelRight, panelSections } from '../src/layout';
 import { DRAWBAR_PX_PER_UNIT } from '../src/pointer';
 import { panelTabNames, panelTabOrder, trapIndex } from '../src/tabOrder';
 import { FOOTAGES, PARAMS } from '../src/model';
@@ -122,24 +122,42 @@ describe('§5.2 geometry', () => {
 });
 
 describe('§5.1 / §4.4 scale', () => {
-  it('fits uniformly, clamped to 50–200 %', () => {
-    expect(fitScale(1400, 480, 'standalone', 0)).toBe(1);
-    expect(fitScale(2800, 960, 'plugin', 0)).toBe(2);
-    expect(fitScale(5000, 960, 'plugin', 0)).toBe(2);
-    expect(fitScale(1400, 960, 'standalone', 0)).toBe(1); // letterbox top and bottom
-    expect(fitScale(700, 240, 'standalone', 0)).toBe(0.5);
-    expect(fitScale(1050, 800, 'standalone', 0)).toBe(0.75);
+  it('the canvas is 852 px wide in Single and 1400 px in Dual; overlays fit into it', () => {
+    expect(canvasW('single')).toBe(852);
+    expect(canvasW('dual')).toBe(1400);
+    expect(overlayW('single')).toBe(820);
+    expect(overlayW('dual')).toBe(900);
+  });
+
+  it('desktop fits the canvas of the mode uniformly, clamped to 50–200 %', () => {
+    expect(fitScale(1400, 480, 'standalone', 0, 'dual')).toBe(1);
+    expect(fitScale(852, 480, 'standalone', 0, 'single')).toBe(1);
+    expect(fitScale(2800, 960, 'plugin', 0, 'dual')).toBe(2);
+    expect(fitScale(1704, 960, 'plugin', 0, 'single')).toBe(2);
+    expect(fitScale(5000, 960, 'plugin', 0, 'dual')).toBe(2);
+    expect(fitScale(1400, 960, 'standalone', 0, 'dual')).toBe(1); // letterbox top and bottom
+    expect(fitScale(852, 480, 'plugin', 0, 'dual')).toBeCloseTo(852 / 1400); // a host that kept the Single window
+    expect(fitScale(700, 240, 'standalone', 0, 'dual')).toBe(0.5);
+    expect(fitScale(1050, 800, 'standalone', 0, 'dual')).toBe(0.75);
   });
 
   it('web: stops at 50 % (the page scrolls); a percentage caps the scale; Fit fits', () => {
-    expect(fitScale(300, 200, 'web', 0)).toBe(0.5);
-    expect(fitScale(2800, 960, 'web', 0)).toBe(2);
-    expect(fitScale(2800, 960, 'web', 120)).toBe(1.2);
-    expect(fitScale(1050, 960, 'web', 120)).toBe(0.75);
-    expect(fitScale(2800, 960, 'web', 50)).toBe(0.5);
+    expect(fitScale(300, 200, 'web', 0, 'dual')).toBe(0.5);
+    expect(fitScale(2800, 960, 'web', 0, 'dual')).toBe(2);
+    expect(fitScale(2800, 960, 'web', 120, 'dual')).toBe(1.2);
+    expect(fitScale(1050, 960, 'web', 120, 'dual')).toBe(0.75);
+    expect(fitScale(2800, 960, 'web', 50, 'dual')).toBe(0.5);
+  });
+
+  it('web: Single has the same scale as Dual, so the panel gets narrower; below 100 % it uses the free width', () => {
+    expect(fitScale(1400, 900, 'web', 0, 'single')).toBe(1);
+    expect(fitScale(2100, 1200, 'web', 0, 'single')).toBe(1.5);
+    expect(fitScale(1050, 900, 'web', 0, 'single')).toBe(1);
+    expect(fitScale(639, 900, 'web', 0, 'single')).toBe(0.75);
+    expect(fitScale(1050, 900, 'web', 80, 'single')).toBe(0.8);
   });
 
   it('desktop ignores the zoom percentage (the window carries it)', () => {
-    expect(fitScale(2800, 960, 'standalone', 100)).toBe(2);
+    expect(fitScale(2800, 960, 'standalone', 100, 'dual')).toBe(2);
   });
 });

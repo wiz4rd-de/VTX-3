@@ -5,23 +5,23 @@
   import {
     BOXES,
     CANVAS_H,
-    CANVAS_W,
+    CANVAS_W_DUAL,
     CHEEK_W,
     DRAWBAR_CAP_H,
     DRAWBAR_REST,
     LID_H,
     PANEL_BOTTOM,
     STEP_Y,
+    canvasW,
     panelRight,
   } from '../layout';
 
   const { store } = useApp();
-  const right = $derived(panelRight(store.mode));
-  const plateW = $derived(right - CHEEK_W);
+  const width = $derived(canvasW(store.mode));
+  const plateW = $derived(panelRight(store.mode) - CHEEK_W);
   const openings = $derived(store.mode === 'dual' ? [BOXES.upper, BOXES.lower] : [BOXES.upper]);
 
   const LIP_Y = 56;
-  const INNER_W = CANVAS_W - 2 * CHEEK_W;
   const OPENING_H = DRAWBAR_REST + DRAWBAR_CAP_H - 4;
 
   interface Grain {
@@ -56,12 +56,14 @@
     });
   }
 
-  const lid = grain(CHEEK_W, 0, INNER_W, LIP_Y, 80, 11, false);
-  const fascia = grain(CHEEK_W, LID_H, INNER_W, PANEL_BOTTOM - LID_H, 420, 5, false);
-  const cheeks = [
-    { x: 0, seam: CHEEK_W - 2, grain: grain(1, 0, CANVAS_H, CHEEK_W - 4, 44, 7, true) },
-    { x: CANVAS_W - CHEEK_W, seam: CANVAS_W - CHEEK_W, grain: grain(CANVAS_W - CHEEK_W + 3, 0, CANVAS_H, CHEEK_W - 4, 44, 19, true) },
-  ];
+  // Drawn at the Dual width; the Single canvas cuts it off under the right cheek.
+  const lid = grain(CHEEK_W, 0, CANVAS_W_DUAL - 2 * CHEEK_W, LIP_Y, 80, 11, false);
+  const cheekGrain = [grain(1, 0, CANVAS_H, CHEEK_W - 4, 44, 7, true), grain(3, 0, CANVAS_H, CHEEK_W - 4, 44, 19, true)];
+  /** x of each cheek and, inside it, of the seam to the panel. */
+  const cheeks = $derived([
+    { x: 0, seam: CHEEK_W - 2, grain: cheekGrain[0] },
+    { x: width - CHEEK_W, seam: 0, grain: cheekGrain[1] },
+  ]);
 </script>
 
 {#snippet strokes(list: Grain[])}
@@ -70,7 +72,7 @@
   {/each}
 {/snippet}
 
-<svg class="art" width={CANVAS_W} height={CANVAS_H} viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`} aria-hidden="true">
+<svg class="art" {width} height={CANVAS_H} viewBox={`0 0 ${width} ${CANVAS_H}`} aria-hidden="true">
   <defs>
     <linearGradient id="vtx3-down" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#000" stop-opacity="0.75" />
@@ -122,16 +124,13 @@
     </linearGradient>
   </defs>
 
-  <!-- Walnut body: lid with its front lip, fascia right of the panel (Single), rail below -->
-  <rect class="wood" x="0" y="0" width={CANVAS_W} height={CANVAS_H} />
+  <!-- Walnut body: lid with its front lip, rail below -->
+  <rect class="wood" x="0" y="0" {width} height={CANVAS_H} />
   {@render strokes(lid)}
-  <rect fill="url(#vtx3-lid)" x={CHEEK_W} y="0" width={INNER_W} height={LIP_Y} />
-  {#if store.mode === 'single'}
-    {@render strokes(fascia)}
-  {/if}
-  <rect x={CHEEK_W} y={LIP_Y} width={INNER_W} height={LID_H - LIP_Y} fill="#000" fill-opacity="0.48" />
-  <rect x={CHEEK_W} y={LIP_Y - 1} width={INNER_W} height="1.5" fill="#fff" fill-opacity="0.2" />
-  <rect x={CHEEK_W} y={PANEL_BOTTOM} width={INNER_W} height={CANVAS_H - PANEL_BOTTOM} fill="#000" fill-opacity="0.42" />
+  <rect fill="url(#vtx3-lid)" x={CHEEK_W} y="0" width={plateW} height={LIP_Y} />
+  <rect x={CHEEK_W} y={LIP_Y} width={plateW} height={LID_H - LIP_Y} fill="#000" fill-opacity="0.48" />
+  <rect x={CHEEK_W} y={LIP_Y - 1} width={plateW} height="1.5" fill="#fff" fill-opacity="0.2" />
+  <rect x={CHEEK_W} y={PANEL_BOTTOM} width={plateW} height={CANVAS_H - PANEL_BOTTOM} fill="#000" fill-opacity="0.42" />
 
   <!-- Upper and lower plate with the step between them -->
   <rect class="panel" x={CHEEK_W} y={LID_H} width={plateW} height={PANEL_BOTTOM - LID_H} />
@@ -142,23 +141,20 @@
   <rect fill="url(#vtx3-down)" fill-opacity="0.55" x={CHEEK_W} y={STEP_Y + 1.5} width={plateW} height="9" />
   <rect x={CHEEK_W} y={PANEL_BOTTOM - 1} width={plateW} height="1" fill="#fff" fill-opacity="0.12" />
   <rect x={CHEEK_W} y={PANEL_BOTTOM} width={plateW} height="2" fill="#000" fill-opacity="0.8" />
-  {#if store.mode === 'single'}
-    <rect x={right - 1} y={LID_H} width="1" height={PANEL_BOTTOM - LID_H} fill="#fff" fill-opacity="0.12" />
-    <rect x={right} y={LID_H} width="3" height={PANEL_BOTTOM - LID_H} fill="#000" fill-opacity="0.75" />
-  {/if}
-
   {#each openings as o (o.x)}
     <rect class="opening" x={o.x} y={LID_H} width={o.w} height={OPENING_H} />
     <rect x={o.x} y={LID_H + OPENING_H} width={o.w} height="1" fill="#fff" fill-opacity="0.1" />
   {/each}
   <!-- Shadow the lid casts on everything below it -->
-  <rect fill="url(#vtx3-down)" x={CHEEK_W} y={LID_H} width={INNER_W} height="16" />
+  <rect fill="url(#vtx3-down)" x={CHEEK_W} y={LID_H} width={plateW} height="16" />
 
-  {#each cheeks as c (c.x)}
-    <rect class="wood" x={c.x} y="0" width={CHEEK_W} height={CANVAS_H} />
-    {@render strokes(c.grain)}
-    <rect fill="url(#vtx3-cheek)" x={c.x} y="0" width={CHEEK_W} height={CANVAS_H} />
-    <rect x={c.seam} y="0" width="2" height={CANVAS_H} fill="#000" fill-opacity="0.8" />
+  {#each cheeks as c, i (i)}
+    <g transform={`translate(${c.x} 0)`}>
+      <rect class="wood" width={CHEEK_W} height={CANVAS_H} />
+      {@render strokes(c.grain)}
+      <rect fill="url(#vtx3-cheek)" width={CHEEK_W} height={CANVAS_H} />
+      <rect x={c.seam} width="2" height={CANVAS_H} fill="#000" fill-opacity="0.8" />
+    </g>
   {/each}
 </svg>
 

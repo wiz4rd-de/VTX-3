@@ -261,7 +261,8 @@
     min-height: 0;
   }
   .list {
-    width: 600px;
+    flex: 1;
+    min-width: 0;
     height: 312px;
     overflow-y: auto;
     border: 1px solid rgb(236 233 225 / 0.16);

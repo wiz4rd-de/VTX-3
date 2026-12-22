@@ -2,7 +2,7 @@
   // Hover tooltip (R-P3): shows the display string the core sent for the hovered control, verbatim. It appears
   // after a short hover delay, at once while a control is dragged, and never changes a value.
   import { useApp } from '../ctx';
-  import { CANVAS_W } from '../layout';
+  import { canvasW } from '../layout';
   import { tooltipKey } from '../tooltip';
   import { panelSections } from '../layout';
 
@@ -32,7 +32,7 @@
     const c = controls.get(shownKey);
     return c ? (store.displays[tooltipKey(c)] ?? '') : '';
   });
-  const align = $derived(ui.hover ? (ui.hover.x < 160 ? 'start' : ui.hover.x > CANVAS_W - 160 ? 'end' : 'middle') : 'middle');
+  const align = $derived(ui.hover ? (ui.hover.x < 160 ? 'start' : ui.hover.x > canvasW(store.mode) - 160 ? 'end' : 'middle') : 'middle');
 </script>
 
 {#if text && ui.hover && ui.overlay === null}

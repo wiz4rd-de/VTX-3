@@ -1,11 +1,10 @@
-// The fixed 1400 × 480 logical-px layout of SPEC §5.1/§5.2 and the scale-to-fit rule.
+// The fixed logical-px layout of SPEC §5.1/§5.2 — 852 × 480 in Single, 1400 × 480 in Dual — and the scale-to-fit rule.
 
 import type { Build, Mode } from './model';
 import { FOOTAGES, SELECTOR_CHOICES, clamp } from './model';
 
-export const CANVAS_W = 1400;
+export const CANVAS_W_DUAL = 1400;
 export const CANVAS_H = 480;
-export const OVERLAY_W = 900;
 export const OVERLAY_H = 420;
 export const SCALE_MIN = 0.5;
 export const SCALE_MAX = 2;
@@ -23,12 +22,23 @@ export const LID_H = 66;
 export const PANEL_BOTTOM = 466;
 /** y of the step between the upper plate (small knobs, drawbars) and the lower plate (large knobs, switches). */
 export const STEP_Y = 326;
-/** Offset of the Lower manual's columns from the Upper's. */
+/** Offset of the Lower manual's columns from the Upper's: the width the second drawbar set adds. */
 const MANUAL_DX = 548;
+
+/** Canvas width: Single is narrower by the second drawbar set. */
+export function canvasW(mode: Mode): number {
+  return mode === 'dual' ? CANVAS_W_DUAL : CANVAS_W_DUAL - MANUAL_DX;
+}
+
+/** Overlays are 900 px wide, or as wide as the Single canvas allows. */
+export function overlayW(mode: Mode): number {
+  return Math.min(900, canvasW(mode) - 32);
+}
 
 /** §5.2 section boxes (x, y, w, h). The rotary section stands right of the last selector, so it moves with the mode. */
 export const BOXES = {
-  bar: { x: 52, y: 10, w: 1296, h: 40 },
+  barSingle: { x: 52, y: 10, w: 748, h: 40 },
+  barDual: { x: 52, y: 10, w: 1296, h: 40 },
   tone: { x: 48, y: 66, w: 218, h: 256 },
   upper: { x: 272, y: 66, w: 476, h: 256 },
   lower: { x: 272 + MANUAL_DX, y: 66, w: 476, h: 256 },
@@ -40,18 +50,21 @@ export const BOXES = {
   rotaryDual: { x: 660 + MANUAL_DX, y: 330, w: 114, h: 130 },
 } as const satisfies Record<string, Box>;
 
-/** Right edge of the panel plates. Single: the rest is a walnut fascia with the wordmark. */
+/** Right edge of the panel plates, where the right cheek begins. */
 export function panelRight(mode: Mode): number {
-  return mode === 'dual' ? CANVAS_W - CHEEK_W : CANVAS_W - CHEEK_W - MANUAL_DX;
+  return canvasW(mode) - CHEEK_W;
 }
 
 /**
  * Uniform scale for a viewport (§5.1, §4.4 Zoom). Desktop: fit, clamped to 50–200 % (the native window carries the
- * zoom). Web: a zoom percentage caps the scale; Fit fits the viewport; the scale never drops below 50 % (the page
- * scrolls instead).
+ * zoom and the mode's width). Web: a zoom percentage caps the scale; Fit fits the viewport; the scale never drops
+ * below 50 % (the page scrolls instead). On the web Single is fitted as if it were as wide as Dual, so that the
+ * controls keep their size and the panel gets narrower; only below 100 % does it use the width it saves.
  */
-export function fitScale(viewportW: number, viewportH: number, build: Build, zoomPercent: number): number {
-  const fit = Math.min(viewportW / CANVAS_W, viewportH / CANVAS_H);
+export function fitScale(viewportW: number, viewportH: number, build: Build, zoomPercent: number, mode: Mode): number {
+  const fitWidth = (w: number) => Math.min(viewportW / w, viewportH / CANVAS_H);
+  const own = fitWidth(canvasW(mode));
+  const fit = build === 'web' ? Math.max(fitWidth(CANVAS_W_DUAL), Math.min(own, 1)) : own;
   const cap = build === 'web' && zoomPercent > 0 ? zoomPercent / 100 : SCALE_MAX;
   return clamp(Math.min(fit, cap), SCALE_MIN, SCALE_MAX);
 }

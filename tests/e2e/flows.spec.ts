@@ -257,12 +257,12 @@ test('AC-F6.1 Dual → Single → Dual releases the lower keys, keeps upper keys
   await h.expectSound(page);
 
   await h.setMode(page, 'single');
-  await expect(page.getByTestId('wordmark')).toBeVisible();
+  await expect(page.getByTestId('section-lower')).toHaveCount(0);
   await expect(page.locator('[data-testid^="ctl-l_"]')).toHaveCount(0);
   await h.expectSound(page); // the upper key keeps sounding
 
   await h.setMode(page, 'dual');
-  await expect(page.getByTestId('wordmark')).toHaveCount(0);
+  await expect(page.getByTestId('section-lower')).toContainText('LOWER');
   expect(await lower()).toEqual(lowerBefore);
 
   await page.keyboard.up('KeyA');

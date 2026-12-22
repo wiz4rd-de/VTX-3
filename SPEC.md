@@ -1,6 +1,6 @@
 # VTX-3 — Product Spec
 
-Nov 11, 2026 · Marco Funk · v1.2 (ambiguity-reviewed; every change from v1.1 is listed in `VTX3-REVIEW.md`) · v1.3 Nov 30, 2026: R-E10 overdrive pot law, OD 0 is linear · v1.4 Nov 30, 2026: soft op-amp rails (R-E10) and output knee (R-E12) (`DECISIONS.md`, "Owner changes") · v1.5 Dec 22, 2026: product renamed to VTX-3 (`DECISIONS.md`, "Owner changes") · v1.6 Dec 22, 2026: panel layout and look after the owner's photo of the hardware (§5.1, §5.2, §7.7, §11; `DECISIONS.md`, "Owner changes")
+Nov 11, 2026 · Marco Funk · v1.2 (ambiguity-reviewed; every change from v1.1 is listed in `VTX3-REVIEW.md`) · v1.3 Nov 30, 2026: R-E10 overdrive pot law, OD 0 is linear · v1.4 Nov 30, 2026: soft op-amp rails (R-E10) and output knee (R-E12) (`DECISIONS.md`, "Owner changes") · v1.5 Dec 22, 2026: product renamed to VTX-3 (`DECISIONS.md`, "Owner changes") · v1.6 Dec 22, 2026: panel layout and look after the owner's photo of the hardware, and a canvas width that depends on the mode (§4.4, §5.1, §5.2, §7.7, §11, F-6; `DECISIONS.md`, "Owner changes")
 
 This is the single source of truth for building VTX-3. Sections 1–13 and 15 are decided. §14 lists what is deliberately left to the implementer. Anything this spec does not cover is handled by the rule in KICKOFF.md: choose the simplest behaviour consistent with the overview, glossary and existing rules — the one that adds no new state, setting or UI — record it in `DECISIONS.md`, and continue.
 
@@ -164,7 +164,7 @@ Volume, Tune and the two channels are saved in state. Expression is not saved an
 
 Each trim has a "Reset" control that restores its default, and the overlay has "Reset all". A trim change takes effect at the next frame boundary. Trims are stored as integer multiples of their step.
 
-**Zoom.** Desktop (plugin and standalone): a percentage sets the window size (percentage × 1400 × 480) immediately. Fit: on the first open, the window opens at 100 % if that fits the screen, otherwise at the largest 10 % step that fits; resizing the window by hand sets the scale directly and selects Fit. The window always reopens at its last scale, which is saved in state. Web: a percentage caps the scale and the canvas fits the viewport up to that cap; Fit fits the viewport.
+**Zoom.** Desktop (plugin and standalone): a percentage sets the window size (percentage × the canvas of the mode, §5.1) immediately. Fit: on the first open, the window opens at 100 % if that fits the screen, otherwise at the largest 10 % step that fits; resizing the window by hand sets the scale directly and selects Fit. The window always reopens at its last scale, which is saved in state. A mode change keeps the scale and changes the width (F-6). Web: a percentage caps the scale and the canvas fits the viewport up to that cap; Fit fits the viewport. On the web Single is scaled as if it were as wide as Dual, so its controls keep their size and the panel gets narrower; only below 100 % does it use the width it saves.
 
 ### 4.5 Files
 
@@ -233,17 +233,17 @@ The blob is little-endian. It begins with the ASCII magic `VTX3` and a u16 versi
 
 ### 5.1 Canvas and scaling
 
-One fixed layout of **1400 × 480 logical px**, drawn entirely as SVG/HTML vectors; no raster images. The layout is scaled uniformly to fit the window, keeping its aspect ratio and letterboxing the remainder in `--body`; the scale is clamped to 50–200 %, and the layout never reflows. Desktop windows have a fixed-aspect constrainer, minimum 700 × 240, maximum 2800 × 960; on the web the scale stops at 50 % and the page scrolls. Overlays are **900 × 420 logical px**, scaled with the canvas and centred, over a dimmed panel. All pointer distances in R-U1 are logical px.
+One fixed layout per mode, **852 × 480 logical px** in Single and **1400 × 480** in Dual, drawn entirely as SVG/HTML vectors; no raster images. The layout is scaled uniformly to fit the window, keeping its aspect ratio and letterboxing the remainder in `--body`; the scale is clamped to 50–200 %, and the layout never reflows. Desktop windows have a fixed-aspect constrainer, minimum 50 %, maximum 200 % of the mode's canvas; on the web the scale stops at 50 % and the page scrolls. Overlays are **900 × 420 logical px** (820 × 420 in Single), scaled with the canvas and centred, over a dimmed panel. All pointer distances in R-U1 are logical px.
 
 ### 5.2 Panel layout
 
-The panel follows the hardware: a walnut body with a lid above, end cheeks left and right and a rail below, around two charcoal plates. The **upper plate** (y 66–326) carries the small knobs and the drawbars, the **lower plate** (y 326–466) the large knobs and the switches. In Dual mode the plates reach from cheek to cheek (x 40–1360); in Single mode they end at x 812, and the walnut fascia to their right carries the wordmark `VTX-3`.
+The panel follows the hardware: a walnut body with a lid above, end cheeks left and right and a rail below, around two charcoal plates. The **upper plate** (y 66–326) carries the small knobs and the drawbars, the **lower plate** (y 326–466) the large knobs and the switches. The plates reach from cheek to cheek: x 40–812 in Single, x 40–1360 in Dual. The wordmark `VTX-3` stands small in the lower right corner of the upper plate.
 
 Boxes (x, y, w, h); inside each box the controls appear in the order listed. "+548" is the offset of the lower manual.
 
 | Section | Box | Contents |
 | --- | --- | --- |
-| Registration bar (on the lid) | 52, 10, 1296, 40 | ◀ and ▶ buttons; slot number and name (`12 GOSPEL`; an empty name shows `12`), followed by a dot while EDITED; STORE button; MANAGER button; SETTINGS button; notice area (right-aligned) |
+| Registration bar (on the lid) | 52, 10, 748 (Dual 1296), 40 | ◀ and ▶ buttons; slot number and name (`12 GOSPEL`; an empty name shows `12`), followed by a dot while EDITED; STORE button; MANAGER button; SETTINGS button; notice area (right-aligned) |
 | Tone (upper plate) | 48, 66, 218, 256 | Small knobs in three rows of two: TUNE, OVERDRIVE; BASS, TREBLE; PERCUS VOL, PERCUS DECAY |
 | Upper (upper plate) | 272, 66, 476, 256 | nine drawbars |
 | Lower (upper plate) | 820, 66, 476, 256 | Dual only: nine drawbars |
@@ -336,7 +336,7 @@ There is no confirmation and no undo.
 ### F-6 Changing mode
 
 1. At the next frame boundary the engine switches. Single → Dual: the lower manual starts with no keys down. Dual → Single: all lower-manual keys are released at once.
-2. The panel redraws. The panel state, bank, current slot, EDITED flag and performance settings are unchanged.
+2. The panel redraws, wider in Dual and narrower in Single, at the same scale. Desktop windows change their width with it; if the Dual window does not fit on the screen, it opens at the largest 10 % step below the current scale that fits, which becomes the saved scale, with Zoom Fit. The standalone window moves as far as needed to stay on its screen. If a plugin host does not grant the new size, the whole panel is scaled into the area the host gives, and the saved scale is unchanged. The panel state, bank, current slot, EDITED flag and performance settings are unchanged.
 3. Upper-manual keys that are down keep sounding.
 
 ### F-7 Close, reload, relaunch
@@ -868,7 +868,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
-| AC-P1.1 | Every control, both modes | Moved | Its §4.1 / §4.2 value changes; the lower manual has controls only in Dual; Single shows the wordmark there |
+| AC-P1.1 | Every control, both modes | Moved | Its §4.1 / §4.2 value changes; the lower manual has controls only in Dual; the wordmark shows in both |
 | AC-P2.1 | CLEAN | Each edit source; an unchanged-value host write (tested first); TUNE and VOLUME; a rename of the current slot | EDITED; still CLEAN; still CLEAN; still CLEAN |
 | AC-P3.1 | Every knob at 0, 64, 127 and every drawbar at 0, 4, 8 | Tooltip and host strings | Identical and formatted per R-P3 (`Upper 8' 4 = -12.0 dB`; drawbar 0 = `off`) |
 | AC-P4.1 | — | A free slot of the default bank is read | Fields and name equal R-P4 |
@@ -877,6 +877,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-F4.1 | EDITED on slot 3 | STORE; "Store here" on row 9 | Slot 3 written with name, CLEAN, notice "Stored to 3"; slot 9 written and current |
 | AC-F5.1 | Registration manager | Load `.vtx3`; load `.vtx3bank`; rename a row to `é😀abcdefghijklm`; drag row 2 → 9; export bank and registration; a `.wav`; two files dropped; Cancel in the file dialog | Each as F-5 / §4.3 / §5.4 with the stated notices; the name becomes `??abcdefghij`; Cancel changes nothing |
 | AC-F6.1 | Dual with keys held on both manuals | Mode → Single → Dual | Lower keys released, upper keep sounding; panel redraws; lower fields unchanged after the round trip |
+| AC-F6.2 | Desktop editor and web page, Single, one scale | Mode → Dual → Single; the same in a host that keeps its window size | Width 852 → 1400 → 852 × scale, height and saved scale unchanged; in that host the editor stays inside the area it has, saved scale unchanged |
 | AC-F7.1 | Standalone (`VTX3_STATE_DIR`) and web | A drawbar edit and a STORE, quit within 1 s / reload; a failed standalone write; IndexedDB disabled | The same state returns; the previous `state.bin` stays intact and the status line and status message show; the status message "Changes will not be saved in this browser." shows |
 | AC-F8.1 | Service overlay | High rotor slow rate typed 1.50, 9, abc; Reset; a trim change while CLEAN | 1.50; 2.00; reverted; 0.83; still CLEAN; values survive a restart |
 | AC-D1.1 | Every §4.7 field set to non-default values | `saveState` → `loadState` | All fields equal; expression is 127 |
@@ -925,7 +926,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | R-K1, R-K2 | AC-K1.1, AC-K2.x |
 | R-U1 – R-U3 | AC-U1.1 – AC-U3.1 |
 | R-L1 – R-L5 | AC-L1.1, AC-L4.1, AC-L5.1 |
-| F-1 – F-8 | AC-F1.1, AC-P2.1 (F-2), AC-F3.1, AC-F4.1, AC-F5.1, AC-F6.1, AC-F7.1, AC-F8.1 |
+| F-1 – F-8 | AC-F1.1, AC-P2.1 (F-2), AC-F3.1, AC-F4.1, AC-F5.1, AC-F6.1, AC-F6.2, AC-F7.1, AC-F8.1 |
 | §4.6, §5, §9, §15 | AC-PL1–PL3, AC-SC1–SC3, AC-N1.1, AC-B1/B2, AC-D6.1 |
 
 ## 14. Implementer's latitude

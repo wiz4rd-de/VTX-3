@@ -5,12 +5,12 @@
   import { useApp } from '../ctx';
 
   const { store, ui, actions } = useApp();
-  const box = BOXES.bar;
+  const box = $derived(store.mode === 'dual' ? BOXES.barDual : BOXES.barSingle);
   const message = $derived(ui.overlay === 'manager' ? store.statusMessage : (store.notice ?? store.statusMessage));
 </script>
 
 <div
-  class="bar"
+  class={['bar', store.mode]}
   data-testid="registration-bar"
   style:left={`${box.x}px`}
   style:top={`${box.y}px`}
@@ -96,6 +96,19 @@
     letter-spacing: 0.03em;
     font-variant-numeric: tabular-nums;
     white-space: pre;
+  }
+  /* Single: a shorter name field, and notices may take two lines */
+  .single .slot {
+    width: 220px;
+  }
+  .single .notice {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    font-size: 11px;
+    line-height: 13px;
   }
   .dot {
     width: 8px;
