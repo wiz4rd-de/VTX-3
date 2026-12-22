@@ -1,5 +1,5 @@
 # TEMPORARY, removed before the merge: regenerates the AC-SC1 baselines of tests/e2e/__screenshots__/chromium-darwin/
-# on a macOS runner and uploads them. Nothing is pushed.
+# on a macOS runner and commits them to the pull request's branch.
 name: macOS screenshot baselines (temporary)
 
 on:
@@ -41,3 +41,29 @@ jobs:
           path: tests/e2e/__screenshots__/chromium-darwin
           if-no-files-found: error
           retention-days: 7
+
+  commit:
+    name: Commit chromium-darwin
+    needs: darwin-baselines
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.head_ref }}
+      - name: Commit and push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          dir=tests/e2e/__screenshots__/chromium-darwin
+          rm -rf "$dir"
+          gh run download "$GITHUB_RUN_ID" --name chromium-darwin --dir "$dir"
+          git add -A "$dir"
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Regenerate the macOS AC-SC1 screenshot baselines"
+          git push origin "HEAD:refs/heads/$BRANCH"
