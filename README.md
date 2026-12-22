@@ -114,6 +114,25 @@ Start the standalone with `open build-plugin/plugin/VTX3_artefacts/Release/Stand
 `build-plugin\plugin\VTX3_artefacts\Release\Standalone\VTX-3.exe` (Windows) or
 `build-plugin/plugin/VTX3_artefacts/Release/Standalone/VTX-3` (Linux).
 
+### Linux: build in Docker
+
+On Linux the plugins can also be built with nothing but Docker installed (no Node.js, compiler or `-dev` packages):
+
+```sh
+tools/docker-build.sh                 # builds, then installs the VST3 into ~/.vst3
+tools/docker-build.sh --no-install    # only builds
+```
+
+The VST3 and the standalone are in `build-docker/plugin/VTX3_artefacts/Release/` (`VST3/VTX-3.vst3`,
+`Standalone/VTX-3`). The script mounts the repository into an Ubuntu 24.04 container (`docker/Dockerfile`, built on
+the first run) and runs as your user, so the files belong to you and later runs only rebuild what changed. It is a
+release build without tests; see "Linux tests in Docker" for those.
+
+To run them, the system needs glibc 2.38 and the libstdc++ of GCC 13.2 or newer (Ubuntu 24.04, Debian 13; not
+Ubuntu 22.04 or Debian 12, where only a native build runs), and WebKitGTK for the panel: `libwebkit2gtk-4.1-0`
+(Debian, Ubuntu), `webkit2gtk4.1` (Fedora) or `webkit2gtk-4.1` (Arch). The script ends with a warning when something
+is missing.
+
 ## WASM tests (the core test binary under Node)
 
 ```sh
@@ -191,7 +210,7 @@ there and copies the Playwright results to `test-results/linux-docker/` (`VTX3_D
 `--update-sc1`, the baselines to `tests/e2e/__screenshots__/chromium-linux/`. Network access is needed for the
 image pull and `npm ci` only. `VTX3_E2E_WORKERS` sets the Playwright workers.
 
-## Linux tests in Docker (from macOS)
+## Linux tests in Docker (from any host)
 
 ```sh
 tools/linux-docker-check.sh                 # core build + full core ctest with GCC (the AC-E1.3 goldens on Linux)
@@ -200,7 +219,7 @@ tools/linux-docker-check.sh plugin          # plugin build, plugin ctest and plu
 tools/linux-docker-check.sh all             # core, core-clang, plugin
 ```
 
-The only way to check the Ubuntu criteria (AC-B1, the cross-OS AC-E1.3 hashes, AC-PL1 for the Linux VST3) on
+The way to check the Ubuntu criteria (AC-B1, the cross-OS AC-E1.3 hashes, AC-PL1 for the Linux VST3) on
 another OS before CI. The script runs the Ubuntu commands above in an `ubuntu:24.04` container (pinned by
 digest; `linux/amd64`, as the GitHub runners, which Docker Desktop on Apple silicon runs with Rosetta) with the
 README's packages, clang and Node.js 22, on a copy of the working tree without its ignored files (no host build
