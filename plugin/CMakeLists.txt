@@ -1,5 +1,8 @@
 # VTX-3 plugin (VST3, AU on macOS) and standalone app (SPEC §9.2, §9.3, §9.4). Added by the root CMakeLists.txt
-# when VTX3_BUILD_PLUGIN is ON, after third_party/JUCE (JUCE 9.0.5, unmodified).
+# when VTX3_BUILD_PLUGIN is ON, after AudioPluginsCore has provided JUCE (unmodified).
+#
+# VTX-3 calls juce_add_plugin itself instead of the core's add_template_plugin(), which has no web-view editor,
+# no custom standalone app and other bundle IDs and formats than SPEC §9.3.
 #
 # macOS universal binaries: configure with -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" (CI); a local build may
 # use the host architecture only.
@@ -156,4 +159,8 @@ target_link_libraries(VTX3
 
 if(VTX3_BUILD_TESTS)
   add_subdirectory("${PROJECT_SOURCE_DIR}/tests/plugin" "${CMAKE_BINARY_DIR}/tests/plugin")
+  add_subdirectory("${PROJECT_SOURCE_DIR}/tests/aliasing" "${CMAKE_BINARY_DIR}/tests/aliasing")
+  # AudioPluginsCore's pluginval test of the VST3 (strictness TEMPLATE_PLUGINVAL_STRICTNESS, default 10).
+  # tools/run_pluginval.sh remains the AC-PL1 check and also covers the AU.
+  template_add_pluginval_tests(VTX3)
 endif()

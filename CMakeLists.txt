@@ -21,6 +21,24 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(Vtx3Determinism)
 include(Vtx3Embed)
 
+# AudioPluginsCore (cmake/Versions.cmake) pins and fetches JUCE, Catch2 and pluginval and brings the shared
+# build settings, the pluginval tests and the offline-render and aliasing harness. The core-only and WASM test
+# builds take just its Catch2 pin (tests/CMakeLists.txt), the web build needs nothing from it.
+if(VTX3_BUILD_PLUGIN OR VTX3_BUILD_TESTS)
+  include(cmake/Versions.cmake)
+  include(cmake/FetchCore.cmake)
+endif()
+if(VTX3_BUILD_PLUGIN)
+  if(EMSCRIPTEN)
+    message(FATAL_ERROR "VTX3_BUILD_PLUGIN cannot be used with Emscripten")
+  endif()
+  set(TEMPLATE_BUILD_TESTS ${VTX3_BUILD_TESTS})
+  set(CATCH_INSTALL_DOCS OFF CACHE BOOL "" FORCE)
+  set(CATCH_INSTALL_EXTRAS OFF CACHE BOOL "" FORCE)
+  include("${TEMPLATE_CORE_DIR}/cmake/TemplateCore.cmake")
+  set(CMAKE_CXX_STANDARD 17)  # SPEC §9.4: VTX-3's own code is C++17; the core's harness asks for 20 itself
+endif()
+
 add_subdirectory(core)
 
 if(VTX3_BUILD_TESTS)
@@ -33,18 +51,7 @@ if(VTX3_BUILD_BENCH)
 endif()
 
 if(VTX3_BUILD_PLUGIN)
-  if(EMSCRIPTEN)
-    message(FATAL_ERROR "VTX3_BUILD_PLUGIN cannot be used with Emscripten")
-  endif()
-  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/JUCE/CMakeLists.txt")
-    message(FATAL_ERROR "JUCE submodule missing: run `git submodule update --init --depth 1`")
-  endif()
-  add_subdirectory(third_party/JUCE EXCLUDE_FROM_ALL)
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/plugin/CMakeLists.txt")
-    add_subdirectory(plugin)
-  else()
-    message(STATUS "VTX-3: plugin/ not present yet; only JUCE was added")
-  endif()
+  add_subdirectory(plugin)
 endif()
 
 if(VTX3_BUILD_WEB)

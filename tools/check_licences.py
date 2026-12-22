@@ -8,7 +8,7 @@
     --root DIR                                # repository to check (default: this script's repository)
 
 titles      Fails if a git-tracked first-party file contains the full title of the GNU GPL or of the GNU
-            AGPL. Excluded: submodules (JUCE), docs/, SPEC.md and KICKOFF.md. The titles are assembled from
+            AGPL. Excluded: submodules, docs/, SPEC.md and KICKOFF.md. The titles are assembled from
             fragments below, so this file does not contain them. What counts as a title (DECISIONS.md, "CI,
             licences, benchmarks"): the three title words (general, public, then licence or license) in any
             case, separated by any run of whitespace or comment characters (a title wrapped across comment
@@ -20,7 +20,7 @@ titles      Fails if a git-tracked first-party file contains the full title of t
 components  Derives the shipped components and checks that docs/LICENSES.md lists each one, with its version
             and licence, in its "Shipped components" section:
               - the JUCE modules the plugin links (plugin/CMakeLists.txt, closed over the module
-                dependencies of third_party/JUCE/JUCE.spdx.json) and the third-party code those modules
+                dependencies of JUCE's JUCE.spdx.json, see below) and the third-party code those modules
                 contain, minus what this configuration does not compile (NOT_COMPILED below);
               - the Windows WebView2 SDK (its pinned version in plugin/CMakeLists.txt);
               - the Emscripten runtime linked into the web build (the emcc pin of web/build.sh);
@@ -32,14 +32,19 @@ components  Derives the shipped components and checks that docs/LICENSES.md list
             packages may also be MPL-2.0. Every build/test package must be listed in the "Build and test
             tools" section. Nothing shipped may be under a GPL-family licence (R-L1).
 
+JUCE.spdx.json is read from the JUCE checkout in the dependency cache (.cache/deps, or TEMPLATE_DEPS_CACHE_DIR)
+at the version that the pinned AudioPluginsCore release names. A plugin configure or `tools/fetch_core.sh --juce`
+puts it there.
+
 Python 3.10+, standard library only. Exit status: 0 pass, 1 a check failed, 2 setup error (no git, no JUCE
-submodule, unreadable inputs).
+checkout, unreadable inputs).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -165,10 +170,34 @@ def read_text(path: Path) -> str:
         raise SetupError(f"cannot read {path}: {e}") from e
 
 
+def cmake_set(path: Path, name: str) -> str:
+    """The value of `set(NAME "value")` in a CMake file."""
+    m = re.search(rf'^set\({name}\s+"([^"]+)"\)', read_text(path), re.MULTILINE)
+    if not m:
+        raise SetupError(f"{name} not found in {path}")
+    return m.group(1)
+
+
+def juce_spdx_path(root: Path) -> Path:
+    """JUCE.spdx.json of the JUCE version that the pinned AudioPluginsCore release names."""
+    hint = "run `tools/fetch_core.sh --juce`"
+    deps = Path(os.environ.get("TEMPLATE_DEPS_CACHE_DIR") or root / ".cache" / "deps")
+    core = os.environ.get("TEMPLATE_CORE_SOURCE_DIR")
+    core_dir = Path(core) if core else (
+        deps / f"AudioPluginsCore-{cmake_set(root / 'cmake' / 'Versions.cmake', 'TEMPLATE_CORE_VERSION')}")
+    versions = core_dir / "cmake" / "CoreVersions.cmake"
+    if not versions.is_file():
+        raise SetupError(f"{versions} missing: {hint}")
+    juce = f"JUCE-{cmake_set(versions, 'TEMPLATE_JUCE_VERSION')}"
+    # The cache adds "-patched-<hash>" to the name when the core patches JUCE.
+    for d in [deps / juce, *sorted(deps.glob(f"{juce}-patched-*"))]:
+        if (d / "JUCE.spdx.json").is_file():
+            return d / "JUCE.spdx.json"
+    raise SetupError(f"{deps / juce / 'JUCE.spdx.json'} missing: {hint}")
+
+
 def juce_components(root: Path) -> list[Component]:
-    spdx_path = root / "third_party" / "JUCE" / "JUCE.spdx.json"
-    if not spdx_path.is_file():
-        raise SetupError(f"{spdx_path} missing: run `git submodule update --init --depth 1`")
+    spdx_path = juce_spdx_path(root)
     spdx = json.loads(read_text(spdx_path))
     cmake = read_text(root / "plugin" / "CMakeLists.txt")
     packages = {p["SPDXID"]: p for p in spdx["packages"]}

@@ -33,8 +33,10 @@ LGPL_V2 = " ".join(("GNU", "Lib" + "rary") + _GPL_WORDS)
 
 
 def run(script: str, *args: str) -> subprocess.CompletedProcess:
+    # Copies of the repository have no dependency cache: they read JUCE's SPDX file from this repository's.
+    env = {"TEMPLATE_DEPS_CACHE_DIR": str(ROOT / ".cache" / "deps"), **os.environ}
     return subprocess.run([sys.executable, str(TOOLS / script), *args], capture_output=True, text=True,
-                          encoding="utf-8", errors="replace")
+                          encoding="utf-8", errors="replace", env=env)
 
 
 def git(cwd: Path, *args: str) -> None:
@@ -53,18 +55,16 @@ def tracked_files() -> list[str]:
     return files
 
 
-def make_copy(extra: tuple[str, ...] = ()) -> Path:
-    """A temporary copy of the repository: every tracked file (working-tree content), `git init` + `git add`.
-
-    `extra` names untracked paths to copy as well (e.g. a submodule file), left untracked."""
+def make_copy() -> Path:
+    """A temporary copy of the repository: every tracked file (working-tree content), `git init` + `git add`."""
     dest = Path(tempfile.mkdtemp(prefix="vtx3-compliance-"))
-    for rel in tracked_files() + list(extra):
+    for rel in tracked_files():
         src = ROOT / rel
         if src.is_file():
             (dest / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dest / rel)
     git(dest, "init", "-q")
-    git(dest, "add", "-A", "--", ".", ":!third_party")
+    git(dest, "add", "-A")
     return dest
 
 
@@ -158,7 +158,7 @@ class AC_L4_1_LicensesMd(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_missing_row_fails(self) -> None:
-        copy = make_copy(extra=("third_party/JUCE/JUCE.spdx.json",))
+        copy = make_copy()
         try:
             # The copy has no node_modules: the npm production list comes from package-lock.json.
             r = run("check_licences.py", "components", "--root", str(copy))
