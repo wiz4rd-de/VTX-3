@@ -442,7 +442,7 @@ The full text of each entry is in `DECISIONS.md`.
 
 
 #### CI, licences, benchmarks / Licence check (R-L3, AC-L1.1)
-- A title is general/public/licence|license in any case across whitespace or comment characters, with or without GNU (Affero = AGPL); not after Lesser/Library; SPDX ids and abbreviations are not titles. R-L3.
+- A title is the words general, public, then licence or license, in any case, separated by whitespace or comment characters, with or without GNU (Affero = AGPL); not after Lesser/Library; SPDX ids and abbreviations are not titles. R-L3.
 - Scope: every git index entry except gitlinks, `docs/`, `SPEC.md` and `KICKOFF.md`, read from the working tree; untracked files skipped; binaries scanned as UTF-8 with replacement. R-L3.
 - AC-L1.1 test `tests/compliance/test_compliance.py` checks a clean copy passes, a title planted in `core/organ/constants.h` fails, plus variants, non-matches, exclusions and untracked files. AC-L1.1.
 - The three AC-L classes are ctest tests named by AC ID in `tests/CMakeLists.txt` (native only, `find_package(Python3 3.10 REQUIRED)`), also run directly and in CI. §13.
