@@ -46,29 +46,29 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 0 6px;
-    border: 1px solid rgb(236 232 220 / 0.12);
-    border-radius: 4px;
-    background: var(--overlay);
     color: var(--legend);
   }
+  /* Dark plates let into the walnut lid */
   .b {
     height: 28px;
     box-sizing: border-box;
-    border: 1px solid rgb(236 232 220 / 0.18);
+    border: 1px solid #000;
     border-radius: 3px;
-    background: rgb(236 232 220 / 0.05);
+    background: var(--panel);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      0 1px 0 rgb(255 255 255 / 0.12);
     color: var(--legend);
     font: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.1em;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
     cursor: pointer;
     outline: none;
     flex: none;
   }
   .b:hover {
-    background: rgb(236 232 220 / 0.11);
+    background: var(--cap-grey);
   }
   .b:focus-visible {
     outline: 2px solid var(--legend);
@@ -91,8 +91,9 @@
     gap: 8px;
     padding: 0 10px;
     text-align: left;
-    font-size: 17px;
-    letter-spacing: 0.06em;
+    background: var(--tooltip);
+    font-size: 15px;
+    letter-spacing: 0.03em;
     font-variant-numeric: tabular-nums;
     white-space: pre;
   }
@@ -111,7 +112,7 @@
     min-width: 0;
     text-align: right;
     padding-right: 6px;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 500;
     color: var(--legend);
     white-space: nowrap;

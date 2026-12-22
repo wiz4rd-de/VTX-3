@@ -1252,3 +1252,25 @@ Changes the spec owner decided after the build (each one also changes `SPEC.md`,
   - Unchanged: the click noise seed 0x56435833 (R-E14), because every golden hash depends on it.
   - The AC-SC1 baselines `chromium-linux/single-*.png` were regenerated in the pinned Playwright image. The
     `chromium-darwin/single-*.png` baselines need a Mac and still show the old wordmark.
+
+- **SPEC v1.6, panel after the hardware (2026-12-22): layout and look follow the owner's photo of a real panel.** Why:
+  the owner asked for it. The photo shows the control block of a one-manual instrument; it is not in the repository
+  (R-L2). This entry supersedes "Layout and look", the font and the theme-token notes under "UI".
+  - From the photo: the two plates with the step between them; six small and two large knobs and their places; legends
+    `PERCUS VOL`, `PERCUS DECAY`, `PRESET` (bracket), `DRAWBARS`, `ROTARY EFFECT`, `ON`, `FAST`; ticks without numbers; black
+    shafts with white numbers; grey and ivory caps and switches; round LEDs; walnut lid, cheek and rail.
+  - Inferred (not in the photo): everything specific to Dual (the second set of drawbars, its selector, the `UPPER` /
+    `LOWER` brackets, the rotary switches at the far right), the right cheek, the walnut fascia with the wordmark in
+    Single, the registration bar on the lid, and the overlays, which only take the new colours and font.
+  - Left out: `POWER OFF` at the VOLUME knob (there is no such function) and all manufacturer lettering (R-L5).
+  - Drawbar drag is 20 px per position (was 30, R-U1), because the drawn travel is now 160 px and the cap has to stay
+    under the pointer. Wheel, keys and typed entry are unchanged.
+  - Printed text and names now differ: `ON` / `FAST` / `DRAWBARS` keep the names `ROTARY ON` / `SLOW/FAST` / `DRAWBAR` for
+    ARIA and for the core's tooltips, so neither the core nor the bridge changed. The centre marks of BASS and TREBLE
+    are gone; the middle tick marks the centre.
+  - Tab order (R-U3): registration bar, upper plate, lower plate; the selectors read I, II, III, DRAWBARS as printed.
+  - Font: Arimo 500/600 (latin subsets copied unmodified from @fontsource/arimo 5.3.1, SIL OFL 1.1) replaces Barlow
+    Condensed, because the panel is lettered in a wide grotesque. Oswald stays for the wordmark.
+  - Tokens: `--cap-brown` became `--cap-grey`; `--knob-rim` and `--button` are gone.
+  - The AC-SC1 baselines in `chromium-linux/` were regenerated in the pinned Playwright image. Those in
+    `chromium-darwin/` need a Mac and still show the old panel.

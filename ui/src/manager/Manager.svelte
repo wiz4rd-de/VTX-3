@@ -264,7 +264,7 @@
     width: 600px;
     height: 312px;
     overflow-y: auto;
-    border: 1px solid rgb(236 232 220 / 0.16);
+    border: 1px solid rgb(236 233 225 / 0.16);
     border-radius: 3px;
     background: rgb(0 0 0 / 0.22);
     outline: none;
@@ -288,14 +288,14 @@
     cursor: default;
   }
   .row:nth-child(even) {
-    background: rgb(236 232 220 / 0.025);
+    background: rgb(236 233 225 / 0.025);
   }
   .row.current {
     border-left-color: var(--led-on);
     font-weight: 600;
   }
   .row.selected {
-    background: rgb(236 232 220 / 0.16);
+    background: rgb(236 233 225 / 0.16);
   }
   .row.source {
     opacity: 0.55;

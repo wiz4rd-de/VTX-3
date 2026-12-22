@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { BOXES, DRAWBAR_STEP, DRAWBAR_TRAVEL, DRAWBAR_W, fitScale, panelSections } from '../src/layout';
+import { BOXES, DRAWBAR_CAP_H, DRAWBAR_REST, DRAWBAR_STEP, DRAWBAR_TRAVEL, DRAWBAR_W, STEP_Y, fitScale, panelRight, panelSections } from '../src/layout';
+import { DRAWBAR_PX_PER_UNIT } from '../src/pointer';
 import { panelTabNames, panelTabOrder, trapIndex } from '../src/tabOrder';
 import { FOOTAGES, PARAMS } from '../src/model';
 
 const UPPER = ["16'", "5 1/3'", "8'", "4'", "2 2/3'", "2'", "1 3/5'", "1 1/3'", "1'"].map((f) => `Upper ${f}`);
 const LOWER = UPPER.map((n) => n.replace('Upper', 'Lower'));
-const SEL = ['DRAWBAR', 'I', 'II', 'III'];
+const SEL = ['I', 'II', 'III', 'DRAWBAR'];
+const TONE = ['Tune', 'Overdrive', 'Bass', 'Treble', 'Percussion volume', 'Percussion decay'];
+const LOWER_PLATE = ['Volume', 'Key click', '4′', '2⅔′'];
 
 describe('R-U3 Tab order model', () => {
-  it('AC-U3.1 Single: registration bar, then sections left to right in §5.2 order', () => {
+  it('AC-U3.1 Single: registration bar, then the upper and the lower plate, left to right', () => {
     expect(panelTabNames('single', '1 INIT')).toEqual([
       '◀',
       '▶',
@@ -16,29 +19,26 @@ describe('R-U3 Tab order model', () => {
       'STORE',
       'MANAGER',
       'SETTINGS',
-      'Tune',
-      'Volume',
-      'Bass',
-      'Treble',
-      'Overdrive',
-      'Key click',
-      '4′',
-      '2⅔′',
-      'Percussion volume',
-      'Percussion decay',
+      ...TONE,
       ...UPPER,
+      ...LOWER_PLATE,
       ...SEL,
       'ROTARY ON',
       'SLOW/FAST',
     ]);
   });
 
-  it('AC-U3.1 Dual adds the lower drawbars and selector between Upper and Rotary', () => {
-    const names = panelTabNames('dual', '12 GOSPEL');
-    const upperEnd = names.indexOf('III');
-    expect(names.slice(upperEnd + 1, upperEnd + 14)).toEqual([...LOWER, ...SEL]);
-    expect(names.slice(-2)).toEqual(['ROTARY ON', 'SLOW/FAST']);
-    expect(names).toHaveLength(6 + 2 + 4 + 4 + 13 + 13 + 2);
+  it('AC-U3.1 Dual adds the lower drawbars after the upper ones and the lower selector after the upper one', () => {
+    expect(panelTabNames('dual', '12 GOSPEL').slice(6)).toEqual([
+      ...TONE,
+      ...UPPER,
+      ...LOWER,
+      ...LOWER_PLATE,
+      ...SEL,
+      ...SEL,
+      'ROTARY ON',
+      'SLOW/FAST',
+    ]);
   });
 
   it('every control appears once and test ids are unique', () => {
@@ -48,10 +48,11 @@ describe('R-U3 Tab order model', () => {
     }
   });
 
-  it('the Lower section has controls only in Dual (AC-P1.1)', () => {
-    const lower = (m: 'single' | 'dual') => panelSections(m).find((s) => s.id === 'lower')!;
-    expect(lower('single').controls).toHaveLength(0);
-    expect(lower('dual').controls).toHaveLength(13);
+  it('the lower manual has controls only in Dual (AC-P1.1)', () => {
+    const lower = (m: 'single' | 'dual') =>
+      panelSections(m).flatMap((s) => s.controls.filter((c) => c.param.startsWith('l_')));
+    expect(lower('single')).toHaveLength(0);
+    expect(lower('dual')).toHaveLength(13);
   });
 
   it('every panel control is bound to a §4.6 parameter, and every parameter has a control in Dual (R-P1)', () => {
@@ -59,11 +60,19 @@ describe('R-U3 Tab order model', () => {
     expect([...params].sort()).toEqual(PARAMS.map((p) => p.id).sort());
   });
 
-  it('headers: UPPER/LOWER only in Dual', () => {
-    const header = (m: 'single' | 'dual', id: string) => panelSections(m).find((s) => s.id === id)!.header;
-    expect(header('single', 'upper')).toBeNull();
-    expect(header('dual', 'upper')).toBe('UPPER');
-    expect(header('dual', 'lower')).toBe('LOWER');
+  it('printed group legends: UPPER/LOWER only in Dual', () => {
+    const legends = (m: 'single' | 'dual') => panelSections(m).flatMap((s) => s.legends.map((l) => l.text));
+    expect(legends('single')).toEqual(['PERCUSSION', 'PRESET', 'DRAWBARS', 'ROTARY EFFECT']);
+    expect(legends('dual')).toEqual([
+      'UPPER',
+      'LOWER',
+      'PERCUSSION',
+      'PRESET',
+      'DRAWBARS',
+      'PRESET',
+      'DRAWBARS',
+      'ROTARY EFFECT',
+    ]);
   });
 
   it('focus trap wraps in both directions', () => {
@@ -76,33 +85,38 @@ describe('R-U3 Tab order model', () => {
 });
 
 describe('§5.2 geometry', () => {
-  it('every control lies inside its section box', () => {
-    for (const s of panelSections('dual')) {
-      for (const c of s.controls) {
-        expect(c.cx, c.key).toBeGreaterThanOrEqual(s.box.x);
-        expect(c.cx, c.key).toBeLessThanOrEqual(s.box.x + s.box.w);
-        expect(c.cy, c.key).toBeGreaterThanOrEqual(s.box.y);
-        expect(c.cy, c.key).toBeLessThanOrEqual(s.box.y + s.box.h);
+  it('every control lies inside its section box and on the panel plate', () => {
+    for (const mode of ['single', 'dual'] as const) {
+      for (const s of panelSections(mode)) {
+        expect(s.box.x + s.box.w, s.id).toBeLessThanOrEqual(panelRight(mode));
+        for (const c of s.controls) {
+          expect(c.cx, c.key).toBeGreaterThanOrEqual(s.box.x);
+          expect(c.cx, c.key).toBeLessThanOrEqual(s.box.x + s.box.w);
+          expect(c.cy, c.key).toBeGreaterThanOrEqual(s.box.y);
+          expect(c.cy, c.key).toBeLessThanOrEqual(s.box.y + s.box.h);
+        }
       }
     }
   });
 
-  it('drawbars are 28 px wide with 240 px travel, 30 px per position, fully inside the box when pulled out', () => {
-    expect(DRAWBAR_W).toBe(28);
-    expect(DRAWBAR_TRAVEL).toBe(240);
-    expect(DRAWBAR_STEP).toBe(30);
-    const upper = panelSections('single').find((s) => s.id === 'upper')!;
-    const bars = upper.controls.filter((c) => c.kind === 'drawbar');
-    expect(bars).toHaveLength(9);
-    for (const b of bars) {
-      expect(b.cx - DRAWBAR_W / 2).toBeGreaterThanOrEqual(BOXES.upper.x);
-      expect(b.cx + DRAWBAR_W / 2).toBeLessThanOrEqual(BOXES.upper.x + BOXES.upper.w);
-      expect(b.cy + DRAWBAR_TRAVEL + 40).toBeLessThan(BOXES.upper.y + BOXES.upper.h);
+  it('drawbars are 45 px wide with 160 px travel, 20 px per position as in R-U1, on the upper plate when pulled out', () => {
+    expect(DRAWBAR_W).toBe(45);
+    expect(DRAWBAR_TRAVEL).toBe(160);
+    expect(DRAWBAR_STEP).toBe(20);
+    expect(DRAWBAR_PX_PER_UNIT).toBe(DRAWBAR_STEP);
+    for (const id of ['upper', 'lower'] as const) {
+      const bars = panelSections('dual').find((s) => s.id === id)!.controls;
+      expect(bars).toHaveLength(9);
+      for (const b of bars) {
+        expect(b.cx - DRAWBAR_W / 2).toBeGreaterThanOrEqual(BOXES[id].x);
+        expect(b.cx + DRAWBAR_W / 2).toBeLessThanOrEqual(BOXES[id].x + BOXES[id].w);
+        expect(b.cy + DRAWBAR_REST + DRAWBAR_TRAVEL + DRAWBAR_CAP_H).toBeLessThan(STEP_Y);
+      }
     }
   });
 
   it('cap colours per §5.2', () => {
-    expect(FOOTAGES.filter((f) => f.cap === 'brown').map((f) => f.id)).toEqual(['16', '513', '223', '135', '113']);
+    expect(FOOTAGES.filter((f) => f.cap === 'grey').map((f) => f.id)).toEqual(['16', '513', '223', '135', '113']);
     expect(FOOTAGES.filter((f) => f.cap === 'ivory').map((f) => f.id)).toEqual(['8', '4', '2', '1']);
   });
 });

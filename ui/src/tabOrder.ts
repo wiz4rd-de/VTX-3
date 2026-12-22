@@ -1,4 +1,4 @@
-// The R-U3 Tab order model: registration bar, then the sections left to right, inside each section in §5.2 order.
+// The R-U3 Tab order model: registration bar, then the upper and the lower plate, left to right, inside each section in §5.2 order.
 // The panel renders its DOM from the same data (layout.ts), so DOM order — and therefore Tab order — follows it.
 
 import type { Mode } from './model';

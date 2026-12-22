@@ -70,7 +70,7 @@
     position: absolute;
     box-sizing: border-box;
     padding: 16px 22px 18px;
-    border: 1px solid rgb(236 232 220 / 0.16);
+    border: 1px solid rgb(236 233 225 / 0.16);
     border-radius: 6px;
     background: var(--overlay);
     color: var(--legend);
@@ -92,9 +92,9 @@
     height: 30px;
     box-sizing: border-box;
     padding: 0 14px;
-    border: 1px solid rgb(236 232 220 / 0.22);
+    border: 1px solid rgb(236 233 225 / 0.22);
     border-radius: 3px;
-    background: rgb(236 232 220 / 0.06);
+    background: rgb(236 233 225 / 0.06);
     color: var(--legend);
     font: inherit;
     font-size: 14px;
@@ -105,7 +105,7 @@
     white-space: nowrap;
   }
   .overlay :global(button.ob:hover) {
-    background: rgb(236 232 220 / 0.13);
+    background: rgb(236 233 225 / 0.13);
   }
   .overlay :global(button.ob[aria-pressed='true']),
   .overlay :global(button.ob[aria-checked='true']) {
@@ -121,7 +121,7 @@
     height: 30px;
     box-sizing: border-box;
     padding: 0 8px;
-    border: 1px solid rgb(236 232 220 / 0.25);
+    border: 1px solid rgb(236 233 225 / 0.25);
     border-radius: 3px;
     background: var(--tooltip);
     color: var(--legend);

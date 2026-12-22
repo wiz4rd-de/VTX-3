@@ -52,7 +52,7 @@
     position: absolute;
     z-index: 20;
     padding: 3px 8px;
-    border: 1px solid rgb(236 232 220 / 0.16);
+    border: 1px solid rgb(236 233 225 / 0.16);
     border-radius: 3px;
     background: var(--tooltip);
     color: var(--legend);
