@@ -166,6 +166,11 @@ VTX3_E2E_PREVIEW=1 npx playwright test -c tests/e2e/playwright.config.ts   # aga
 
 The AC-SC1 screenshot baselines live per browser and OS in `tests/e2e/__screenshots__/<project>-<os>/`
 (`chromium-linux`, `chromium-darwin`); SPEC §13.4 names Chromium on Linux. Results go to `test-results/`.
+CI compares only the Linux set. On a Mac, regenerate `chromium-darwin` after a change of the panel with:
+
+```sh
+npm run build && npx playwright test -c tests/e2e/playwright.config.ts --project chromium -g AC-SC1 --update-snapshots
+```
 
 ### The Linux run on macOS (Docker)
 

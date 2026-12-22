@@ -57,7 +57,11 @@ else
       rm -f "$ZIP"
       exit 2
     fi
-    unzip -q -o "$ZIP" -d "$CACHE"
+    if command -v unzip > /dev/null 2>&1; then
+      unzip -q -o "$ZIP" -d "$CACHE"
+    else  # Git Bash on Windows has no unzip; CMake is needed for the build anyway
+      (cd "$CACHE" && cmake -E tar xf "$(basename "$ZIP")")
+    fi
     chmod +x "$BIN" 2> /dev/null || true
   fi
 fi
