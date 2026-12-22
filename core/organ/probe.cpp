@@ -5,7 +5,7 @@
 
 #include "organ/blocks.h"
 
-namespace vcx3::test {
+namespace vtx3::test {
 
 namespace {
 using organ::kNumBuses;
@@ -57,11 +57,11 @@ static_assert(tableInOrder(), "point table must follow the Point enum");
 
 const PointInfo& pointInfo(Point p) { return kPoints[static_cast<int>(p)]; }
 
-}  // namespace vcx3::test
+}  // namespace vtx3::test
 
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 namespace {
 std::array<int, test::kNumPoints + 1> makeOffsets() {
@@ -124,6 +124,6 @@ double Probe::last(test::Point p, int idx) const {
   return slots_[flat(p, idx)].last;
 }
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ
 
 #endif

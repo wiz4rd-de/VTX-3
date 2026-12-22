@@ -3,10 +3,10 @@
 
 #include <cstring>
 
-#include "vcx3/state_codec.h"
-#include "vcx3/text.h"
+#include "vtx3/state_codec.h"
+#include "vtx3/text.h"
 
-namespace vcx3::panel {
+namespace vtx3::panel {
 
 namespace {
 
@@ -245,7 +245,7 @@ void PanelModel::applyCommand(const Command& c, ActionSink& sink) {
       }
       break;
     case CommandType::LoadRegistration:
-      // F-5 .vcx3: panel state with its name, EDITED, current slot unchanged.
+      // F-5 .vtx3: panel state with its name, EDITED, current slot unchanged.
       loadIntoPanel(sanitised(c.payload.reg), Source::File, sink);
       setEdited(true, sink, Source::File);
       break;
@@ -260,7 +260,7 @@ void PanelModel::applyCommand(const Command& c, ActionSink& sink) {
       }
       break;
     case CommandType::LoadBankCommit:
-      // F-5 .vcx3bank: all 64 slots and names; panel state, current slot and EDITED unchanged.
+      // F-5 .vtx3bank: all 64 slots and names; panel state, current slot and EDITED unchanged.
       if (bankLoadActive_ && stagedMask_ == ~uint64_t{0}) {
         for (int slot = 1; slot <= kNumSlots; ++slot) setSlot(slot, staging_[slot - 1], Source::File, sink);
       }
@@ -388,4 +388,4 @@ void PanelModel::emitSnapshot(int32_t token, ActionSink& sink) {
   sink.event(end);
 }
 
-}  // namespace vcx3::panel
+}  // namespace vtx3::panel

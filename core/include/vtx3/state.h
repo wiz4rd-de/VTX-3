@@ -4,9 +4,9 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "vcx3/params.h"
+#include "vtx3/params.h"
 
-namespace vcx3 {
+namespace vtx3 {
 
 // The 30 registration fields in §4.1 order (index(Param::U1) .. index(Param::RF)).
 struct Registration {
@@ -48,4 +48,4 @@ struct StateBlob {
   uint8_t data[kCapacity];
 };
 
-}  // namespace vcx3
+}  // namespace vtx3

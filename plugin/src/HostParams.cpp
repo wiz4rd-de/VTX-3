@@ -2,11 +2,11 @@
 
 #include <cmath>
 
-#include "vcx3/text.h"
+#include "vtx3/text.h"
 
-namespace vcx3plug {
+namespace vtx3plug {
 
-using vcx3::Param;
+using vtx3::Param;
 
 namespace {
 
@@ -30,9 +30,9 @@ HostKind hostKind(Param p) {
 
 std::vector<std::unique_ptr<juce::RangedAudioParameter>> HostParams::create() {
   std::vector<std::unique_ptr<juce::RangedAudioParameter>> out;
-  for (int i = 0; i < vcx3::kNumHostParams; ++i) {
-    const Param p = vcx3::paramAt(i);
-    const vcx3::ParamInfo& info = vcx3::paramInfo(p);
+  for (int i = 0; i < vtx3::kNumHostParams; ++i) {
+    const Param p = vtx3::paramAt(i);
+    const vtx3::ParamInfo& info = vtx3::paramInfo(p);
     const juce::ParameterID id{info.key, 1};
     const juce::String name = juce::String::fromUTF8(info.name);
     std::unique_ptr<juce::RangedAudioParameter> param;
@@ -67,7 +67,7 @@ std::vector<std::unique_ptr<juce::RangedAudioParameter>> HostParams::create() {
 
 int HostParams::toInt(int index, float normalised) const {
   const float plain = at(index).convertFrom0to1(juce::jlimit(0.0f, 1.0f, normalised));
-  const vcx3::ParamInfo& info = vcx3::paramInfo(vcx3::paramAt(index));
+  const vtx3::ParamInfo& info = vtx3::paramInfo(vtx3::paramAt(index));
   return juce::jlimit(static_cast<int>(info.min), static_cast<int>(info.max), static_cast<int>(std::lround(plain)));
 }
 
@@ -76,7 +76,7 @@ float HostParams::toNormalised(int index, int v) const {
 }
 
 juce::String HostParams::text(int index, int v) const {
-  return fromUtf8(vcx3::text::hostValue(vcx3::paramAt(index), v, drawbarLaw()));
+  return fromUtf8(vtx3::text::hostValue(vtx3::paramAt(index), v, drawbarLaw()));
 }
 
 // Host text entry (§4.6): the same input as typed entry on the panel (R-U1) for knobs and drawbars, parsed by
@@ -84,13 +84,13 @@ juce::String HostParams::text(int index, int v) const {
 // Bool and Choice parameters (no typed entry on the panel) the value strings, case-insensitively, or the
 // stored integer. Anything else keeps the current value (a non-number reverts, R-U1).
 int HostParams::parse(int index, const juce::String& typed) const {
-  const Param p = vcx3::paramAt(index);
-  const vcx3::ParamInfo& info = vcx3::paramInfo(p);
+  const Param p = vtx3::paramAt(index);
+  const vtx3::ParamInfo& info = vtx3::paramInfo(p);
   const juce::String t = typed.trim();
   if (hostKind(p) == HostKind::Int) {
     int v = 0;
     const std::string utf8 = t.toStdString();
-    if (vcx3::text::parseTyped(p, utf8, v)) return v;
+    if (vtx3::text::parseTyped(p, utf8, v)) return v;
     for (int k = info.min; k <= info.max; ++k)
       if (text(index, k) == t) return k;
     return currentInt(index);
@@ -110,4 +110,4 @@ int HostParams::parse(int index, const juce::String& typed) const {
   return currentInt(index);
 }
 
-}  // namespace vcx3plug
+}  // namespace vtx3plug

@@ -15,7 +15,7 @@
 #include <thread>
 #include <type_traits>
 
-namespace vcx3::detail {
+namespace vtx3::detail {
 
 template <typename T>
 class SpscQueue {
@@ -97,4 +97,4 @@ private:
   std::unique_ptr<std::atomic<uint64_t>[]> words_;
 };
 
-}  // namespace vcx3::detail
+}  // namespace vtx3::detail

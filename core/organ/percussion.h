@@ -10,7 +10,7 @@
 #include "organ/probe.h"
 #include "organ/smoothers.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 class Percussion : public StageBase {
 public:
@@ -23,7 +23,7 @@ public:
 
   double envelope() const;
   double volumeGain() const;   // smoothed PV/127
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
   // AC-E14.1: envelope, decay factors, switches, PV ramp.
   void forEachState(StateVisitor& v) const {
     v.visit("perc.e", e_);
@@ -49,4 +49,4 @@ private:
   LinearRamp pv_;
 };
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

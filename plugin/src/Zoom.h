@@ -3,7 +3,7 @@
 // 500..2000); Zoom percentages are 50..200 in steps of 10, 0 = Fit.
 #pragma once
 
-namespace vcx3plug::zoom {
+namespace vtx3plug::zoom {
 
 constexpr int kCanvasW = 1400;
 constexpr int kCanvasH = 480;
@@ -26,4 +26,4 @@ int scaleForWidth(int w);
 // percentage when one is selected, else the first-open Fit scale.
 int openingScale(int savedWindowScale, int zoomPercent, int availW, int availH);
 
-}  // namespace vcx3plug::zoom
+}  // namespace vtx3plug::zoom

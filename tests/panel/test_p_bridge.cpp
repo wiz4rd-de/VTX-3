@@ -5,11 +5,11 @@
 #include <string>
 
 #include "test_p_common.h"
-#include "vcx3/files.h"
-#include "vcx3/text.h"
+#include "vtx3/files.h"
+#include "vtx3/text.h"
 
-using namespace vcx3;
-using namespace vcx3ptest;
+using namespace vtx3;
+using namespace vtx3ptest;
 
 namespace {
 
@@ -233,13 +233,13 @@ TEST_CASE("§12 export: after every earlier command; web download, desktop save"
   const std::vector<UiMsg> m = r.step();
   const std::vector<UiMsg> d = ofType(m, "download");
   REQUIRE(d.size() == 2);
-  CHECK(d[0].str("name") == "VCX3 bank.vcx3bank");
+  CHECK(d[0].str("name") == "VTX-3 bank.vtx3bank");
   const CoreState s = stateOf(*r.inst);
   REQUIRE(s.bank[0].reg.field[index(Param::U9)] == 5);
   NamedRegistration bank[kNumSlots];
   for (int i = 0; i < kNumSlots; ++i) bank[i] = s.bank[i];
   CHECK(d[0].str("text") == files::writeBank(bank));
-  CHECK(d[1].str("name") == "INIT.vcx3");
+  CHECK(d[1].str("name") == "INIT.vtx3");
   CHECK(d[1].str("text") == files::writeRegistration(s.panel));
   CHECK(ofType(m, "snapshot").empty());   // export round trips are not sent as snapshots
   CHECK(r.host.saved.empty());
@@ -250,7 +250,7 @@ TEST_CASE("§12 export: after every earlier command; web download, desktop save"
   desktop.handleUiMessage(R"({"t":"export","what":"registration"})");
   pump(*inst, desktop);
   REQUIRE(host.saved.size() == 1);
-  CHECK(host.saved[0].first == "INIT.vcx3");
+  CHECK(host.saved[0].first == "INIT.vtx3");
   CHECK(host.sent.empty());
 }
 

@@ -3,7 +3,7 @@
 
 #include "organ/dmath.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 namespace {
 int clampPd(int pd) { return pd < 0 ? 0 : (pd > 127 ? 127 : pd); }
@@ -45,8 +45,8 @@ void Percussion::process(const double* p4, const double* p223, double* perc, int
     const double pv = pv_.next();
     const double sp = sw4_ * p4[i] + sw3_ * p223[i];
     perc[i] = level * pv * e * sp;
-    VCX3_TRACE(probe_, test::Point::PercEnvelope, 0, e);
-    VCX3_TRACE(probe_, test::Point::PercVolumeGain, 0, pv);
+    VTX3_TRACE(probe_, test::Point::PercEnvelope, 0, e);
+    VTX3_TRACE(probe_, test::Point::PercVolumeGain, 0, pv);
     e = e * k_ + ctx.denorm;
   }
   e_ = e;
@@ -56,4 +56,4 @@ double Percussion::envelope() const { return e_; }
 
 double Percussion::volumeGain() const { return pv_.value(); }
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

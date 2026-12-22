@@ -8,7 +8,7 @@
 #include "organ/blocks.h"
 #include "organ/keyscan.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 // The key -> (tone, bus) map of R-E4, computed once from harp_table.h.
 struct HarpMap {
@@ -34,4 +34,4 @@ private:
   uint8_t termCount_[kNumBuses] = {};
 };
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

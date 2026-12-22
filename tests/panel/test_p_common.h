@@ -10,18 +10,18 @@
 
 #include "common/harness.h"
 #include "panel/json.h"
-#include "vcx3/bridge.h"
-#include "vcx3/instrument.h"
-#include "vcx3/state_codec.h"
+#include "vtx3/bridge.h"
+#include "vtx3/instrument.h"
+#include "vtx3/state_codec.h"
 
-namespace vcx3ptest {
+namespace vtx3ptest {
 
-using namespace vcx3;
+using namespace vtx3;
 
 // A new instrument in the first-run state (default bank, slot 1, CLEAN), event queue drained.
 inline std::unique_ptr<Instrument> firstRun(double fs = 48000.0) {
   std::unique_ptr<Instrument> inst(new Instrument(fs, 512));
-  vcx3test::drainEvents(*inst);
+  vtx3test::drainEvents(*inst);
   return inst;
 }
 
@@ -40,7 +40,7 @@ inline std::vector<Event> applyIdle(Instrument& inst, std::initializer_list<Comm
 }
 
 // Renders `frames` key-scan frames (48 kHz: 125 samples each) so queued commands and MIDI apply.
-inline void renderFrames(Instrument& inst, int frames = 4) { vcx3test::render(inst, 125 * frames, 64); }
+inline void renderFrames(Instrument& inst, int frames = 4) { vtx3test::render(inst, 125 * frames, 64); }
 
 inline std::vector<Event> applyRender(Instrument& inst, std::initializer_list<Command> cmds, int frames = 4) {
   for (const Command& c : cmds) inst.post(c);
@@ -216,4 +216,4 @@ inline std::vector<UiMsg> ofType(const std::vector<UiMsg>& msgs, const char* t) 
   return out;
 }
 
-}  // namespace vcx3ptest
+}  // namespace vtx3ptest

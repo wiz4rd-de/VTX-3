@@ -11,8 +11,8 @@ const RASTER_FILE = /\.(png|jpe?g|gif|webp|bmp)$/i;
 // Any image data URI except SVG (a vector format).
 const RASTER_URI = /data:image\/(?!svg\+xml)[a-z0-9.+-]*/gi;
 const TEXT_FILE = /\.(html?|js|mjs|css|svg|json|map|txt|webmanifest)$/i;
-const TEST_FILE = /^vcx3-test-.*\.js$/;
-const TEST_MARKER = '__vcx3Test';
+const TEST_FILE = /^vtx3-test-.*\.js$/;
+const TEST_MARKER = '__vtx3Test';
 
 /** @param {string} dir @returns {string[]} */
 function files(dir) {

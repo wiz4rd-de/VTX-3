@@ -39,13 +39,13 @@
 
 <svg class="art" width={CANVAS_W} height={CANVAS_H} viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`} aria-hidden="true">
   <defs>
-    <linearGradient id="vcx3-chrome" x1="0" y1="0" x2="0.35" y2="1">
+    <linearGradient id="vtx3-chrome" x1="0" y1="0" x2="0.35" y2="1">
       <stop offset="0" style="stop-color: var(--legend)" />
       <stop offset="0.45" style="stop-color: var(--knob-rim)" />
       <stop offset="0.55" style="stop-color: var(--knob-rim)" />
       <stop offset="1" style="stop-color: var(--button)" />
     </linearGradient>
-    <radialGradient id="vcx3-knob-face" cx="0.38" cy="0.3" r="0.8">
+    <radialGradient id="vtx3-knob-face" cx="0.38" cy="0.3" r="0.8">
       <stop offset="0" style="stop-color: var(--button)" />
       <stop offset="0.6" style="stop-color: var(--knob)" />
       <stop offset="1" style="stop-color: var(--knob)" />

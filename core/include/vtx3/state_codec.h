@@ -7,9 +7,9 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "vcx3/state.h"
+#include "vtx3/state.h"
 
-namespace vcx3 {
+namespace vtx3 {
 
 enum class LoadResult {
   Ok,               // version 1: loaded
@@ -32,7 +32,7 @@ void firstRunState(CoreState& out, bool keyboardPlayDefault);
 // The INIT registration (R-P4) with the name `INIT`.
 NamedRegistration initRegistration();
 
-// The 64 slots of the default bank (§15.3), parsed from banks/vcx3-default.vcx3bank as embedded at build
+// The 64 slots of the default bank (§15.3), parsed from banks/vtx3-default.vtx3bank as embedded at build
 // time; all INIT if the build embedded none (defaultBankEmbedded() == false).
 const NamedRegistration* defaultBank();
 bool defaultBankEmbedded();
@@ -40,4 +40,4 @@ bool defaultBankEmbedded();
 // CRC-32 (IEEE 802.3, reflected polynomial 0xEDB88320, init and final XOR 0xFFFFFFFF), as used by the blob.
 uint32_t crc32(const uint8_t* data, std::size_t n);
 
-}  // namespace vcx3
+}  // namespace vtx3

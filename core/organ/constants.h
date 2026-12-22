@@ -7,7 +7,7 @@
 
 #include <cstdint>
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 // ---------------------------------------------------------------------------------------------------------
 // R-E1 Rates, timing, smoothing
@@ -180,11 +180,11 @@ constexpr double kOutputKnee = 0.85;                // (D) R-E12 v1.4: soft knee
 constexpr double kExpressionExponent = 2.0;         // (D) R-E12: (expression/127)^2
 
 // ---------------------------------------------------------------------------------------------------------
-// §4.4 Service trims: defaults in steps (see vcx3/params.h for ranges)
+// §4.4 Service trims: defaults in steps (see vtx3/params.h for ranges)
 constexpr int kTrimSlowLowDefault = 70;             // 0.70 Hz in 0.01 Hz steps
 constexpr int kTrimSlowHighDefault = 83;            // 0.83 Hz
 constexpr int kTrimDepthDefault = 100;              // 100 %
 constexpr int kTrimAmDepthDefault = 35;             // 35 %
 constexpr int kTrimDrawbarLawDefault = 30;          // 3.0 dB per step in 0.1 dB steps
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

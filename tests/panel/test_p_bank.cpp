@@ -5,10 +5,10 @@
 #include <string>
 
 #include "test_p_common.h"
-#include "vcx3/files.h"
+#include "vtx3/files.h"
 
-using namespace vcx3;
-using namespace vcx3ptest;
+using namespace vtx3;
+using namespace vtx3ptest;
 
 TEST_CASE("AC-D6.1 default bank slots 1-9 play key 25 above -60 dBFS, with the §15.3 names", "[panel][bank]") {
   const char* const names[] = {"INIT", "JAZZ", "GOSPEL", "ROCK", "BALLAD", "PERC", "FULL", "FLUTES", "REGGAE"};
@@ -23,8 +23,8 @@ TEST_CASE("AC-D6.1 default bank slots 1-9 play key 25 above -60 dBFS, with the �
     REQUIRE(s.currentSlot == slot);
     CHECK(nameOf(s.panel) == names[slot - 1]);
     inst->prepare(48000.0, 512);
-    vcx3test::noteOn(*inst, vcx3test::noteOfKey(25));
-    const vcx3test::Stereo out = vcx3test::render(*inst, 24000, 128);
+    vtx3test::noteOn(*inst, vtx3test::noteOfKey(25));
+    const vtx3test::Stereo out = vtx3test::render(*inst, 24000, 128);
     double peak = 0.0;
     for (std::size_t i = 0; i < out.L.size(); ++i) {
       peak = std::fmax(peak, std::fabs(static_cast<double>(out.L[i])));
@@ -52,7 +52,7 @@ TEST_CASE("§15.3 default bank: slots 10-64 INIT; programmed slots differ; rotar
   NamedRegistration bank[kNumSlots];
   for (int s = 0; s < kNumSlots; ++s) bank[s] = defaultBank()[s];
   const std::string w = files::writeBank(bank);
-  const files::ParseResult r = files::parse("x.vcx3bank", reinterpret_cast<const uint8_t*>(w.data()), w.size());
+  const files::ParseResult r = files::parse("x.vtx3bank", reinterpret_cast<const uint8_t*>(w.data()), w.size());
   REQUIRE(r.ok);
   for (int s = 0; s < kNumSlots; ++s) CHECK(sameRegistration(r.bank[s], bank[s]));
 }

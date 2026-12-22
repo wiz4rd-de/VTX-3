@@ -1,15 +1,15 @@
-// vcx3::Instrument: queues, event scheduling at frame boundaries (R-E1), MIDI notes and routing (R-M1),
+// vtx3::Instrument: queues, event scheduling at frame boundaries (R-E1), MIDI notes and routing (R-M1),
 // the frame loop, the state mailbox and snapshot. See docs/ARCHITECTURE.md.
-#include "vcx3/instrument.h"
+#include "vtx3/instrument.h"
 
 #include <chrono>
 #include <thread>
 
 #include "organ/dmath.h"
 #include "src/instrument_impl.h"
-#include "vcx3/rt_check.h"
+#include "vtx3/rt_check.h"
 
-namespace vcx3 {
+namespace vtx3 {
 
 using detail::Item;
 
@@ -28,7 +28,7 @@ int64_t steadyNs() {
 
 int roundRate(double fs) {
   if (!(fs > 0.0)) return 48000;
-  int64_t r = vcx3::dmath::lround(fs);
+  int64_t r = vtx3::dmath::lround(fs);
   if (r < 8000) r = 8000;
   if (r > 768000) r = 768000;
   return static_cast<int>(r);
@@ -37,7 +37,7 @@ int roundRate(double fs) {
 }  // namespace
 
 Instrument::Impl::Impl() {
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
   probe.reset(new organ::Probe());
   organ.attachProbe(probe.get());
 #endif
@@ -427,4 +427,4 @@ void Instrument::idle() {
   m.release();
 }
 
-}  // namespace vcx3
+}  // namespace vtx3

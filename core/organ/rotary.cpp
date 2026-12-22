@@ -3,7 +3,7 @@
 
 #include "organ/dmath.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 namespace {
 
@@ -90,20 +90,20 @@ void Rotary::process(const double* in, const RotaryIo& io, int n, const FrameCtx
     const double v1 = rate_[1].next(dn);
     const double triLow = triangle(phase_[0]);
     const double triHigh = triangle(phase_[1]);
-    VCX3_TRACE(probe_, test::Point::RotorRate, 0, v0);
-    VCX3_TRACE(probe_, test::Point::RotorRate, 1, v1);
-    VCX3_TRACE(probe_, test::Point::RotorPhase, 0, phase_[0]);
-    VCX3_TRACE(probe_, test::Point::RotorPhase, 1, phase_[1]);
+    VTX3_TRACE(probe_, test::Point::RotorRate, 0, v0);
+    VTX3_TRACE(probe_, test::Point::RotorRate, 1, v1);
+    VTX3_TRACE(probe_, test::Point::RotorPhase, 0, phase_[0]);
+    VTX3_TRACE(probe_, test::Point::RotorPhase, 1, phase_[1]);
 
     // Delays of the left (tri) and right (-tri) delay lines.
     delay_[0][0] = bbdDelay(0, triLow);
     delay_[0][1] = bbdDelay(0, -triLow);
     delay_[1][0] = bbdDelay(1, triHigh);
     delay_[1][1] = bbdDelay(1, -triHigh);
-    VCX3_TRACE(probe_, test::Point::BbdDelay, 0, delay_[0][0]);
-    VCX3_TRACE(probe_, test::Point::BbdDelay, 1, delay_[0][1]);
-    VCX3_TRACE(probe_, test::Point::BbdDelay, 2, delay_[1][0]);
-    VCX3_TRACE(probe_, test::Point::BbdDelay, 3, delay_[1][1]);
+    VTX3_TRACE(probe_, test::Point::BbdDelay, 0, delay_[0][0]);
+    VTX3_TRACE(probe_, test::Point::BbdDelay, 1, delay_[0][1]);
+    VTX3_TRACE(probe_, test::Point::BbdDelay, 2, delay_[1][0]);
+    VTX3_TRACE(probe_, test::Point::BbdDelay, 3, delay_[1][1]);
 
     // Shared input filters feed both delay-line pairs.
     line_[0].write(lowPre_.process(x, dn));
@@ -125,7 +125,7 @@ void Rotary::process(const double* in, const RotaryIo& io, int n, const FrameCtx
     }
 
     const double r = mix_.next(dn);
-    VCX3_TRACE(probe_, test::Point::RotaryMix, 0, r);
+    VTX3_TRACE(probe_, test::Point::RotaryMix, 0, r);
     // With RO off and r settled (exactly 0) both channels carry the input exactly.
     const double outL = r == 0.0 ? x : (1.0 - r) * x + r * rot[0];
     io.out[0][i] = outL;
@@ -146,4 +146,4 @@ double Rotary::delay(int rotor, int channel) const { return delay_[rotor & 1][ch
 
 double Rotary::mix() const { return mix_.value(); }
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

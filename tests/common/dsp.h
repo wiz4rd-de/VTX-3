@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace vcx3test {
+namespace vtx3test {
 
 // ---- FFT and spectra ------------------------------------------------------------------------------------
 constexpr std::size_t kFftSize = 65536;   // 2^16 (SPEC §13)
@@ -70,4 +70,4 @@ std::string sha256Hex(const void* data, std::size_t len);
 // SHA-256 of interleaved little-endian float32 L/R (AC-E1.3 format).
 std::string sha256Interleaved(const std::vector<float>& L, const std::vector<float>& R);
 
-}  // namespace vcx3test
+}  // namespace vtx3test

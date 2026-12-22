@@ -5,7 +5,7 @@
 # (git-ignored), checks its SHA-256 and runs it. It is never committed, vendored or linked.
 #
 # Usage: tools/run_pluginval.sh [build-dir] [format...]
-#   build-dir  CMake build directory with VCX3_BUILD_PLUGIN=ON (default: build-plugin)
+#   build-dir  CMake build directory with VTX3_BUILD_PLUGIN=ON (default: build-plugin)
 #   format     VST3 and/or AU (default: VST3, plus AU on macOS)
 # Environment: PLUGINVAL_STRICTNESS (default 5), PLUGINVAL_EXTRA_ARGS (e.g. --skip-gui-tests), PLUGINVAL
 #   (use this pluginval binary instead of downloading one). Linux needs a display (xvfb-run).
@@ -63,10 +63,10 @@ else
   fi
 fi
 
-# <build>/plugin/VCX3_artefacts/<config>/VST3/VCX3.vst3 (config: Release, Debug, ...)
-VST3_BUNDLE="$(find "$BUILD/plugin/VCX3_artefacts" -mindepth 3 -maxdepth 3 -type d -name VCX3.vst3 -path "*/VST3/*" | head -n 1)"
+# <build>/plugin/VTX3_artefacts/<config>/VST3/VTX-3.vst3 (config: Release, Debug, ...)
+VST3_BUNDLE="$(find "$BUILD/plugin/VTX3_artefacts" -mindepth 3 -maxdepth 3 -type d -name VTX-3.vst3 -path "*/VST3/*" | head -n 1)"
 if [ -z "$VST3_BUNDLE" ]; then
-  echo "run_pluginval: no plugin artefacts under $BUILD/plugin/VCX3_artefacts; build VCX3_VST3 / VCX3_AU first" >&2
+  echo "run_pluginval: no plugin artefacts under $BUILD/plugin/VTX3_artefacts; build VTX3_VST3 / VTX3_AU first" >&2
   exit 2
 fi
 
@@ -77,7 +77,7 @@ for fmt in "${FORMATS[@]}"; do
   case "$fmt" in
     VST3) PLUGIN="$VST3_BUNDLE" ;;
     # The AU is validated where hosts find it (COPY_PLUGIN_AFTER_BUILD installs it).
-    AU) PLUGIN="$HOME/Library/Audio/Plug-Ins/Components/VCX3.component" ;;
+    AU) PLUGIN="$HOME/Library/Audio/Plug-Ins/Components/VTX-3.component" ;;
     *) echo "run_pluginval: unknown format $fmt" >&2; exit 2 ;;
   esac
   if [ ! -e "$PLUGIN" ]; then

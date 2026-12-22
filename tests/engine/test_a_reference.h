@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "vcx3/instrument.h"
+#include "vtx3/instrument.h"
 
 namespace atest {
 
@@ -56,7 +56,7 @@ std::complex<double> windowedDft(const std::vector<double>& x, double fs, double
                                  std::size_t n);
 
 // Renders until the instrument's host position is the next (not yet applied) frame boundary.
-void alignToFrame(vcx3::Instrument& inst);
+void alignToFrame(vtx3::Instrument& inst);
 
 // Number of 0 -> 1 transitions in a gate trace (a trace starting at 1 counts one).
 int risingEdges(const std::vector<double>& gate);

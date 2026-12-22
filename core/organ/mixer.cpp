@@ -3,7 +3,7 @@
 
 #include "organ/dmath.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 namespace {
 
@@ -58,12 +58,12 @@ void ManualMixer::process(const FootageBlock& p, double* m, int n, const FrameCt
     for (int f = 0; f < kNumFootages; ++f) {
       pf[f] = p.p[f][i];
       g[f] = drawbar_[f].next();
-      VCX3_TRACE(probe_, test::Point::DrawbarGain, dbIdx + f, g[f]);
+      VTX3_TRACE(probe_, test::Point::DrawbarGain, dbIdx + f, g[f]);
     }
     double gt[kNumSelectors];
     for (int k = 0; k < kNumSelectors; ++k) {
       gt[k] = gates_[k].next(ctx.denorm);
-      VCX3_TRACE(probe_, test::Point::SelectorGate, gtIdx + k, gt[k]);
+      VTX3_TRACE(probe_, test::Point::SelectorGate, gtIdx + k, gt[k]);
     }
     double d = g[0] * pf[0];
     for (int f = 1; f < kNumFootages; ++f) d = d + g[f] * pf[f];
@@ -78,4 +78,4 @@ double ManualMixer::drawbarGain(int footage) const { return drawbar_[footage].va
 
 double ManualMixer::gate(int selector) const { return gates_[selector].value(); }
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

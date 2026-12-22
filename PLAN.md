@@ -1,11 +1,11 @@
-# VCX3 build plan
+# VTX-3 build plan
 
 Vertical slices in dependency order. Each slice ends with all tests green (native + WASM for core), a commit, and its
 DECISIONS.md entries. IDs refer to SPEC.md. Work happens on branch `develop/vcx3`.
 
 ## S0 Foundation (repo, build, test harness)
 **Status: done** — merged on `develop/vcx3`.
-- Root `CMakeLists.txt` (CMake ≥ 3.25; options `VCX3_BUILD_PLUGIN`, `VCX3_BUILD_WEB`, `VCX3_BUILD_TESTS`), `vcx3_core`
+- Root `CMakeLists.txt` (CMake ≥ 3.25; options `VTX3_BUILD_PLUGIN`, `VTX3_BUILD_WEB`, `VTX3_BUILD_TESTS`), `vtx3_core`
   static library (C++17, no JUCE), determinism flags (R-E14: `-ffp-contract=off`, `/fp:precise`, no fast-math).
 - JUCE 9.0.5 as submodule `third_party/JUCE`; Catch2 v3.9.1 pinned; emsdk 6.0.13 pinned.
 - Own math library (`sin`, `cos`, `tan`, `exp`, `log`, `pow`, `sinh`, `tanh`) — R-E14.
@@ -43,7 +43,7 @@ AC-F4.1 (core), AC-F6.1 (core), AC-F8.1 (core).
 ## S7 Files, state, default bank, bridge codec — §4.5, §4.7, R-D1–R-D5, §15.3
 **Status: done** — merged on `develop/vcx3`.
 AC-D1.1, AC-D1.2, AC-D4.1, AC-D5.1, AC-D5.2, AC-D6.1. `docs/STATE.md`, `tools/make_default_bank.py`,
-`banks/vcx3-default.vcx3bank` embedded in the core.
+`banks/vtx3-default.vtx3bank` embedded in the core.
 
 ## S8 Determinism, real-time safety, click calibration, goldens — R-E9 (calibration), R-E14
 **Status: done** — merged on `develop/vcx3`.

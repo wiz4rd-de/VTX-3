@@ -15,9 +15,9 @@
 
 #include "organ/constants.h"
 #include "organ/harp_table.h"
-#include "vcx3/params.h"
+#include "vtx3/params.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 constexpr int kVoiceChunk = 128;                    // voice-path samples per internal chunk
 constexpr int kHostChunk = kVoiceChunk / kOversample;  // 32 host samples
@@ -64,4 +64,4 @@ struct EngineParams {
   double drawbarLawDb() const { return get(Param::TrimDrawbarLaw) / 10.0; }
 };
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

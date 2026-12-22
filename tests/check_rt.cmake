@@ -1,5 +1,5 @@
 # Real-time lint (R-E14, AC-E14.2), run as a CTest: project code in core/ locks and logs only through
-# vcx3/rt_check.h (rt::Mutex, rt::LockGuard, rt::logMessage), whose test-build counters show any lock or log
+# vtx3/rt_check.h (rt::Mutex, rt::LockGuard, rt::logMessage), whose test-build counters show any lock or log
 # inside render() / midi(). Fails on a direct standard mutex, lock or condition variable, a pthread mutex, or console
 # output (printf family, puts, perror, iostreams) anywhere else under core/.
 # Usage: cmake -DROOT=<repo> -P tests/check_rt.cmake
@@ -23,10 +23,10 @@ foreach(f ${files})
     math(EXPR n "${n} + 1")
     string(REGEX REPLACE "//.*$" "" code "${line}")
     if(code MATCHES "${lock_re}")
-      string(APPEND errors "${f}:${n}: lock outside vcx3/rt_check.h (use rt::Mutex): ${line}\n")
+      string(APPEND errors "${f}:${n}: lock outside vtx3/rt_check.h (use rt::Mutex): ${line}\n")
     endif()
     if(code MATCHES "${log_re}")
-      string(APPEND errors "${f}:${n}: console output outside vcx3/rt_check.h (use rt::logMessage): ${line}\n")
+      string(APPEND errors "${f}:${n}: console output outside vtx3/rt_check.h (use rt::logMessage): ${line}\n")
     endif()
   endforeach()
 endforeach()

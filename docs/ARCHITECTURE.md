@@ -1,4 +1,4 @@
-# VCX3 architecture
+# VTX-3 architecture
 
 This document is the contract between the foundation (slices S0/S1) and the parallel slices. `SPEC.md` is
 binding for behaviour; this file is binding for interfaces, file ownership and protocols. Section numbers
@@ -13,8 +13,8 @@ Contents: 1 Module map · 2 File ownership · 3 Build and test · 4 Threading an
 ## 1. Module map
 
 ```
-CMakeLists.txt  cmake/                    build (options VCX3_BUILD_PLUGIN / _WEB / _TESTS), determinism flags, embedding
-core/include/vcx3/                        public API of vcx3_core
+CMakeLists.txt  cmake/                    build (options VTX3_BUILD_PLUGIN / _WEB / _TESTS), determinism flags, embedding
+core/include/vtx3/                        public API of vtx3_core
   instrument.h   Instrument, Mode (§9.4) + idle(), postFromAudio()
   command.h      Command, CommandType, Source            event.h      Event, EventType, NoticeKind
   params.h       Param (all 46 values), ParamInfo table   state.h      Registration, NamedRegistration, CoreState, StateBlob
@@ -23,7 +23,7 @@ core/include/vcx3/                        public API of vcx3_core
   files.h        §4.5 file parsing, canonical writing, export names
   bridge.h       UI bridge codec (JSON <-> Commands/Events), BridgeHost, Platform
   test_access.h  test-only interface (§9.4), Point enum        rt_check.h   rt::Mutex / logMessage / RealtimeScope
-core/organ/                               DSP (namespace vcx3::organ)
+core/organ/                               DSP (namespace vtx3::organ)
   constants.h harp_table.h                every §7 constant (tagged R/S/C/D); the R-E4 and R-E6 tables
   dmath.h/.cpp                            deterministic math (R-E14)
   blocks.h smoothers.h probe.h/.cpp       buffers, FrameCtx, EngineParams; 5 ms ramp / 1-pole; capture/injection points
@@ -51,10 +51,10 @@ configure step after adding a file).
 
 | Owner | Files (edit) | New files allowed |
 | --- | --- | --- |
-| **Foundation** (frozen) | everything under `cmake/`, `core/CMakeLists.txt`, `core/src/*`, `core/include/vcx3/{instrument,command,event,params,state,test_access,vcx3}.h`, `core/organ/{blocks,smoothers,probe,dmath,constants,harp_table,tonegen,keyscan,buses,organ}.*`, `tests/CMakeLists.txt`, `tests/common/*`, `tests/check_determinism.cmake`, `tests/run_wasm_tests.sh`, `tools/harp_golden.py` | — |
+| **Foundation** (frozen) | everything under `cmake/`, `core/CMakeLists.txt`, `core/src/*`, `core/include/vtx3/{instrument,command,event,params,state,test_access,vtx3}.h`, `core/organ/{blocks,smoothers,probe,dmath,constants,harp_table,tonegen,keyscan,buses,organ}.*`, `tests/CMakeLists.txt`, `tests/common/*`, `tests/check_determinism.cmake`, `tests/run_wasm_tests.sh`, `tools/harp_golden.py` | — |
 | **Engine A** (S2+S3: R-E5, R-E6, R-E7, R-E8, R-E9, R-E13) | `core/organ/{filters,summers,mixer,percussion,click}.{h,cpp}` (keep every public member; add private members/helpers freely) | `core/organ/a_*.{h,cpp}` helpers; `tests/engine/test_a_*.cpp` |
 | **Engine B** (S4+S5: R-E1 decimator/latency/ramps, R-E10, R-E11, R-E12) | `core/organ/{overdrive,tone,decimator,rotary,output}.{h,cpp}` (same rule) | `core/organ/b_*.{h,cpp}`; `tests/engine/test_b_*.cpp` |
-| **Panel** (S6+S7) | `core/panel/*`, `core/include/vcx3/{text,files,state_codec,bridge}.h` (keep the declared functions; add more) | `core/panel/*`, `banks/**`, `tools/make_default_bank.py`, `docs/STATE.md`, `tests/panel/test_p_*.cpp` |
+| **Panel** (S6+S7) | `core/panel/*`, `core/include/vtx3/{text,files,state_codec,bridge}.h` (keep the declared functions; add more) | `core/panel/*`, `banks/**`, `tools/make_default_bank.py`, `docs/STATE.md`, `tests/panel/test_p_*.cpp` |
 | **UI** (S9) | `ui/**`, root `package.json` (S11 may add scripts) | `ui/**` |
 
 Shared read-only inputs: `constants.h` (all §7 constants; a (D) retune happens only in S8), `harp_table.h`,
@@ -81,10 +81,10 @@ overdrive, tone and the rotary effect at block sizes 1…8192: it must keep pass
 Native (any OS; `ctest` runs each Catch2 case separately plus the determinism lint):
 
 ```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVCX3_BUILD_TESTS=ON
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVTX3_BUILD_TESTS=ON
 cmake --build build -j14
 ctest --test-dir build -j14 --output-on-failure
-build/tests/vcx3_tests "AC-E5.1*"          # one test; "[engine]" for a tag
+build/tests/vtx3_tests "AC-E5.1*"          # one test; "[engine]" for a tag
 ```
 
 WASM (same binary compiled with emcc 6.0.13, run under Node; `[native]` tests excluded):
@@ -94,13 +94,13 @@ tests/run_wasm_tests.sh                    # build-wasm/, all non-native tests, 
 tests/run_wasm_tests.sh "AC-E5.1*"         # a test spec
 ```
 
-- Targets: `vcx3_core` (release core, used by plugin/web) and `vcx3_core_test` (same sources with
-  `VCX3_TEST_BUILD=1`: the test interface and probes). `vcx3_tests` links `vcx3_core_test` and Catch2 v3.9.1.
+- Targets: `vtx3_core` (release core, used by plugin/web) and `vtx3_core_test` (same sources with
+  `VTX3_TEST_BUILD=1`: the test interface and probes). `vtx3_tests` links `vtx3_core_test` and Catch2 v3.9.1.
 - Every target whose code computes rendered output **or test inputs** is compiled with the determinism flags
   (`-ffp-contract=off`, no fast-math; MSVC `/fp:precise`). Test generators must be deterministic too: the
   same test computes the same inputs natively and under WASM.
 - Golden/test data: put text files in `tests/golden/`; they are embedded and readable with
-  `vcx3test::goldenText("<file stem>")` in both builds. `NODERAWFS` is also enabled for the WASM test binary.
+  `vtx3test::goldenText("<file stem>")` in both builds. `NODERAWFS` is also enabled for the WASM test binary.
 - The determinism lint (`tests/check_determinism.cmake`, CTest `determinism_lint`) fails on any call of a
   platform math function other than `sqrt fabs floor ceil trunc fmod` (also `round`, `ldexp`, ... — use
   `dmath::round`, `dmath::ldexp`) and on `long double` anywhere under `core/`.
@@ -109,7 +109,7 @@ tests/run_wasm_tests.sh "AC-E5.1*"         # a test spec
 
 ## 4. Threading and snapshot model
 
-`vcx3_core` owns all state. Roles:
+`vtx3_core` owns all state. Roles:
 
 | Role | Calls | Typical thread |
 | --- | --- | --- |
@@ -209,8 +209,8 @@ plugin) and before the first `loadState`; post `ReleaseMidiKeys` when a MIDI inp
 | `StoreHere` | `value` = slot | F-4 "Store here": → that slot, which becomes current, CLEAN. | `SlotName`, `CurrentSlot`, `EditedChanged`, `Notice` |
 | `RenameSlot` | `value` = slot, `payload.text` (raw UTF-8, ≤ 48 bytes) | §4.3 normalisation in the core; slot name; also the panel name if it is the current slot. Never sets EDITED. | `SlotName`, `PanelName` |
 | `CopySlot` | `value` = from, `value2` = to | §5.4 row drag: registration + name copied; panel state and current slot unchanged; from == to does nothing. | `SlotName` |
-| `LoadRegistration` | `payload.reg` | F-5 `.vcx3`: panel state + name, EDITED, current slot unchanged. | `ParamChanged` (source File), `PanelName`, `EditedChanged` |
-| `LoadBankBegin` / `LoadBankPart` / `LoadBankCommit` | Part: `value` = slot, `payload.reg` | F-5 `.vcx3bank`, staged: Begin clears the staging area, 64 Parts fill it, Commit replaces all 64 slots atomically if every part arrived (otherwise nothing). Panel state, current slot and EDITED unchanged. Post all 66 in sequence (retry a failed `post`). | `SlotName` per changed slot |
+| `LoadRegistration` | `payload.reg` | F-5 `.vtx3`: panel state + name, EDITED, current slot unchanged. | `ParamChanged` (source File), `PanelName`, `EditedChanged` |
+| `LoadBankBegin` / `LoadBankPart` / `LoadBankCommit` | Part: `value` = slot, `payload.reg` | F-5 `.vtx3bank`, staged: Begin clears the staging area, 64 Parts fill it, Commit replaces all 64 slots atomically if every part arrived (otherwise nothing). Panel state, current slot and EDITED unchanged. Post all 66 in sequence (retry a failed `post`). | `SlotName` per changed slot |
 | `ResetState` | `value` = 1 with notice | First-run state (R-D4). | changes, `Notice` StateReset |
 | `RequestSnapshot` | `value` = token (echoed in `SnapshotBegin` / `SnapshotEnd`; 0 = none) | Emits the complete state. | `SnapshotBegin`, `ParamChanged` ×46 (source Snapshot), `EditedChanged`, `CurrentSlot`, `PanelName`, `SlotName` ×64, `SnapshotEnd` |
 | `ConfigurePlatform` | `value` = KeyboardPlay first-run default | Sets the first-run default (§4.4); if the state is still the untouched first-run state, also sets KeyboardPlay. | `ParamChanged` |
@@ -242,7 +242,7 @@ Sources: `Panel`, `Host`, `Midi` (CC), `Keyboard` (footswitch), `Slot` (slot sel
 
 ## 8. Parameters
 
-`vcx3::Param` enumerates all 46 values; `paramInfo(p)` gives key, legend, range, default, step, kind and
+`vtx3::Param` enumerates all 46 values; `paramInfo(p)` gives key, legend, range, default, step, kind and
 whether it is saved. The first 30 are the registration fields in §4.1 order, the first 32 the host parameters in
 §4.6 order (host parameter index = `index(param)`).
 
@@ -290,7 +290,7 @@ Every stage derives from `StageBase` (receives the probe) and follows these rule
    boundary). Add `ctx.denorm` (+1e−20 even frames, −1e−20 odd) to every recursive state update.
 5. No allocation, locks, logging or exceptions outside `prepare()`. No platform transcendental functions:
    `dmath::` only (the lint enforces it).
-6. Report state points with `VCX3_TRACE(probe_, Point::X, idx, value)` once per sample, and keep the public
+6. Report state points with `VTX3_TRACE(probe_, Point::X, idx, value)` once per sample, and keep the public
    getters (`drawbarGain`, `gate`, `envelope`, `gateOpen`, `potResistance`, `bassDb`, `rate`, `delay`, ...)
    current: they back `TestAccess::value()`.
 
@@ -316,9 +316,9 @@ Delivered by the foundation:
 - **Key scan (R-E3)** and **buses (R-E4)**: `bus = 0.25 × Σ count·tone` over the latched keys, summed in
   ascending tone order; a folded and an unfolded key on the same tone count 2.
 
-## 10. Test interface (`core/include/vcx3/test_access.h`, test builds only)
+## 10. Test interface (`core/include/vtx3/test_access.h`, test builds only)
 
-`vcx3::test::TestAccess ta(instrument);` — all calls between renders, on the rendering thread.
+`vtx3::test::TestAccess ta(instrument);` — all calls between renders, on the rendering thread.
 
 | Point | Rate | Index | Inject |
 | --- | --- | --- | --- |
@@ -349,7 +349,7 @@ Delivered by the foundation:
   overrides from frame j on), `postAt(command, position)`, `renderDiscard(n, block)`.
 - State scan (AC-E14.1): `forEachState(f)` calls `f(name, value)` for every floating-point state value of
   every stage (each stage's `forEachState(StateVisitor&)`, test builds only) and the inter-stage buffers.
-- Real-time checks (AC-E14.2): `vcx3/rt_check.h` is the only lock/log facility of project code
+- Real-time checks (AC-E14.2): `vtx3/rt_check.h` is the only lock/log facility of project code
   (`rt::Mutex`, `rt::LockGuard`, `rt::logMessage`; CTest `rt_lint`); in test builds `render()`, `midi()` and
   `postFromAudio()` open an `rt::RealtimeScope`, inside which locks, logs and (through the test binary's
   operator new / malloc hooks) allocations are counted.
@@ -376,19 +376,19 @@ release), gestures, trim resets, `KeyboardFootswitch`, `ResetState`, `RequestSna
 `applyState` (diffs into events), `onPrepare`. Filled by the Panel slice: slot selection/store/rename/copy/file
 and bank loads (F-3 … F-5, §4.3), the CC/program-change table and CC64 footswitch (R-M1), `state_codec.cpp`
 (§4.7 blob, first-run state with the embedded default bank), `text.cpp`, `files.cpp`, `bridge.cpp`. The core
-CMake embeds `banks/vcx3-default.vcx3bank` (if present at configure time) as
-`extern const char vcx3_default_bank_text[]; extern const unsigned long vcx3_default_bank_text_size;` and
-defines `VCX3_HAVE_DEFAULT_BANK=1`.
+CMake embeds `banks/vtx3-default.vtx3bank` (if present at configure time) as
+`extern const char vtx3_default_bank_text[]; extern const unsigned long vtx3_default_bank_text_size;` and
+defines `VTX3_HAVE_DEFAULT_BANK=1`.
 
 ## 12. UI bridge protocol
 
 The Svelte UI never formats or parses values (R-P3) and never decides behaviour: it sends raw intents and
-shows what the core sends. `vcx3::Bridge` (core, `bridge.h`) is the only codec; the platform layer moves the
+shows what the core sends. `vtx3::Bridge` (core, `bridge.h`) is the only codec; the platform layer moves the
 strings.
 
 **Transport.** Every message is one JSON object serialised as a UTF-8 string. Desktop (plugin and standalone,
-JUCE `WebBrowserComponent` native integration): UI → native `window.__JUCE__.backend.emitEvent("vcx3", json)`,
-native → UI `emitEventIfBrowserIsVisible("vcx3", json)`, the payload being the JSON string. Web: a
+JUCE `WebBrowserComponent` native integration): UI → native `window.__JUCE__.backend.emitEvent("vtx3", json)`,
+native → UI `emitEventIfBrowserIsVisible("vtx3", json)`, the payload being the JSON string. Web: a
 page-owned `MessageChannel` port, `postMessage(json)` in both directions; the bridge, `post()` and `pollEvent()`
 run on the page's main thread against the same WASM instance whose AudioWorklet thread calls `render()` and
 `midi()` (shared memory, `-sAUDIO_WORKLET -sWASM_WORKERS`). `ui/src/bridge.ts` hides the transport.
@@ -428,8 +428,8 @@ changes).
 | `{"t":"store"}` · `{"t":"store_here","slot":9}` | F-4. |
 | `{"t":"rename","slot":9,"text":"raw"}` | Rename commit (raw text; the core normalises; lone surrogates count as one U+FFFD character). |
 | `{"t":"copy_slot","from":2,"to":9}` | Row drag. |
-| `{"t":"import","name":"x.vcx3","data":"<base64>"}` | File bytes from the web file picker or any drop (first file only). `data` is standard base64 (RFC 4648, padding optional). The core replies with a `notice` (`Loaded …`, `Bank loaded from …`, `Not a VCX3 file: …`; undecodable `data`: `Could not read …`). |
-| `{"t":"file_read_error","name":"x.vcx3"}` | **(added by S6/S7)** The browser could not open or read a picked or dropped file (the bytes never reach the core). The core replies with the notice `Could not read ‹file name›` (directory removed, a name over 40 characters shortened in the middle with `…`, §5.4). The UI sends this instead of formatting the notice itself. Desktop native code calls `Bridge::fileReadError(name)` for the same case. |
+| `{"t":"import","name":"x.vtx3","data":"<base64>"}` | File bytes from the web file picker or any drop (first file only). `data` is standard base64 (RFC 4648, padding optional). The core replies with a `notice` (`Loaded …`, `Bank loaded from …`, `Not a VTX-3 file: …`; undecodable `data`: `Could not read …`). |
+| `{"t":"file_read_error","name":"x.vtx3"}` | **(added by S6/S7)** The browser could not open or read a picked or dropped file (the bytes never reach the core). The core replies with the notice `Could not read ‹file name›` (directory removed, a name over 40 characters shortened in the middle with `…`, §5.4). The UI sends this instead of formatting the notice itself. Desktop native code calls `Bridge::fileReadError(name)` for the same case. |
 | `{"t":"open_file"}` | Desktop "Load file…": the native side shows the OS open dialog (Cancel: nothing). |
 | `{"t":"export","what":"bank"\|"registration"}` | Exports the state as it is after every message the UI sent before this one. Desktop: `BridgeHost::saveFile` (native save dialog with the §4.5 export name); web: the bridge replies with `download`. |
 | `{"t":"key","note":60,"on":true}` | Computer-keyboard note (R-K1: the UI maps keys to notes). |
@@ -449,7 +449,7 @@ changes).
 | `{"t":"slot_name","slot":4,"name":"GOSPEL"}` · `{"t":"panel_name","name":"GOSPEL"}` | Names (already normalised; may be empty). `slot_name` is sent when a slot's name changes. |
 | `{"t":"notice","text":"Stored to 3"}` | A notice (4 s; the UI shows it in the manager while the manager is open, else in the registration bar, §5.3). File names are already shortened. |
 | `{"t":"status","items":[{"kind":"not_saved"\|"no_audio"\|"save_failed","text":"…"}]}` | The complete list of active status messages in §5.3 priority order (empty list: none). The Settings status line shows the `save_failed` text. |
-| `{"t":"download","name":"VCX3 bank.vcx3bank","text":"…"}` | Web export: the UI triggers a download. |
+| `{"t":"download","name":"VTX-3 bank.vtx3bank","text":"…"}` | Web export: the UI triggers a download. |
 | `{"t":"midi_inputs","available":true,"inputs":[{"id":"…","name":"…","enabled":true}]}` | Web platform only (sent by the page): the Settings device section; `available:false` → "MIDI not available — use the computer keyboard." |
 
 Mapping to the core: `set` → `SetParam` (source Panel); `gesture` → `GestureBegin/End`; `type` →

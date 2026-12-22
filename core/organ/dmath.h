@@ -12,7 +12,7 @@
 
 #include <cstdint>
 
-namespace vcx3::dmath {
+namespace vtx3::dmath {
 
 constexpr double kPi = 3.141592653589793116;        // nearest double to pi
 constexpr double kTwoPi = 6.283185307179586232;
@@ -64,4 +64,4 @@ double asinh(double x);
 double dbToGain(double db);
 double gainToDb(double g);
 
-}  // namespace vcx3::dmath
+}  // namespace vtx3::dmath

@@ -1,11 +1,11 @@
 // Test builds (AC-E14.1): every stage can hand each of its floating-point state values (filter and summer
 // states, smoothers, envelopes, shelves, rotary filters, delay lines, decimator history, ...) to a visitor, so
-// a test can check that none is subnormal. Compiled only with VCX3_TEST_BUILD.
+// a test can check that none is subnormal. Compiled only with VTX3_TEST_BUILD.
 #pragma once
 
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 class StateVisitor {
 public:
@@ -17,6 +17,6 @@ public:
   }
 };
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ
 
 #endif

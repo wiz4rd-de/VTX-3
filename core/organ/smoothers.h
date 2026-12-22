@@ -10,7 +10,7 @@
 #include "organ/dmath.h"
 #include "organ/state_visitor.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 // Ramp length of R-E1 at `rate` samples per second: round(0.005 x rate).
 inline int rampSamples(double rate) { return static_cast<int>(dmath::lround(kRampSeconds * rate)); }
@@ -52,7 +52,7 @@ public:
   double value() const { return cur_; }
   double target() const { return target_; }
   bool ramping() const { return k_ < n_; }
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
   void forEachState(StateVisitor& v, const char* name) const {
     v.visit(name, start_);
     v.visit(name, target_);
@@ -87,7 +87,7 @@ public:
   double target() const { return target_; }
   double coefficient() const { return a_; }
   bool settled() const { return y_ == target_; }
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
   void forEachState(StateVisitor& v, const char* name) const {
     v.visit(name, a_);
     v.visit(name, y_);
@@ -99,4 +99,4 @@ private:
   double a_ = 1.0, y_ = 0.0, target_ = 0.0;
 };
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

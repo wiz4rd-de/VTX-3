@@ -214,9 +214,9 @@ def juce_components(root: Path) -> list[Component]:
 
 def webview2_component(root: Path) -> Component:
     cmake = read_text(root / "plugin" / "CMakeLists.txt")
-    m = re.search(r'set\(VCX3_WEBVIEW2_VERSION\s+"([^"]+)"\)', cmake)
+    m = re.search(r'set\(VTX3_WEBVIEW2_VERSION\s+"([^"]+)"\)', cmake)
     if not m:
-        raise SetupError("VCX3_WEBVIEW2_VERSION not found in plugin/CMakeLists.txt")
+        raise SetupError("VTX3_WEBVIEW2_VERSION not found in plugin/CMakeLists.txt")
     return Component("Microsoft.Web.WebView2", m.group(1), "BSD-3-Clause", "Windows WebView2 SDK (static loader)")
 
 
@@ -224,7 +224,7 @@ def emscripten_component(root: Path) -> Component:
     m = re.search(r'^EMCC_PIN="([^"]+)"', read_text(root / "web" / "build.sh"), re.MULTILINE)
     if not m:
         raise SetupError("EMCC_PIN not found in web/build.sh")
-    return Component("Emscripten runtime", m.group(1), "MIT", "linked into the web build (vcx3-core.js/.wasm)")
+    return Component("Emscripten runtime", m.group(1), "MIT", "linked into the web build (vtx3-core.js/.wasm)")
 
 
 def lockfile_packages(root: Path) -> dict[str, dict]:
@@ -374,7 +374,7 @@ def npm_table(root: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="VCX3 licence checks (SPEC R-L1 to R-L4)")
+    ap = argparse.ArgumentParser(description="VTX-3 licence checks (SPEC R-L1 to R-L4)")
     ap.add_argument("check", nargs="?", default="all", choices=("all", "titles", "components", "npm-table"))
     ap.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="repository root (default: %(default)s)")
     args = ap.parse_args(argv)

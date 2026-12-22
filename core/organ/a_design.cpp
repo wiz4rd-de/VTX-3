@@ -3,7 +3,7 @@
 
 #include "organ/dmath.h"
 
-namespace vcx3::organ::adesign {
+namespace vtx3::organ::adesign {
 
 namespace {
 
@@ -131,4 +131,4 @@ FirstOrderHp highPass(double wc, double fs) {
   return h;
 }
 
-}  // namespace vcx3::organ::adesign
+}  // namespace vtx3::organ::adesign

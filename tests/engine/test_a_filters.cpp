@@ -10,10 +10,10 @@
 #include "common/dsp.h"
 #include "common/harness.h"
 #include "test_a_reference.h"
-#include "vcx3/test_access.h"
+#include "vtx3/test_access.h"
 
-using namespace vcx3;
-using namespace vcx3test;
+using namespace vtx3;
+using namespace vtx3test;
 using atest::kN;
 using test::Point;
 using test::TestAccess;

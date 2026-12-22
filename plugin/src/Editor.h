@@ -1,5 +1,5 @@
 // The editor: one WebBrowserComponent showing the embedded Svelte UI (SPEC §9.4), connected to the core's
-// bridge codec through JUCE's native integration (event "vcx3" in both directions, docs/ARCHITECTURE.md
+// bridge codec through JUCE's native integration (event "vtx3" in both directions, docs/ARCHITECTURE.md
 // §12). Zoom as SPEC §4.4; the §5.6 fallback label when the platform's web view is missing.
 #pragma once
 
@@ -9,7 +9,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_extra/juce_gui_extra.h>
 
-namespace vcx3plug {
+namespace vtx3plug {
 
 class Processor;
 
@@ -31,7 +31,7 @@ public:
   bool hasWebView() const { return browser_ != nullptr; }
 
   static const char* fallbackText() {
-    return "VCX3 needs Microsoft Edge WebView2 / WebKitGTK to show its panel.";
+    return "VTX-3 needs Microsoft Edge WebView2 / WebKitGTK to show its panel.";
   }
 
 private:
@@ -44,4 +44,4 @@ private:
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Editor)
 };
 
-}  // namespace vcx3plug
+}  // namespace vtx3plug

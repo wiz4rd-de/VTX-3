@@ -5,18 +5,18 @@
 // without the extension (MSVC) use the scalar loops, with bit-identical results.
 #pragma once
 
-#if (defined(__GNUC__) || defined(__clang__)) && !defined(VCX3_NO_VECTOR_EXT)
-#define VCX3_VEC2 1
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(VTX3_NO_VECTOR_EXT)
+#define VTX3_VEC2 1
 
-namespace vcx3::organ::simd {
+namespace vtx3::organ::simd {
 
 typedef double f64x2 __attribute__((vector_size(16)));
 
 inline f64x2 make(double a, double b) { return f64x2{a, b}; }
 inline f64x2 splat(double a) { return f64x2{a, a}; }
 
-}  // namespace vcx3::organ::simd
+}  // namespace vtx3::organ::simd
 
 #else
-#define VCX3_VEC2 0
+#define VTX3_VEC2 0
 #endif

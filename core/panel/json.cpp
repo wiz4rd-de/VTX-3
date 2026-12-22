@@ -6,7 +6,7 @@
 
 #include "panel/utf8.h"
 
-namespace vcx3::json {
+namespace vtx3::json {
 
 namespace {
 
@@ -422,4 +422,4 @@ void Writer::string(std::string_view s) {
   raw('"');
 }
 
-}  // namespace vcx3::json
+}  // namespace vtx3::json

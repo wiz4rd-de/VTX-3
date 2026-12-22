@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace vcx3::utf8 {
+namespace vtx3::utf8 {
 
 // Decodes one character at p (n > 0 bytes available). Returns its length (1..4) and sets cp, or 0 if the
 // bytes at p do not start a valid sequence (the caller then counts the first byte as one character).
@@ -76,4 +76,4 @@ inline bool valid(const unsigned char* p, std::size_t n) {
   return true;
 }
 
-}  // namespace vcx3::utf8
+}  // namespace vtx3::utf8

@@ -1,7 +1,7 @@
-# VCX3 licences
+# VTX-3 licences
 
-VCX3 itself is © 2026 Marco Funk, a personal project, not licensed for redistribution (`"license": "UNLICENSED"`
-in `package.json`). This file lists every third-party component that ships inside a VCX3 build, with its
+VTX-3 itself is © 2026 Marco Funk, a personal project, not licensed for redistribution (`"license": "UNLICENSED"`
+in `package.json`). This file lists every third-party component that ships inside a VTX-3 build, with its
 licence (SPEC R-L2, R-L4), then, separately, the build and test tools, which never ship.
 
 `tools/check_licences.py components` (ctest `AC-L4.1 …`, and CI) checks this file against machine-readable
@@ -13,7 +13,7 @@ first cell (the name), its version and its licence. The same script applies R-L2
 package.
 
 Nothing under the GPL or AGPL is linked or shipped (R-L1). JUCE is offered under the AGPL-3.0 or its commercial
-licences; VCX3 uses it under the **JUCE 9 Starter EULA** (revenue or funding of the licensee at most $20,000 over
+licences; VTX-3 uses it under the **JUCE 9 Starter EULA** (revenue or funding of the licensee at most $20,000 over
 the previous 12 months).
 
 ## 1. Shipped components
@@ -78,7 +78,7 @@ and sratom (no LV2 format, LV2 hosting off). JUCE modules the plugin does not li
 
 | Component | Version | Licence | Notes |
 | --- | --- | --- | --- |
-| Emscripten runtime | 6.0.13 | MIT or University of Illinois/NCSA | the JS glue, Wasm worker / audio worklet support and system libraries emcc links into `vcx3-core.js` / `vcx3-core.wasm`: musl libc (MIT), libc++ / libc++abi and compiler-rt (Apache-2.0 WITH LLVM-exception) |
+| Emscripten runtime | 6.0.13 | MIT or University of Illinois/NCSA | the JS glue, Wasm worker / audio worklet support and system libraries emcc links into `vtx3-core.js` / `vtx3-core.wasm`: musl libc (MIT), libc++ / libc++abi and compiler-rt (Apache-2.0 WITH LLVM-exception) |
 
 ### 1.4 UI bundle (every build: embedded in the plugin and standalone, served by the web build)
 
@@ -117,7 +117,7 @@ Fonts, bundled as woff2 (`ui/src/fonts/`, licence texts `OFL-*.txt` alongside):
 
 ## 2. Platform libraries (not shipped)
 
-Provided by the operating system or the browser and loaded at run time; VCX3 does not ship them.
+Provided by the operating system or the browser and loaded at run time; VTX-3 does not ship them.
 
 | Platform | Libraries |
 | --- | --- |
@@ -128,7 +128,7 @@ Provided by the operating system or the browser and loaded at run time; VCX3 doe
 
 ## 3. Build and test tools (not shipped)
 
-Used to build or test VCX3; nothing of them is linked into or shipped with a build. Tools that are only run (not
+Used to build or test VTX-3; nothing of them is linked into or shipped with a build. Tools that are only run (not
 linked, not in the repository) may have any licence; pluginval is GPL-3.0 and is downloaded separately.
 
 | Tool | Version | Licence | Notes |

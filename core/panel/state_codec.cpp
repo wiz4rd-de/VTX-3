@@ -1,23 +1,23 @@
 // State blob codec (§4.7, R-D1), the first-run state (R-D4) and the embedded default bank (§15.3).
 // The byte layout is documented in docs/STATE.md.
-#include "vcx3/state_codec.h"
+#include "vtx3/state_codec.h"
 
 #include <array>
 #include <cstring>
 
-#include "vcx3/files.h"
-#include "vcx3/text.h"
+#include "vtx3/files.h"
+#include "vtx3/text.h"
 
-#if VCX3_HAVE_DEFAULT_BANK
-extern const char vcx3_default_bank_text[];
-extern const unsigned long vcx3_default_bank_text_size;
+#if VTX3_HAVE_DEFAULT_BANK
+extern const char vtx3_default_bank_text[];
+extern const unsigned long vtx3_default_bank_text_size;
 #endif
 
-namespace vcx3 {
+namespace vtx3 {
 
 namespace {
 
-constexpr uint8_t kMagic[4] = {'V', 'C', 'X', '3'};
+constexpr uint8_t kMagic[4] = {'V', 'T', 'X', '3'};
 constexpr uint16_t kVersion = 1;
 constexpr uint32_t kHeaderBytes = 4 + 2 + 4;                     // magic, version, prefix length
 constexpr uint32_t kRegistrationBytes = kNumRegistrationFields + 1 + kNameMaxChars;   // 43
@@ -114,10 +114,10 @@ DefaultBank makeDefaultBank() {
   DefaultBank b;
   const NamedRegistration init = initRegistration();
   for (NamedRegistration& s : b.slots) s = init;
-#if VCX3_HAVE_DEFAULT_BANK
+#if VTX3_HAVE_DEFAULT_BANK
   const files::ParseResult r =
-      files::parse("vcx3-default.vcx3bank", reinterpret_cast<const uint8_t*>(vcx3_default_bank_text),
-                   static_cast<std::size_t>(vcx3_default_bank_text_size));
+      files::parse("vtx3-default.vtx3bank", reinterpret_cast<const uint8_t*>(vtx3_default_bank_text),
+                   static_cast<std::size_t>(vtx3_default_bank_text_size));
   if (r.ok && r.kind == files::FileKind::Bank) {
     for (int i = 0; i < kNumSlots; ++i) b.slots[i] = r.bank[i];
     b.embedded = true;
@@ -210,4 +210,4 @@ void encodeState(const CoreState& s, StateBlob& blob) {
   w.u32(crc);
 }
 
-}  // namespace vcx3
+}  // namespace vtx3

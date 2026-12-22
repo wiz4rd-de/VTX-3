@@ -1,9 +1,9 @@
-# VCX3 state blob
+# VTX-3 state blob
 
 The state blob (SPEC §4.7, R-D1) is what the plugin hands the host (`getStateInformation`), what the
 standalone writes to `state.bin` (R-D2) and what the web build stores under the IndexedDB key `current`
-(R-D3). One blob holds one instance's complete saved state. It is produced by `vcx3::encodeState` and read by
-`vcx3::decodeState` (`core/include/vcx3/state_codec.h`, `core/panel/state_codec.cpp`); the platforms only move
+(R-D3). One blob holds one instance's complete saved state. It is produced by `vtx3::encodeState` and read by
+`vtx3::decodeState` (`core/include/vtx3/state_codec.h`, `core/panel/state_codec.cpp`); the platforms only move
 the bytes (`Instrument::saveState` / `loadState`).
 
 ## Layout, version 1
@@ -12,7 +12,7 @@ All integers are little-endian. Offsets are in bytes.
 
 | Offset | Size | Field | Notes |
 | --- | --- | --- | --- |
-| 0 | 4 | magic | ASCII `VCX3` (`56 43 58 33`) |
+| 0 | 4 | magic | ASCII `VTX3` (`56 54 58 33`) |
 | 4 | 2 | version | u16, `1` |
 | 6 | 4 | prefix length | u32, the number of bytes of the version-1 fields that follow: **2827** |
 | 10 | 1 | current slot | u8, 1–64 |
@@ -51,7 +51,7 @@ In this order:
 1. Zero-length blob (a new plugin instance): first-run state (R-D4), no notice.
 2. Shorter than 14 bytes, or longer than `StateBlob::kCapacity` (64 KiB): corrupt.
 3. The CRC is checked over the whole blob first (every byte before the last four): a mismatch is corrupt.
-4. Magic other than `VCX3`: corrupt. Version 0: corrupt.
+4. Magic other than `VTX3`: corrupt. Version 0: corrupt.
 5. Prefix length other than 2827, or a blob too short to hold the prefix and the CRC (truncation): corrupt.
    A version-1 blob must end exactly after the prefix and the CRC.
 6. Fields: a value outside its range reads as its INIT value (§4.1) or default (§4.2, §4.4) — registration
@@ -62,6 +62,6 @@ In this order:
 Corrupt (bad magic, CRC, truncation, version 0): the blob is discarded, the core starts from the first-run
 state and raises the notice "State was reset." (the standalone also renames the file to `state.bad`, F-1).
 
-First-run state (R-D4): the default bank (§15.3, embedded from `banks/vcx3-default.vcx3bank`), slot 1 loaded,
+First-run state (R-D4): the default bank (§15.3, embedded from `banks/vtx3-default.vtx3bank`), slot 1 loaded,
 CLEAN, Volume 100, Tune 64, receive channels ALL / 2, Single, Mono, computer keyboard play on (standalone,
 web) / off (plugin), Zoom Fit, no window scale, default trims.

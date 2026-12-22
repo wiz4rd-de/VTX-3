@@ -1,5 +1,5 @@
 # Data the core and the tests embed byte for byte: always LF, also on Windows checkouts with core.autocrlf
-# (the GitHub Windows runners enable it). The default bank is VCX3's canonical file form (§4.5) and the golden
+# (the GitHub Windows runners enable it). The default bank is VTX-3's canonical file form (§4.5) and the golden
 # files (AC-E1.3 hashes, AC-E4.1 table) must read the same on every OS.
 banks/** text eol=lf
 tests/golden/** text eol=lf

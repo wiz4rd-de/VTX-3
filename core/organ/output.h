@@ -7,7 +7,7 @@
 #include "organ/probe.h"
 #include "organ/smoothers.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 class OutputStage : public StageBase {
 public:
@@ -21,7 +21,7 @@ public:
 
   double volumeGain() const;       // smoothed volume/127
   double expressionGain() const;   // smoothed expression/127 (before squaring)
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
   // AC-E14.1: volume and expression ramps.
   void forEachState(StateVisitor& v) const {
     volume_.forEachState(v, "output.volume");
@@ -35,4 +35,4 @@ private:
   LinearRamp volume_, expression_;
 };
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

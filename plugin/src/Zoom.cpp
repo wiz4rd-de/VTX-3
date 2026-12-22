@@ -1,6 +1,6 @@
 #include "Zoom.h"
 
-namespace vcx3plug::zoom {
+namespace vtx3plug::zoom {
 
 namespace {
 
@@ -32,4 +32,4 @@ int openingScale(int savedWindowScale, int zoomPercent, int availW, int availH) 
   return firstOpenScale(availW, availH);
 }
 
-}  // namespace vcx3plug::zoom
+}  // namespace vtx3plug::zoom

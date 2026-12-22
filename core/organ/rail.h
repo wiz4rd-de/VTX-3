@@ -8,7 +8,7 @@
 
 #include "organ/constants.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 // a: start of the knee (> 0), w: knee width (> 0); the ceiling is a + w.
 inline double softLimit(double v, double a, double w) {
@@ -30,4 +30,4 @@ inline double opAmpRail(double v) { return softLimit(v, kRailV - kRailKneeV, kRa
 // R-E12 engine output: linear up to kOutputKnee, ceiling kOutputClip.
 inline double outputKnee(double v) { return softLimit(v, kOutputKnee, kOutputClip - kOutputKnee); }
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

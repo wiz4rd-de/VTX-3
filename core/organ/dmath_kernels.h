@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <cstring>
 
-namespace vcx3::dmath::kernel {
+namespace vtx3::dmath::kernel {
 
 inline uint64_t bits(double x) { uint64_t u; std::memcpy(&u, &x, sizeof u); return u; }
 inline double fromBits(uint64_t u) { double x; std::memcpy(&x, &u, sizeof x); return x; }
@@ -143,4 +143,4 @@ inline DD logDD(double x) {
 // dmath::asinh(a) bit for bit on that range.
 inline double asinhLarge(double a) { return logDD(2.0 * a + 1.0 / (std::sqrt(a * a + 1.0) + a)).hi; }
 
-}  // namespace vcx3::dmath::kernel
+}  // namespace vtx3::dmath::kernel

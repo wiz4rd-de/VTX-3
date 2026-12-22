@@ -10,14 +10,14 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
-#include "vcx3/params.h"
+#include "vtx3/params.h"
 
-namespace vcx3plug {
+namespace vtx3plug {
 
 enum class HostKind { Int, Bool, Choice };
 
 // §4.6 type of host parameter `p` (index 0..31).
-HostKind hostKind(vcx3::Param p);
+HostKind hostKind(vtx3::Param p);
 
 class HostParams {
 public:
@@ -40,8 +40,8 @@ public:
   int parse(int index, const juce::String& typed) const;
 
 private:
-  std::array<juce::RangedAudioParameter*, vcx3::kNumHostParams> params_{};
+  std::array<juce::RangedAudioParameter*, vtx3::kNumHostParams> params_{};
   std::atomic<int> law_{30};
 };
 
-}  // namespace vcx3plug
+}  // namespace vtx3plug

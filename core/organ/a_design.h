@@ -15,7 +15,7 @@
 
 #include "organ/constants.h"
 
-namespace vcx3::organ::adesign {
+namespace vtx3::organ::adesign {
 
 // Analog denominator 1 + b1 s + b2 s^2 + b3 s^3 of filter A.
 struct CubicDen {
@@ -52,4 +52,4 @@ struct FirstOrderHp {
 };
 FirstOrderHp highPass(double wcRadPerS, double fs);
 
-}  // namespace vcx3::organ::adesign
+}  // namespace vtx3::organ::adesign

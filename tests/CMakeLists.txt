@@ -1,10 +1,10 @@
-# vcx3_tests: one Catch2 binary for every core criterion, built natively and with emcc (run under Node).
+# vtx3_tests: one Catch2 binary for every core criterion, built natively and with emcc (run under Node).
 # Sources are globbed so parallel work can add test files without editing CMake.
 include(FetchContent)
 
 if(EMSCRIPTEN)
   # Catch2 needs C++ exceptions; native Wasm exception handling (legacy encoding, supported by Node 22+).
-  # Only test code and Catch2 use it; vcx3_core_test is compiled exactly like the web build's core.
+  # Only test code and Catch2 use it; vtx3_core_test is compiled exactly like the web build's core.
   string(APPEND CMAKE_CXX_FLAGS " -fwasm-exceptions -sWASM_LEGACY_EXCEPTIONS=1")
   string(APPEND CMAKE_EXE_LINKER_FLAGS " -fwasm-exceptions -sWASM_LEGACY_EXCEPTIONS=1")
 endif()
@@ -17,28 +17,28 @@ FetchContent_Declare(Catch2
   GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(Catch2)
 
-file(GLOB VCX3_TEST_SOURCES CONFIGURE_DEPENDS
+file(GLOB VTX3_TEST_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/engine/*.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/panel/*.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/common/*.cpp")
 
-add_executable(vcx3_tests ${VCX3_TEST_SOURCES})
-target_link_libraries(vcx3_tests PRIVATE vcx3_core_test Catch2::Catch2WithMain)
-target_include_directories(vcx3_tests PRIVATE "${PROJECT_SOURCE_DIR}/core" "${CMAKE_CURRENT_SOURCE_DIR}")
-target_compile_features(vcx3_tests PRIVATE cxx_std_17)
-vcx3_apply_warnings(vcx3_tests)
+add_executable(vtx3_tests ${VTX3_TEST_SOURCES})
+target_link_libraries(vtx3_tests PRIVATE vtx3_core_test Catch2::Catch2WithMain)
+target_include_directories(vtx3_tests PRIVATE "${PROJECT_SOURCE_DIR}/core" "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(vtx3_tests PRIVATE cxx_std_17)
+vtx3_apply_warnings(vtx3_tests)
 # Test code that computes inputs (generators, hashes of rendered output) follows the same FP rules.
-vcx3_apply_determinism(vcx3_tests)
+vtx3_apply_determinism(vtx3_tests)
 
 # Golden/test data: every tests/golden/*.txt is embedded and registered under its file stem, readable in
-# tests with vcx3test::goldenText("<stem>") (tests/common/harness.h). No file needs editing to add one.
-file(GLOB VCX3_GOLDEN_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/golden/*.txt")
+# tests with vtx3test::goldenText("<stem>") (tests/common/harness.h). No file needs editing to add one.
+file(GLOB VTX3_GOLDEN_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/golden/*.txt")
 set(decls "")
 set(entries "")
-foreach(f ${VCX3_GOLDEN_FILES})
+foreach(f ${VTX3_GOLDEN_FILES})
   get_filename_component(stem "${f}" NAME_WE)
-  string(MAKE_C_IDENTIFIER "vcx3_golden_${stem}" sym)
-  vcx3_embed_text(vcx3_tests ${sym} "${f}")
+  string(MAKE_C_IDENTIFIER "vtx3_golden_${stem}" sym)
+  vtx3_embed_text(vtx3_tests ${sym} "${f}")
   string(APPEND decls "extern const char ${sym}[];\nextern const unsigned long ${sym}_size;\n")
   string(APPEND entries "    {\"${stem}\", ${sym}, &${sym}_size},\n")
 endforeach()
@@ -48,7 +48,7 @@ file(CONFIGURE OUTPUT "${registry}" CONTENT
 #include <string_view>
 #include \"common/harness.h\"
 ${decls}
-namespace vcx3test {
+namespace vtx3test {
 namespace {
 struct GoldenEntry { std::string_view stem; const char* data; const unsigned long* size; };
 const GoldenEntry kGolden[] = {
@@ -60,19 +60,19 @@ std::string_view goldenText(std::string_view stem) {
     if (g.data != nullptr && g.stem == stem) return std::string_view(g.data, *g.size);
   return {};
 }
-}  // namespace vcx3test
+}  // namespace vtx3test
 " @ONLY)
-target_sources(vcx3_tests PRIVATE "${registry}")
+target_sources(vtx3_tests PRIVATE "${registry}")
 
 if(EMSCRIPTEN)
-  set_target_properties(vcx3_tests PROPERTIES SUFFIX ".js")
-  target_link_options(vcx3_tests PRIVATE
+  set_target_properties(vtx3_tests PROPERTIES SUFFIX ".js")
+  target_link_options(vtx3_tests PRIVATE
     -sNODERAWFS=1 -sENVIRONMENT=node -sEXIT_RUNTIME=1 -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=256MB
     -sSTACK_SIZE=8MB)
 else()
   list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
   include(Catch)
-  catch_discover_tests(vcx3_tests DISCOVERY_MODE PRE_TEST)
+  catch_discover_tests(vtx3_tests DISCOVERY_MODE PRE_TEST)
   add_test(NAME determinism_lint
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P "${CMAKE_CURRENT_SOURCE_DIR}/check_determinism.cmake")
   add_test(NAME rt_lint
@@ -82,14 +82,14 @@ else()
   # tests/compliance/test_compliance.py (Python 3.10+, standard library, git). With the plugin, AC-L5.1 also
   # checks the plugin metadata of this build tree.
   find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
-  set(vcx3_compliance "${CMAKE_CURRENT_SOURCE_DIR}/compliance/test_compliance.py")
+  set(vtx3_compliance "${CMAKE_CURRENT_SOURCE_DIR}/compliance/test_compliance.py")
   add_test(NAME "AC-L1.1 licence check passes on the repo and fails on a GPL title planted in a copy"
-    COMMAND Python3::Interpreter "${vcx3_compliance}" -v AC_L1_1_Titles)
+    COMMAND Python3::Interpreter "${vtx3_compliance}" -v AC_L1_1_Titles)
   add_test(NAME "AC-L4.1 docs/LICENSES.md lists every shipped component"
-    COMMAND Python3::Interpreter "${vcx3_compliance}" -v AC_L4_1_LicensesMd)
-  set(vcx3_branding_test "AC-L5.1 no R-L5 word in ui/src or plugin/ or the built plugin metadata")
-  add_test(NAME "${vcx3_branding_test}" COMMAND Python3::Interpreter "${vcx3_compliance}" -v AC_L5_1_Branding)
-  if(VCX3_BUILD_PLUGIN)
-    set_tests_properties("${vcx3_branding_test}" PROPERTIES ENVIRONMENT "VCX3_BUILD_DIR=${CMAKE_BINARY_DIR}")
+    COMMAND Python3::Interpreter "${vtx3_compliance}" -v AC_L4_1_LicensesMd)
+  set(vtx3_branding_test "AC-L5.1 no R-L5 word in ui/src or plugin/ or the built plugin metadata")
+  add_test(NAME "${vtx3_branding_test}" COMMAND Python3::Interpreter "${vtx3_compliance}" -v AC_L5_1_Branding)
+  if(VTX3_BUILD_PLUGIN)
+    set_tests_properties("${vtx3_branding_test}" PROPERTIES ENVIRONMENT "VTX3_BUILD_DIR=${CMAKE_BINARY_DIR}")
   endif()
 endif()

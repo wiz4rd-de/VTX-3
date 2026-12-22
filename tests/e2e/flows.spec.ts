@@ -74,18 +74,18 @@ async function loadFile(page: Page, files: { name: string; text: string }[]): Pr
 }
 
 /**
- * A web export is a download whose file name VCX3 proposes as the `download` attribute of the link it clicks
+ * A web export is a download whose file name VTX-3 proposes as the `download` attribute of the link it clicks
  * (ui/src/bridge.ts); this records every proposed name. The browser may still adjust the name it suggests:
  * WebKit on Linux replaces spaces with `_`. So the §4.5 export name is checked on the proposed name, and the
  * browser's suggestion against that.
  */
 async function recordExportNames(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const w = window as unknown as { __vcx3Exports: string[] };
-    w.__vcx3Exports = [];
+    const w = window as unknown as { __vtx3Exports: string[] };
+    w.__vtx3Exports = [];
     const click = HTMLAnchorElement.prototype.click;
     HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
-      if (this.download) w.__vcx3Exports.push(this.download);
+      if (this.download) w.__vtx3Exports.push(this.download);
       return click.call(this);
     };
   });
@@ -95,7 +95,7 @@ async function exportFile(page: Page, button: 'bank' | 'registration'): Promise<
   const download = page.waitForEvent('download');
   await page.getByTestId(`manager-export-${button}`).click();
   const d = await download;
-  const names = await page.evaluate(() => (window as unknown as { __vcx3Exports: string[] }).__vcx3Exports);
+  const names = await page.evaluate(() => (window as unknown as { __vtx3Exports: string[] }).__vtx3Exports);
   const name = names[names.length - 1] ?? '';
   const webkitLinux = page.context().browser()?.browserType().name() === 'webkit' && process.platform === 'linux';
   expect(d.suggestedFilename(), "the browser's suggested file name").toBe(webkitLinux ? name.split(' ').join('_') : name);
@@ -121,7 +121,7 @@ test('AC-F5.1 registration manager: files, rename, row drag, exports, a .wav, tw
   await expect(h.slotLabel(page)).toHaveText('2 JAZZ');
   await h.openManager(page);
 
-  // .vcx3 → panel state with its name, EDITED, current slot unchanged.
+  // .vtx3 → panel state with its name, EDITED, current slot unchanged.
   const reg: h.Reg = {
     ...h.INIT_REG,
     name: 'E2E "REG" 1',
@@ -135,8 +135,8 @@ test('AC-F5.1 registration manager: files, rename, row drag, exports, a .wav, tw
     rotary_on: 1,
   };
   const regText = h.canonicalRegistration(reg);
-  await loadFile(page, [{ name: 'e2e-reg.vcx3', text: regText }]);
-  await expect(page.getByTestId('manager-notice')).toHaveText('Loaded e2e-reg.vcx3');
+  await loadFile(page, [{ name: 'e2e-reg.vtx3', text: regText }]);
+  await expect(page.getByTestId('manager-notice')).toHaveText('Loaded e2e-reg.vtx3');
   await h.closeOverlay(page);
   await expect(h.slotLabel(page)).toHaveText('2 E2E "REG" 1');
   await expect(h.editedDot(page)).toBeVisible();
@@ -149,10 +149,10 @@ test('AC-F5.1 registration manager: files, rename, row drag, exports, a .wav, tw
   // Export registration: the §4.5 export name; import then export is byte-identical.
   await h.openManager(page);
   const exReg = await exportFile(page, 'registration');
-  expect(exReg.name).toBe('E2E _REG_ 1.vcx3');
+  expect(exReg.name).toBe('E2E _REG_ 1.vtx3');
   expect(exReg.text).toBe(regText);
 
-  // .vcx3bank → all 64 slots and names; panel state, current slot and EDITED unchanged.
+  // .vtx3bank → all 64 slots and names; panel state, current slot and EDITED unchanged.
   const bank: h.Reg[] = Array.from({ length: 64 }, (_, i) => ({
     ...h.INIT_REG,
     name: `B${String(i + 1).padStart(2, '0')}`,
@@ -160,8 +160,8 @@ test('AC-F5.1 registration manager: files, rename, row drag, exports, a .wav, tw
     perc_decay: i,
   }));
   const bankText = h.canonicalBank(bank);
-  await loadFile(page, [{ name: 'e2e.vcx3bank', text: bankText }]);
-  await expect(page.getByTestId('manager-notice')).toHaveText('Bank loaded from e2e.vcx3bank');
+  await loadFile(page, [{ name: 'e2e.vtx3bank', text: bankText }]);
+  await expect(page.getByTestId('manager-notice')).toHaveText('Bank loaded from e2e.vtx3bank');
   await expect(page.getByTestId('manager-name-1')).toHaveText('B01');
   await expect(page.getByTestId('manager-name-64')).toHaveText('B64');
   await h.closeOverlay(page);
@@ -169,7 +169,7 @@ test('AC-F5.1 registration manager: files, rename, row drag, exports, a .wav, tw
   await expect(h.editedDot(page)).toBeVisible();
   await h.openManager(page);
   const exBank = await exportFile(page, 'bank');
-  expect(exBank.name).toBe('VCX3 bank.vcx3bank');
+  expect(exBank.name).toBe('VTX-3 bank.vtx3bank');
   expect(exBank.text).toBe(bankText);
 
   // Rename: normalised by the core (§4.3).
@@ -195,15 +195,15 @@ test('AC-F5.1 registration manager: files, rename, row drag, exports, a .wav, tw
   await h.expectValue(page, 'u_16', 1);
   await h.expectValue(page, 'perc_decay', 1);
 
-  // A .wav is not a VCX3 file.
+  // A .wav is not a VTX-3 file.
   await h.openManager(page);
   await loadFile(page, [{ name: 'organ.wav', text: 'RIFF....WAVEfmt ' }]);
-  await expect(page.getByTestId('manager-notice')).toHaveText('Not a VCX3 file: organ.wav');
+  await expect(page.getByTestId('manager-notice')).toHaveText('Not a VTX-3 file: organ.wav');
   // §5.4: a file name longer than 40 characters is shortened in the middle with `…`.
   const longName = 'a-registration-file-name-longer-than-forty-characters.wav';
   await loadFile(page, [{ name: longName, text: 'RIFF' }]);
-  await expect(page.getByTestId('manager-notice')).toHaveText(/^Not a VCX3 file: .*…/);
-  const shown = ((await page.getByTestId('manager-notice').textContent()) ?? '').slice('Not a VCX3 file: '.length);
+  await expect(page.getByTestId('manager-notice')).toHaveText(/^Not a VTX-3 file: .*…/);
+  const shown = ((await page.getByTestId('manager-notice').textContent()) ?? '').slice('Not a VTX-3 file: '.length);
   const [head, tail, ...rest] = shown.split('…');
   expect(rest, shown).toEqual([]);
   expect(shown.length, shown).toBeLessThanOrEqual(40);
@@ -215,11 +215,11 @@ test('AC-F5.1 registration manager: files, rename, row drag, exports, a .wav, tw
   const a = h.canonicalRegistration({ ...h.INIT_REG, name: 'FIRST' });
   const b = h.canonicalRegistration({ ...h.INIT_REG, name: 'SECOND' });
   await dropFiles(page, [
-    { name: 'first.vcx3', text: a },
-    { name: 'second.vcx3', text: b },
+    { name: 'first.vtx3', text: a },
+    { name: 'second.vtx3', text: b },
   ]);
   await expect(page.getByTestId('manager')).toBeVisible();
-  await expect(page.getByTestId('manager-notice')).toHaveText('Loaded first.vcx3');
+  await expect(page.getByTestId('manager-notice')).toHaveText('Loaded first.vtx3');
   await h.closeOverlay(page);
   await expect(h.slotLabel(page)).toHaveText('9 FIRST');
 

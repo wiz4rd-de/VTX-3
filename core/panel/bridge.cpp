@@ -1,16 +1,16 @@
-// UI bridge codec (docs/ARCHITECTURE.md §12). See vcx3/bridge.h.
-#include "vcx3/bridge.h"
+// UI bridge codec (docs/ARCHITECTURE.md §12). See vtx3/bridge.h.
+#include "vtx3/bridge.h"
 
 #include <cstring>
 #include <vector>
 
 #include "panel/json.h"
 #include "panel/panel_model.h"
-#include "vcx3/files.h"
-#include "vcx3/state_codec.h"
-#include "vcx3/text.h"
+#include "vtx3/files.h"
+#include "vtx3/state_codec.h"
+#include "vtx3/text.h"
 
-namespace vcx3 {
+namespace vtx3 {
 
 namespace {
 
@@ -480,7 +480,7 @@ struct Bridge::Impl {
     }
     const files::ParseResult r = files::parse(base, bytes, len);
     if (!r.ok) {
-      raiseNotice(text::notVcx3File(base));
+      raiseNotice(text::notVtx3File(base));
       return;
     }
     if (r.kind == files::FileKind::Registration) {
@@ -673,4 +673,4 @@ void Bridge::setStatus(StatusKind kind, bool active, std::string_view text) {
   impl_->queueStatus();
 }
 
-}  // namespace vcx3
+}  // namespace vtx3

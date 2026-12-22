@@ -5,18 +5,18 @@
 #include <limits>
 
 #include "Editor.h"
-#include "vcx3/files.h"
-#include "vcx3/state_codec.h"
-#include "vcx3/text.h"
+#include "vtx3/files.h"
+#include "vtx3/state_codec.h"
+#include "vtx3/text.h"
 
-namespace vcx3plug {
+namespace vtx3plug {
 
-using vcx3::Command;
-using vcx3::CommandType;
-using vcx3::Event;
-using vcx3::EventType;
-using vcx3::Param;
-using vcx3::Source;
+using vtx3::Command;
+using vtx3::CommandType;
+using vtx3::Event;
+using vtx3::EventType;
+using vtx3::Param;
+using vtx3::Source;
 
 namespace {
 
@@ -31,7 +31,7 @@ struct ReportingScope {
 
 juce::String fromUtf8(const char* s, int len) { return juce::String::fromUTF8(s, len); }
 
-juce::String nameOf(const vcx3::NamedRegistration& r) {
+juce::String nameOf(const vtx3::NamedRegistration& r) {
   return fromUtf8(r.name, static_cast<int>(r.nameLen));
 }
 
@@ -45,13 +45,13 @@ Processor::Processor(Kind kind)
       standalone_(kind == Kind::Standalone ||
                   (kind == Kind::FromWrapper && wrapperType == juce::AudioProcessor::wrapperType_Standalone)) {
   for (auto& p : hostParams_.create()) addParameter(p.release());
-  for (int i = 0; i < vcx3::kNumHostParams; ++i) {
+  for (int i = 0; i < vtx3::kNumHostParams; ++i) {
     pendingHost_[static_cast<std::size_t>(i)].store(-1);
     hostParams_.at(i).addListener(this);
   }
-  inst_ = std::make_unique<vcx3::Instrument>(rate_, maxBlock_);
-  vcx3::BridgeHost& bridgeHost = *this;
-  bridge_ = std::make_unique<vcx3::Bridge>(*inst_, standalone_ ? vcx3::Platform::Standalone : vcx3::Platform::Plugin,
+  inst_ = std::make_unique<vtx3::Instrument>(rate_, maxBlock_);
+  vtx3::BridgeHost& bridgeHost = *this;
+  bridge_ = std::make_unique<vtx3::Bridge>(*inst_, standalone_ ? vtx3::Platform::Standalone : vtx3::Platform::Plugin,
                                            bridgeHost);
   scratchL_.assign(static_cast<std::size_t>(maxBlock_), 0.0f);
   scratchR_.assign(static_cast<std::size_t>(maxBlock_), 0.0f);
@@ -59,8 +59,8 @@ Processor::Processor(Kind kind)
   // §4.4: computer-keyboard play defaults to off in the plugin, on in the standalone (AC-K2.2).
   inst_->post(Command::simple(CommandType::ConfigurePlatform, standalone_ ? 1 : 0, 0, Source::Platform));
   inst_->idle();
-  vcx3::CoreState first;
-  vcx3::firstRunState(first, standalone_);
+  vtx3::CoreState first;
+  vtx3::firstRunState(first, standalone_);
   adoptState(first, true);
 
   setLatencySamples(inst_->latencySamples());
@@ -70,7 +70,7 @@ Processor::Processor(Kind kind)
 Processor::~Processor() {
   stopTimer();
   chooser_.reset();
-  for (int i = 0; i < vcx3::kNumHostParams; ++i) hostParams_.at(i).removeListener(this);
+  for (int i = 0; i < vtx3::kNumHostParams; ++i) hostParams_.at(i).removeListener(this);
   bridge_.reset();
   inst_.reset();
 }
@@ -123,7 +123,7 @@ void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&
   forwardHostWrites(true);
   for (const juce::MidiMessageMetadata m : midi)
     inst_->midi(m.data, m.numBytes, juce::jlimit(0, juce::jmax(0, n - 1), m.samplePosition));
-  midi.clear();  // VCX3 transmits nothing (R-M1)
+  midi.clear();  // VTX-3 transmits nothing (R-M1)
 
   const int channels = buffer.getNumChannels();
   float* l = channels > 0 ? buffer.getWritePointer(0) : nullptr;
@@ -146,7 +146,7 @@ void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&
 // Host parameters and programs (§4.6, R-S3)
 
 void Processor::parameterValueChanged(int index, float newValue) {
-  if (tReportingToHost || index < 0 || index >= vcx3::kNumHostParams) return;
+  if (tReportingToHost || index < 0 || index >= vtx3::kNumHostParams) return;
   const auto i = static_cast<std::size_t>(index);
   const int v = hostParams_.toInt(index, newValue);
   // A host write of an unchanged value has no effect (§4.6); this also absorbs a host echoing a value the
@@ -156,11 +156,11 @@ void Processor::parameterValueChanged(int index, float newValue) {
 }
 
 void Processor::forwardHostWrites(bool fromAudio) {
-  for (int k = 0; k < vcx3::kNumHostParams; ++k) {
+  for (int k = 0; k < vtx3::kNumHostParams; ++k) {
     auto& slot = pendingHost_[static_cast<std::size_t>(k)];
     const int v = slot.exchange(-1);
     if (v < 0) continue;
-    const Command c = Command::setParam(vcx3::paramAt(k), v, Source::Host);
+    const Command c = Command::setParam(vtx3::paramAt(k), v, Source::Host);
     if (fromAudio ? inst_->postFromAudio(c) : inst_->post(c)) {
       hostWritesForwarded_.fetch_add(1);
     } else {
@@ -182,13 +182,13 @@ void Processor::forwardHostWrites(bool fromAudio) {
 int Processor::getCurrentProgram() { return currentProgram_.load(); }
 
 void Processor::setCurrentProgram(int index) {
-  if (index < 0 || index >= vcx3::kNumSlots) return;
+  if (index < 0 || index >= vtx3::kNumSlots) return;
   currentProgram_.store(index);
   pendingProgram_.store(index);
 }
 
 const juce::String Processor::getProgramName(int index) {
-  if (index < 0 || index >= vcx3::kNumSlots) return {};
+  if (index < 0 || index >= vtx3::kNumSlots) return {};
   const juce::ScopedLock sl(namesLock_);
   return programNames_[static_cast<std::size_t>(index)];
 }
@@ -208,11 +208,11 @@ void Processor::syncHostParam(int index, int value, Source source) {
 
 // The values of a state that is being loaded, adopted at once so that a host reading parameters or program
 // names right after setStateInformation sees them; the core's events for the same load then change nothing.
-void Processor::adoptState(const vcx3::CoreState& s, bool updateKnown) {
+void Processor::adoptState(const vtx3::CoreState& s, bool updateKnown) {
   const bool messageThread = juce::MessageManager::existsAndIsCurrentThread();
   hostParams_.setDrawbarLaw(s.get(Param::TrimDrawbarLaw));
-  for (int i = 0; i < vcx3::kNumHostParams; ++i) {
-    const int v = s.get(vcx3::paramAt(i));
+  for (int i = 0; i < vtx3::kNumHostParams; ++i) {
+    const int v = s.get(vtx3::paramAt(i));
     pendingHost_[static_cast<std::size_t>(i)].store(-1);
     lastValue_[static_cast<std::size_t>(i)].store(v);
     if (hostParams_.currentInt(i) == v) continue;
@@ -223,14 +223,14 @@ void Processor::adoptState(const vcx3::CoreState& s, bool updateKnown) {
   }
   {
     const juce::ScopedLock sl(namesLock_);
-    for (int slot = 0; slot < vcx3::kNumSlots; ++slot)
+    for (int slot = 0; slot < vtx3::kNumSlots; ++slot)
       programNames_[static_cast<std::size_t>(slot)] = nameOf(s.bank[slot]);
   }
   pendingProgram_.store(-1);
-  currentProgram_.store(juce::jlimit(1, vcx3::kNumSlots, static_cast<int>(s.currentSlot)) - 1);
+  currentProgram_.store(juce::jlimit(1, vtx3::kNumSlots, static_cast<int>(s.currentSlot)) - 1);
   programsDirty_.store(true);
   if (updateKnown)
-    for (int i = 0; i < vcx3::kNumParams; ++i) known_[static_cast<std::size_t>(i)] = s.get(vcx3::paramAt(i));
+    for (int i = 0; i < vtx3::kNumParams; ++i) known_[static_cast<std::size_t>(i)] = s.get(vtx3::paramAt(i));
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -239,7 +239,7 @@ void Processor::adoptState(const vcx3::CoreState& s, bool updateKnown) {
 void Processor::getStateInformation(juce::MemoryBlock& destData) {
   const std::lock_guard<std::mutex> lock(stateMutex_);
   inst_->idle();
-  auto blob = std::make_unique<vcx3::StateBlob>();
+  auto blob = std::make_unique<vtx3::StateBlob>();
   inst_->saveState(*blob);
   destData.replaceAll(blob->data, blob->size);
 }
@@ -250,13 +250,13 @@ void Processor::setStateInformation(const void* data, int sizeInBytes) {
 
 bool Processor::loadStateBytes(const void* data, std::size_t size) {
   const std::lock_guard<std::mutex> lock(stateMutex_);
-  auto blob = std::make_unique<vcx3::StateBlob>();
+  auto blob = std::make_unique<vtx3::StateBlob>();
   // A blob longer than the core can hold is truncated, which fails its CRC: unreadable (§4.7).
-  blob->size = static_cast<uint32_t>(std::min<std::size_t>(size, vcx3::StateBlob::kCapacity));
+  blob->size = static_cast<uint32_t>(std::min<std::size_t>(size, vtx3::StateBlob::kCapacity));
   if (blob->size > 0 && data != nullptr) std::memcpy(blob->data, data, blob->size);
-  auto decoded = std::make_unique<vcx3::CoreState>();
-  const vcx3::LoadResult r = vcx3::decodeState(*blob, *decoded);
-  if (r == vcx3::LoadResult::Empty || r == vcx3::LoadResult::Corrupt) vcx3::firstRunState(*decoded, standalone_);
+  auto decoded = std::make_unique<vtx3::CoreState>();
+  const vtx3::LoadResult r = vtx3::decodeState(*blob, *decoded);
+  if (r == vtx3::LoadResult::Empty || r == vtx3::LoadResult::Corrupt) vtx3::firstRunState(*decoded, standalone_);
   adoptState(*decoded, juce::MessageManager::existsAndIsCurrentThread());
   return inst_->loadState(*blob);
 }
@@ -264,7 +264,7 @@ bool Processor::loadStateBytes(const void* data, std::size_t size) {
 std::vector<uint8_t> Processor::saveStateBytes() {
   const std::lock_guard<std::mutex> lock(stateMutex_);
   inst_->idle();
-  auto blob = std::make_unique<vcx3::StateBlob>();
+  auto blob = std::make_unique<vtx3::StateBlob>();
   inst_->saveState(*blob);
   return std::vector<uint8_t>(blob->data, blob->data + blob->size);
 }
@@ -297,11 +297,11 @@ void Processor::pump() {
 
 void Processor::handleEvent(const Event& e) {
   if (e.type == EventType::ParamChanged) {
-    const int idx = vcx3::index(e.param);
-    if (idx >= 0 && idx < vcx3::kNumParams) {
+    const int idx = vtx3::index(e.param);
+    if (idx >= 0 && idx < vtx3::kNumParams) {
       known_[static_cast<std::size_t>(idx)] = e.value;
       if (e.param == Param::TrimDrawbarLaw) hostParams_.setDrawbarLaw(e.value);
-      if (vcx3::isHostParam(e.param)) syncHostParam(idx, e.value, e.source);
+      if (vtx3::isHostParam(e.param)) syncHostParam(idx, e.value, e.source);
       if (editor_ != nullptr) {
         if (e.param == Param::Zoom && e.source == Source::Panel) editor_->zoomSelected(e.value);
         if (e.param == Param::WindowScale && e.source == Source::State) editor_->applyScale(e.value);
@@ -310,7 +310,7 @@ void Processor::handleEvent(const Event& e) {
   } else if (e.type == EventType::CurrentSlot) {
     if (currentProgram_.exchange(e.value - 1) != e.value - 1) programsDirty_.store(true);
   } else if (e.type == EventType::SlotName) {
-    if (e.value >= 1 && e.value <= vcx3::kNumSlots) {
+    if (e.value >= 1 && e.value <= vtx3::kNumSlots) {
       const juce::String name = fromUtf8(e.text, static_cast<int>(e.textLen));
       const juce::ScopedLock sl(namesLock_);
       auto& slot = programNames_[static_cast<std::size_t>(e.value - 1)];
@@ -320,9 +320,9 @@ void Processor::handleEvent(const Event& e) {
       }
     }
   } else if (e.type == EventType::GestureBegin || e.type == EventType::GestureEnd) {
-    if (vcx3::isHostParam(e.param)) {
+    if (vtx3::isHostParam(e.param)) {
       // Panel drags report begin/end gestures to the host (R-S3).
-      const int idx = vcx3::index(e.param);
+      const int idx = vtx3::index(e.param);
       bool& open = gestureOpen_[static_cast<std::size_t>(idx)];
       const bool begin = e.type == EventType::GestureBegin;
       if (begin != open) {
@@ -371,13 +371,13 @@ void Processor::saveFile(const std::string& proposedName, const std::string& con
                           const juce::File f = fc.getResult();
                           if (f == juce::File()) return;  // Cancel changes nothing (§5.4)
                           if (!f.replaceWithData(text->data(), text->size()))
-                            bridge_->notice(vcx3::text::couldNotWrite(f.getFullPathName().toStdString()));
+                            bridge_->notice(vtx3::text::couldNotWrite(f.getFullPathName().toStdString()));
                         });
 }
 
 void Processor::openFileDialog() {
   const juce::File initial = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
-  chooser_ = std::make_unique<juce::FileChooser>("Load file", initial, "*.vcx3;*.vcx3bank", true, false, editor_);
+  chooser_ = std::make_unique<juce::FileChooser>("Load file", initial, "*.vtx3;*.vtx3bank", true, false, editor_);
   chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                         [this](const juce::FileChooser& fc) {
                           const juce::File f = fc.getResult();
@@ -392,7 +392,7 @@ void Processor::importFromDisk(const juce::File& f) {
   const std::string name = f.getFileName().toStdString();
   juce::FileInputStream in(f);
   juce::MemoryBlock data;
-  if (in.openedOk()) in.readIntoMemoryBlock(data, static_cast<juce::pointer_sized_int>(vcx3::files::kMaxFileBytes + 1));
+  if (in.openedOk()) in.readIntoMemoryBlock(data, static_cast<juce::pointer_sized_int>(vtx3::files::kMaxFileBytes + 1));
   if (!in.openedOk() || in.getStatus().failed()) {
     bridge_->fileReadError(name);  // the core raises "Could not read <file name>" (§5.4)
     return;
@@ -404,7 +404,7 @@ void Processor::openDeviceSettings() {
   if (onOpenDeviceSettings) onOpenDeviceSettings();
 }
 
-}  // namespace vcx3plug
+}  // namespace vtx3plug
 
 // The plugin's entry point for the JUCE wrappers.
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new vcx3plug::Processor(); }
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new vtx3plug::Processor(); }

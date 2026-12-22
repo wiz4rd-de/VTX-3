@@ -12,17 +12,17 @@ export interface WebEngine {
 }
 
 /** The web layer's engine module, served next to index.html (built into ui/public). It exports `loadEngine()`. */
-export const WEB_ENGINE_MODULE = 'vcx3-web.js';
+export const WEB_ENGINE_MODULE = 'vtx3-web.js';
 
 /** Raised by an engine loader when the page cannot run; its message is shown full screen. */
 export class WebProblem extends Error {}
 
 export const PROBLEM_ISOLATION =
-  'VCX3 needs to be opened from http://localhost:5173 (cross-origin isolation is off). Start it with npm run web.';
+  'VTX-3 needs to be opened from http://localhost:5173 (cross-origin isolation is off). Start it with npm run web.';
 export const PROBLEM_WORKLET =
-  'VCX3 needs a browser with AudioWorklet support. Open it in current Chrome or Edge, or in Safari 17 or later.';
+  'VTX-3 needs a browser with AudioWorklet support. Open it in current Chrome or Edge, or in Safari 17 or later.';
 export const PROBLEM_WASM =
-  'VCX3 could not load its audio engine (WebAssembly). Run web/build.sh, then start the page again with npm run web.';
+  'VTX-3 could not load its audio engine (WebAssembly). Run web/build.sh, then start the page again with npm run web.';
 
 /** The first §5.6 problem that applies to this page, or null. */
 export function environmentProblem(w: {

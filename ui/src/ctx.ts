@@ -11,7 +11,7 @@ export interface AppContext {
   inflight: InFlight;
 }
 
-const KEY = Symbol('vcx3-app');
+const KEY = Symbol('vtx3-app');
 
 export function provideApp(ctx: AppContext): void {
   setContext(KEY, ctx);
@@ -19,7 +19,7 @@ export function provideApp(ctx: AppContext): void {
 
 export function useApp(): AppContext {
   const ctx = getContext<AppContext | undefined>(KEY);
-  if (!ctx) throw new Error('VCX3 app context missing');
+  if (!ctx) throw new Error('VTX-3 app context missing');
   return ctx;
 }
 

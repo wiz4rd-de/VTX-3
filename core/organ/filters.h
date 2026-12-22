@@ -16,7 +16,7 @@
 #include "organ/simd.h"
 #include "organ/state_visitor.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 class FixedFilterBank : public StageBase {
 public:
@@ -25,7 +25,7 @@ public:
   // out.b[i] = filter_i(in.b[i]) for the 45 buses, n = 1..kVoiceChunk.
   void process(const BusBlock& in, BusBlock& out, int n, const FrameCtx& ctx);
 
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
   // AC-E14.1: every recursive state value and coefficient.
   void forEachState(StateVisitor& v) const {
     for (int b = 0; b < kNumBuses; ++b) {
@@ -74,4 +74,4 @@ private:
   int groupCount_ = 0;
 };
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

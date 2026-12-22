@@ -1,9 +1,9 @@
 Build the application specified in SPEC.md. Work fully autonomously from start to finish. Do not ask questions or wait for confirmation at any point.
 
 ## Setup
-- The project documents `VCX3-SPEC.md` and `VCX3-KICKOFF.md` go into the repository root as `SPEC.md` and `KICKOFF.md`, unchanged. Every reference to SPEC.md and KICKOFF.md means these files.
+- The project documents `VTX3-SPEC.md` and `VTX3-KICKOFF.md` go into the repository root as `SPEC.md` and `KICKOFF.md`, unchanged. Every reference to SPEC.md and KICKOFF.md means these files.
 - If the working directory is not a git repository, initialise one. Commit locally. Push only if a remote is already configured; never create remotes, repositories or accounts.
-- Network access is needed only at build time: cloning JUCE, installing npm packages, emsdk, Catch2, the WebView2 SDK (Windows) and pluginval. Pin every version and record it in DECISIONS.md. VCX3 itself never uses the network at runtime.
+- Network access is needed only at build time: cloning JUCE, installing npm packages, emsdk, Catch2, the WebView2 SDK (Windows) and pluginval. Pin every version and record it in DECISIONS.md. VTX-3 itself never uses the network at runtime.
 - Do not search for, download or use any service manual, schematic, owner's manual or other material about the original instrument. Every value you need is in SPEC.md.
 
 ## Source of truth
@@ -19,7 +19,7 @@ If the spec does not cover a situation, choose the simplest behaviour consistent
 If two parts of the spec contradict each other, the more specific one wins: an acceptance criterion over a rule, and a rule over an illustrative example in prose (such as `12 GOSPEL`). The tables of §4.5, §4.6, §5.2 and §7 are rules, not examples. One exception, from the SPEC.md preface: R, S and C values and the §7 formulas are never changed to make a test pass. If an acceptance criterion cannot pass with them, retune the D constant involved by the smallest change that passes (R-E9 names the one retune that is expected: `CLICK_AMP_V`). Record every conflict and every retuned constant (old value, new value, reason) in DECISIONS.md.
 
 ## External services
-There are none (§10). VCX3 makes no network requests and needs no credentials. Tests use the Web MIDI and audio test doubles that §10 describes, and the test-build capture and injection points of §9.4. Never block on missing hardware, browsers, devices, operating systems, CI runners or signing secrets. Anything that needs them is listed in §15.4 or below and is not part of your acceptance.
+There are none (§10). VTX-3 makes no network requests and needs no credentials. Tests use the Web MIDI and audio test doubles that §10 describes, and the test-build capture and injection points of §9.4. Never block on missing hardware, browsers, devices, operating systems, CI runners or signing secrets. Anything that needs them is listed in §15.4 or below and is not part of your acceptance.
 
 ## Operating systems you are not running on
 You build and test on the operating system you are running on, plus the WASM build. Criteria that need macOS, Windows or Linux when you are not on it (AU, pluginval per OS, the cross-OS goldens of AC-E1.3, the benchmarks on `ubuntu-24.04`) are covered by the CI workflow you write (§15.1). If CI can run (a remote with GitHub Actions is configured and pushing is possible), run it and fix failures. If it cannot, keep the workflow complete and correct, make every criterion pass on your own OS and under WASM, and list each criterion verified only by the workflow as "not run" in REPORT.md. This is not a reason to stop.

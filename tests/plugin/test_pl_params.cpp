@@ -3,13 +3,13 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "plugin_support.h"
-#include "vcx3/state_codec.h"
-#include "vcx3/text.h"
+#include "vtx3/state_codec.h"
+#include "vtx3/text.h"
 
-using vcx3::Param;
-using vcx3plug::HostKind;
-using vcx3plug::Processor;
-using namespace vcx3plugtest;
+using vtx3::Param;
+using vtx3plug::HostKind;
+using vtx3plug::Processor;
+using namespace vtx3plugtest;
 
 namespace {
 
@@ -40,8 +40,8 @@ TEST_CASE("AC-PL2 32 host parameters with the SPEC 4.6 IDs, order, types and nam
     CHECK(ranged->getParameterID() == kIds[i]);
     CHECK(ranged->getName(100) == kNames[i]);
     CHECK(ranged->getParameterIndex() == i);
-    const Param prm = vcx3::paramAt(i);
-    switch (vcx3plug::hostKind(prm)) {
+    const Param prm = vtx3::paramAt(i);
+    switch (vtx3plug::hostKind(prm)) {
       case HostKind::Int: {
         auto* ip = dynamic_cast<juce::AudioParameterInt*>(ranged);
         REQUIRE(ip != nullptr);
@@ -62,8 +62,8 @@ TEST_CASE("AC-PL2 32 host parameters with the SPEC 4.6 IDs, order, types and nam
     }
   }
   // The §4.6 types, by group.
-  for (int i : {20, 21, 28}) CHECK(vcx3plug::hostKind(vcx3::paramAt(i)) == HostKind::Bool);
-  for (int i : {9, 19, 29}) CHECK(vcx3plug::hostKind(vcx3::paramAt(i)) == HostKind::Choice);
+  for (int i : {20, 21, 28}) CHECK(vtx3plug::hostKind(vtx3::paramAt(i)) == HostKind::Bool);
+  for (int i : {9, 19, 29}) CHECK(vtx3plug::hostKind(vtx3::paramAt(i)) == HostKind::Choice);
 }
 
 TEST_CASE("AC-PL2 host value strings follow R-P3 through the core's text functions", "[plugin]") {
@@ -71,11 +71,11 @@ TEST_CASE("AC-PL2 host value strings follow R-P3 through the core's text functio
   auto& hp = p.hostParams();
   const int law = 30;  // default drawbar law (3.0 dB per step)
   for (int i = 0; i < 32; ++i) {
-    const Param prm = vcx3::paramAt(i);
-    const vcx3::ParamInfo& info = vcx3::paramInfo(prm);
+    const Param prm = vtx3::paramAt(i);
+    const vtx3::ParamInfo& info = vtx3::paramInfo(prm);
     for (int v : {static_cast<int>(info.min), (info.min + info.max) / 2, static_cast<int>(info.max)}) {
       INFO(kIds[i] << " = " << v);
-      const juce::String expected = core(vcx3::text::hostValue(prm, v, law));
+      const juce::String expected = core(vtx3::text::hostValue(prm, v, law));
       CHECK(expected.isNotEmpty());
       CHECK(hp.at(i).getText(hp.toNormalised(i, v), 1024) == expected);
     }
@@ -90,7 +90,7 @@ TEST_CASE("AC-PL2 host value strings follow R-P3 through the core's text functio
   CHECK(hp.at(9).getText(hp.toNormalised(9, 2), 1024) == "II");
   CHECK(hp.at(29).getText(hp.toNormalised(29, 1), 1024) == "FAST");
   // The current value's string is the same function.
-  CHECK(hp.at(30).getCurrentValueAsText() == core(vcx3::text::hostValue(Param::Volume, 100, law)));
+  CHECK(hp.at(30).getCurrentValueAsText() == core(vtx3::text::hostValue(Param::Volume, 100, law)));
 }
 
 TEST_CASE("AC-PL2 host text entry accepts the panel's typed entry and reverts non-numbers", "[plugin]") {
@@ -113,8 +113,8 @@ TEST_CASE("AC-PL2 64 host programs named after the slots; a rename updates the p
   Processor p(Processor::Kind::Plugin);
   CountingHost host(p);
   REQUIRE(p.getNumPrograms() == 64);
-  auto first = std::make_unique<vcx3::CoreState>();
-  vcx3::firstRunState(*first, false);
+  auto first = std::make_unique<vtx3::CoreState>();
+  vtx3::firstRunState(*first, false);
   for (int i = 0; i < 64; ++i) {
     const auto& r = first->bank[i];
     CHECK(p.getProgramName(i) == juce::String::fromUTF8(r.name, r.nameLen));

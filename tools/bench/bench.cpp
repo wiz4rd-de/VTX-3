@@ -1,12 +1,12 @@
-// VCX3 render benchmark (SPEC §9.1, AC-N1.1). The same source is built natively (target vcx3_bench) and with
-// emcc (run under Node); both link the release core `vcx3_core`.
+// VTX-3 render benchmark (SPEC §9.1, AC-N1.1). The same source is built natively (target vtx3_bench) and with
+// emcc (run under Node); both link the release core `vtx3_core`.
 //
 // Load: Dual mode, 20 keys held on each manual, all 18 drawbars at 8, percussion 4' and 2 2/3' on, OD 127,
 // rotary on, Stereo, 48 kHz; 10 s rendered in 128-sample blocks. Each run starts from prepare(), so every
 // run renders the same samples. The result is the median of 5 runs, reported as % of real time and as
 // microseconds per 128-sample block.
 //
-//   vcx3_bench [--runs N] [--seconds S] [--limit PERCENT]
+//   vtx3_bench [--runs N] [--seconds S] [--limit PERCENT]
 //
 // Exit status: 0 if the median is below the limit (native 15 %, WASM 50 % of real time by default), 1 if
 // not, 2 on a usage error.
@@ -18,10 +18,10 @@
 #include <cstring>
 #include <vector>
 
-#include "vcx3/command.h"
-#include "vcx3/event.h"
-#include "vcx3/instrument.h"
-#include "vcx3/params.h"
+#include "vtx3/command.h"
+#include "vtx3/event.h"
+#include "vtx3/instrument.h"
+#include "vtx3/params.h"
 
 namespace {
 
@@ -36,23 +36,23 @@ constexpr const char* kBuild = "native";
 constexpr double kDefaultLimitPercent = 15.0;   // §9.1 native benchmark
 #endif
 
-void drain(vcx3::Instrument& inst) {
-  vcx3::Event e;
+void drain(vtx3::Instrument& inst) {
+  vtx3::Event e;
   while (inst.pollEvent(e)) {
   }
 }
 
-void set(vcx3::Instrument& inst, vcx3::Param p, int v) {
-  while (!inst.post(vcx3::Command::setParam(p, v, vcx3::Source::Test))) inst.idle();
+void set(vtx3::Instrument& inst, vtx3::Param p, int v) {
+  while (!inst.post(vtx3::Command::setParam(p, v, vtx3::Source::Test))) inst.idle();
 }
 
 // The §9.1 registration, applied before prepare() so no ramp runs.
-void configure(vcx3::Instrument& inst) {
-  using vcx3::Param;
+void configure(vtx3::Instrument& inst) {
+  using vtx3::Param;
   set(inst, Param::Mode, 1);
-  for (int f = 0; f < vcx3::kNumDrawbars; ++f) {
-    set(inst, vcx3::upperDrawbar(f), 8);
-    set(inst, vcx3::lowerDrawbar(f), 8);
+  for (int f = 0; f < vtx3::kNumDrawbars; ++f) {
+    set(inst, vtx3::upperDrawbar(f), 8);
+    set(inst, vtx3::lowerDrawbar(f), 8);
   }
   set(inst, Param::US, 0);
   set(inst, Param::LS, 0);
@@ -68,7 +68,7 @@ void configure(vcx3::Instrument& inst) {
 }
 
 // 20 keys per manual, spread over the keyboard (keys 1, 4, ..., 58): upper on channel 1, lower on channel 2.
-void holdKeys(vcx3::Instrument& inst) {
+void holdKeys(vtx3::Instrument& inst) {
   for (int ch = 0; ch < 2; ++ch) {
     for (int i = 0; i < kKeysPerManual; ++i) {
       const int key = 1 + 3 * i;
@@ -78,7 +78,7 @@ void holdKeys(vcx3::Instrument& inst) {
   }
 }
 
-double runOnce(vcx3::Instrument& inst, int64_t samples, std::vector<float>& l, std::vector<float>& r, double& checksum) {
+double runOnce(vtx3::Instrument& inst, int64_t samples, std::vector<float>& l, std::vector<float>& r, double& checksum) {
   inst.prepare(kRate, kBlock);
   drain(inst);
   holdKeys(inst);
@@ -110,7 +110,7 @@ int main(int argc, char** argv) {
     if (parseArg(i, argc, argv, "--runs", runs) || parseArg(i, argc, argv, "--seconds", seconds) ||
         parseArg(i, argc, argv, "--limit", limit))
       continue;
-    std::fprintf(stderr, "usage: vcx3_bench [--runs N] [--seconds S] [--limit PERCENT]\n");
+    std::fprintf(stderr, "usage: vtx3_bench [--runs N] [--seconds S] [--limit PERCENT]\n");
     return 2;
   }
   const int nRuns = std::max(1, static_cast<int>(runs));
@@ -118,7 +118,7 @@ int main(int argc, char** argv) {
   const int64_t samples = blocks * kBlock;
   const double audioSeconds = static_cast<double>(samples) / kRate;
 
-  vcx3::Instrument inst(kRate, kBlock);
+  vtx3::Instrument inst(kRate, kBlock);
   configure(inst);
   std::vector<float> l(kBlock), r(kBlock);
   std::vector<double> times;
@@ -134,7 +134,7 @@ int main(int argc, char** argv) {
   const double median = sorted[sorted.size() / 2];
   const double percent = 100.0 * median / audioSeconds;
   const double usPerBlock = 1e6 * median / static_cast<double>(blocks);
-  std::printf("VCX3 benchmark (%s): Dual, %d keys per manual, all drawbars 8, percussion on, OD 127, rotary on, "
+  std::printf("VTX-3 benchmark (%s): Dual, %d keys per manual, all drawbars 8, percussion on, OD 127, rotary on, "
               "Stereo, %d Hz, %.1f s, median of %d runs\n",
               kBuild, kKeysPerManual, kRate, audioSeconds, nRuns);
   std::printf("render time: %.2f %% of real time, %.2f us per %d-sample block (limit %.0f %%; last-block energy %.6g)\n",

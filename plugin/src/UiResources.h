@@ -6,7 +6,7 @@
 
 #include <juce_gui_extra/juce_gui_extra.h>
 
-namespace vcx3plug::ui {
+namespace vtx3plug::ui {
 
 // The resource for a request path of the resource provider ("/" = index.html; query and fragment ignored).
 // Thread-safe; the archive is unpacked once, on first use.
@@ -18,4 +18,4 @@ juce::String mimeTypeFor(const juce::String& path);
 // Number of files in the embedded bundle (tests).
 int fileCount();
 
-}  // namespace vcx3plug::ui
+}  // namespace vtx3plug::ui

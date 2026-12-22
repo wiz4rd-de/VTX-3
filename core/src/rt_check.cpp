@@ -1,12 +1,12 @@
-// Test-build counters of vcx3/rt_check.h (AC-E14.2). Lock-free and allocation-free: the test binary's
+// Test-build counters of vtx3/rt_check.h (AC-E14.2). Lock-free and allocation-free: the test binary's
 // allocation hooks call inRealtime() from inside operator new and malloc.
-#include "vcx3/rt_check.h"
+#include "vtx3/rt_check.h"
 
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
 
 #include <atomic>
 
-namespace vcx3::rt {
+namespace vtx3::rt {
 
 namespace {
 std::atomic<int> gDepth{0};
@@ -38,6 +38,6 @@ void resetRealtimeCounters() {
   gLogs.store(0, std::memory_order_relaxed);
 }
 
-}  // namespace vcx3::rt
+}  // namespace vtx3::rt
 
 #endif

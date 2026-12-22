@@ -1,6 +1,6 @@
 // Real-time safety checks (R-E14, AC-E14.2). Project code locks and logs only through this header:
-// vcx3::rt::Mutex (with std::lock_guard / rt::LockGuard) and vcx3::rt::logMessage(). In release builds they
-// are the plain operations (std::mutex, a line on stderr). In test builds (VCX3_TEST_BUILD=1) every lock and
+// vtx3::rt::Mutex (with std::lock_guard / rt::LockGuard) and vtx3::rt::logMessage(). In release builds they
+// are the plain operations (std::mutex, a line on stderr). In test builds (VTX3_TEST_BUILD=1) every lock and
 // log made inside a real-time scope is counted; render(), midi() and postFromAudio() open such a scope, so a
 // test can assert that the audio-thread entry points never lock or log. The test binary's allocation hooks use
 // inRealtime() to count allocations in the same scopes. A CTest lint (tests/check_rt.cmake) rejects direct
@@ -12,9 +12,9 @@
 #include <cstdio>
 #include <mutex>
 
-namespace vcx3::rt {
+namespace vtx3::rt {
 
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
 // Test builds only. The scope depth is process-wide (tests drive the audio-thread calls from one thread).
 void enterRealtime();
 void leaveRealtime();
@@ -32,7 +32,7 @@ void resetRealtimeCounters();
 // Marks an audio-thread entry point (no-op in release builds).
 class RealtimeScope {
 public:
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
   RealtimeScope() { enterRealtime(); }
   ~RealtimeScope() { leaveRealtime(); }
 #else
@@ -57,7 +57,7 @@ public:
 
 private:
   static void note() {
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
     noteLock();
 #endif
   }
@@ -74,7 +74,7 @@ inline void logMessage(const char* format, ...)
     ;
 
 inline void logMessage(const char* format, ...) {
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
   noteLog();
 #endif
   std::va_list args;
@@ -84,4 +84,4 @@ inline void logMessage(const char* format, ...) {
   std::fputc('\n', stderr);
 }
 
-}  // namespace vcx3::rt
+}  // namespace vtx3::rt

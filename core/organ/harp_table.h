@@ -7,7 +7,7 @@
 
 #include "organ/constants.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 constexpr int kNumFootages = 9;     // panel order: 16' 5 1/3' 8' 4' 2 2/3' 2' 1 3/5' 1 1/3' 1'
 constexpr int kBusesPerFootage = 5;
@@ -130,4 +130,4 @@ constexpr int harpBus(int footage, int key) {
   return 0;  // unreachable for a consistent table (checked by AC-E4.x tests)
 }
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

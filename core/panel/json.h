@@ -18,7 +18,7 @@
 #include <string_view>
 #include <vector>
 
-namespace vcx3::json {
+namespace vtx3::json {
 
 enum class Type : uint8_t { Null, False, True, Number, String, Array, Object };
 
@@ -112,4 +112,4 @@ private:
   bool overflow_ = false;
 };
 
-}  // namespace vcx3::json
+}  // namespace vtx3::json

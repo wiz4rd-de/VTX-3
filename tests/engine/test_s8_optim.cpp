@@ -15,10 +15,10 @@
 #include "organ/dmath.h"
 #include "organ/dmath_kernels.h"
 #include "organ/overdrive.h"
-#include "vcx3/test_access.h"
+#include "vtx3/test_access.h"
 
-using namespace vcx3;
-using namespace vcx3test;
+using namespace vtx3;
+using namespace vtx3test;
 using test::Point;
 using test::TestAccess;
 

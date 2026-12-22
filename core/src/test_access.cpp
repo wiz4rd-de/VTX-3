@@ -1,13 +1,13 @@
-// Test-only interface (§9.4), compiled only into vcx3_core_test.
-#include "vcx3/test_access.h"
+// Test-only interface (§9.4), compiled only into vtx3_core_test.
+#include "vtx3/test_access.h"
 
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
 
 #include <vector>
 
 #include "src/instrument_impl.h"
 
-namespace vcx3::test {
+namespace vtx3::test {
 
 TestAccess::TestAccess(Instrument& instrument) : inst_(instrument) {}
 
@@ -89,6 +89,6 @@ void TestAccess::forEachState(const std::function<void(const char* name, double 
   inst_.impl_->organ.forEachState(adapter);
 }
 
-}  // namespace vcx3::test
+}  // namespace vtx3::test
 
 #endif

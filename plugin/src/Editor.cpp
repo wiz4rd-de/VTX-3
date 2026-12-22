@@ -4,13 +4,13 @@
 #include "UiResources.h"
 #include "Zoom.h"
 
-namespace vcx3plug {
+namespace vtx3plug {
 
 namespace {
 
 const juce::Colour kBody{0xff1a1816};      // --body (§11)
 const juce::Colour kLegend{0xffece8dc};    // --legend
-constexpr const char* kEventId = "vcx3";   // native integration event, both directions (§12)
+constexpr const char* kEventId = "vtx3";   // native integration event, both directions (§12)
 
 // Room left for the window's title bar or the host's frame when deciding whether a scale fits the screen.
 constexpr int kFrameAllowance = 48;
@@ -26,7 +26,7 @@ juce::WebBrowserComponent::Options webViewOptions(Processor& proc) {
   o = o.withBackend(Options::Backend::webview2)
           .withWinWebView2Options(Options::WinWebView2{}
                                       .withUserDataFolder(juce::File::getSpecialLocation(juce::File::tempDirectory)
-                                                              .getChildFile("VCX3-WebView2"))
+                                                              .getChildFile("VTX-3-WebView2"))
                                       .withBackgroundColour(kBody)
                                       .withStatusBarDisabled()
                                       .withBuiltInErrorPageDisabled());
@@ -76,11 +76,11 @@ Editor::Editor(Processor& p) : AudioProcessorEditor(p), proc_(p) {
   // The window reopens at its last scale; on the very first open, Fit picks 100 % or the largest step
   // that fits the screen. The chosen scale is saved in state (WindowScale).
   const juce::Rectangle<int> area = screenArea();
-  const int saved = proc_.coreValue(vcx3::Param::WindowScale);
-  const int s = zoom::openingScale(saved, proc_.coreValue(vcx3::Param::Zoom), area.getWidth(),
+  const int saved = proc_.coreValue(vtx3::Param::WindowScale);
+  const int s = zoom::openingScale(saved, proc_.coreValue(vtx3::Param::Zoom), area.getWidth(),
                                    area.getHeight() - kFrameAllowance);
   applyScale(s);
-  if (saved != s) proc_.postCommand(vcx3::Command::setParam(vcx3::Param::WindowScale, s));
+  if (saved != s) proc_.postCommand(vtx3::Command::setParam(vtx3::Param::WindowScale, s));
 
   proc_.editorOpened(*this);
   if (browser_ != nullptr) browser_->goToURL(juce::WebBrowserComponent::getResourceProviderRoot());
@@ -102,9 +102,9 @@ void Editor::resized() {
   const int s = zoom::scaleForWidth(getWidth());
   if (s == scale_) return;
   scale_ = s;
-  proc_.postCommand(vcx3::Command::setParam(vcx3::Param::WindowScale, s));
-  if (proc_.coreValue(vcx3::Param::Zoom) != vcx3::kZoomFit)
-    proc_.postCommand(vcx3::Command::setParam(vcx3::Param::Zoom, vcx3::kZoomFit));
+  proc_.postCommand(vtx3::Command::setParam(vtx3::Param::WindowScale, s));
+  if (proc_.coreValue(vtx3::Param::Zoom) != vtx3::kZoomFit)
+    proc_.postCommand(vtx3::Command::setParam(vtx3::Param::Zoom, vtx3::kZoomFit));
 }
 
 void Editor::sendToUi(std::string_view json) {
@@ -113,11 +113,11 @@ void Editor::sendToUi(std::string_view json) {
 }
 
 void Editor::zoomSelected(int percent) {
-  if (percent == vcx3::kZoomFit) return;  // Fit keeps the window as it is
+  if (percent == vtx3::kZoomFit) return;  // Fit keeps the window as it is
   const int s = percent * 10;
   applyScale(s);
-  if (proc_.coreValue(vcx3::Param::WindowScale) != s)
-    proc_.postCommand(vcx3::Command::setParam(vcx3::Param::WindowScale, s));
+  if (proc_.coreValue(vtx3::Param::WindowScale) != s)
+    proc_.postCommand(vtx3::Command::setParam(vtx3::Param::WindowScale, s));
 }
 
 void Editor::applyScale(int perMille) {
@@ -129,4 +129,4 @@ void Editor::applyScale(int perMille) {
   applyingSize_ = false;
 }
 
-}  // namespace vcx3plug
+}  // namespace vtx3plug

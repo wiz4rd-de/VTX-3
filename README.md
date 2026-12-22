@@ -1,12 +1,12 @@
-# VCX3
+# VTX-3
 
-A virtual divide-down organ: one C++17 core (`vcx3_core`), a JUCE plugin (VST3, AU on macOS) and standalone app,
+A virtual divide-down organ: one C++17 core (`vtx3_core`), a JUCE plugin (VST3, AU on macOS) and standalone app,
 and a locally hosted web build, sharing one Svelte UI. `SPEC.md` is the product spec; `docs/ARCHITECTURE.md`
 describes the code, `docs/STATE.md` the saved state, `docs/LICENSES.md` the licences, `DECISIONS.md` every choice
 the spec left open.
 
 Every command below runs from the repository root. Network access is needed at build time only (the JUCE
-submodule, Catch2, npm packages, the WebView2 SDK on Windows, emsdk, pluginval, Playwright's browsers); VCX3
+submodule, Catch2, npm packages, the WebView2 SDK on Windows, emsdk, pluginval, Playwright's browsers); VTX-3
 itself never uses the network.
 
 ## Requirements
@@ -44,7 +44,7 @@ git clone https://github.com/emscripten-core/emsdk.git ~/emsdk
 ## Sources
 
 ```sh
-git clone <repository-url> vcx3 && cd vcx3
+git clone <repository-url> vtx3 && cd vtx3
 git submodule update --init --depth 1      # JUCE 9.0.5 in third_party/JUCE
 ```
 
@@ -54,37 +54,37 @@ The submodule is needed for plugin builds and by the test AC-L4.1 (it reads JUCE
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `VCX3_BUILD_TESTS` | ON | Catch2 test binary `vcx3_tests` (links `vcx3_core_test`, the core with the test interface), the licence and branding tests, and with the plugin `vcx3_plugin_tests` |
-| `VCX3_BUILD_BENCH` | = `VCX3_BUILD_TESTS` | render benchmark `vcx3_bench` (`tools/bench`, links the release core) |
-| `VCX3_BUILD_PLUGIN` | OFF | JUCE plugin and standalone (adds `third_party/JUCE` and `plugin/`) |
-| `VCX3_BUILD_WEB` | OFF | Web AudioWorklet module (Emscripten only; `web/`, configured by `web/build.sh`) |
-| `VCX3_UI_DIST_DIR` | empty | an already built `ui/dist` for the plugin build, so it runs no npm |
-| `VCX3_STANDALONE_TEST_BUILD` | `VCX3_BUILD_TESTS` | the standalone honours `VCX3_STATE_DIR` and `VCX3_LAUNCH_CHECK_MS` |
+| `VTX3_BUILD_TESTS` | ON | Catch2 test binary `vtx3_tests` (links `vtx3_core_test`, the core with the test interface), the licence and branding tests, and with the plugin `vtx3_plugin_tests` |
+| `VTX3_BUILD_BENCH` | = `VTX3_BUILD_TESTS` | render benchmark `vtx3_bench` (`tools/bench`, links the release core) |
+| `VTX3_BUILD_PLUGIN` | OFF | JUCE plugin and standalone (adds `third_party/JUCE` and `plugin/`) |
+| `VTX3_BUILD_WEB` | OFF | Web AudioWorklet module (Emscripten only; `web/`, configured by `web/build.sh`) |
+| `VTX3_UI_DIST_DIR` | empty | an already built `ui/dist` for the plugin build, so it runs no npm |
+| `VTX3_STANDALONE_TEST_BUILD` | `VTX3_BUILD_TESTS` | the standalone honours `VTX3_STATE_DIR` and `VTX3_LAUNCH_CHECK_MS` |
 
 ## Core library and tests
 
 ```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVCX3_BUILD_TESTS=ON
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVTX3_BUILD_TESTS=ON
 cmake --build build -j8
 ctest --test-dir build -j8 --output-on-failure
 ```
 
-`ctest` runs every Catch2 test case of `build/tests/vcx3_tests`, the determinism lint (R-E14) and the AC-L1.1,
-AC-L4.1 and AC-L5.1 checks. The test binary can also be run directly, e.g. `build/tests/vcx3_tests "[engine]"` or
-`build/tests/vcx3_tests "AC-E2.1*"`.
+`ctest` runs every Catch2 test case of `build/tests/vtx3_tests`, the determinism lint (R-E14) and the AC-L1.1,
+AC-L4.1 and AC-L5.1 checks. The test binary can also be run directly, e.g. `build/tests/vtx3_tests "[engine]"` or
+`build/tests/vtx3_tests "AC-E2.1*"`.
 
 ## Plugin and standalone
 
 ```sh
-cmake -S . -B build-plugin -G Ninja -DCMAKE_BUILD_TYPE=Release -DVCX3_BUILD_PLUGIN=ON -DVCX3_BUILD_TESTS=ON
+cmake -S . -B build-plugin -G Ninja -DCMAKE_BUILD_TYPE=Release -DVTX3_BUILD_PLUGIN=ON -DVTX3_BUILD_TESTS=ON
 cmake --build build-plugin -j8
 ctest --test-dir build-plugin -j8 --output-on-failure          # Linux: xvfb-run -a ctest --test-dir build-plugin ...
 tools/run_pluginval.sh build-plugin                            # Linux: xvfb-run -a tools/run_pluginval.sh build-plugin
 ```
 
 - The build produces the VST3, the standalone app and, on macOS, the AU in
-  `build-plugin/plugin/VCX3_artefacts/Release/` (`VST3/VCX3.vst3`, `Standalone/VCX3.app` / `VCX3.exe` / `VCX3`,
-  `AU/VCX3.component`). It runs `npm ci` and `npm run build` for the embedded UI bundle; `-DVCX3_UI_DIST_DIR=<dir>`
+  `build-plugin/plugin/VTX3_artefacts/Release/` (`VST3/VTX-3.vst3`, `Standalone/VTX-3.app` / `VTX-3.exe` / `VTX-3`,
+  `AU/VTX-3.component`). It runs `npm ci` and `npm run build` for the embedded UI bundle; `-DVTX3_UI_DIST_DIR=<dir>`
   uses a built bundle instead.
 - **The build installs the plug-ins** (`COPY_PLUGIN_AFTER_BUILD`, SPEC §9.3) into the user plug-in folders, where
   hosts find them: `~/Library/Audio/Plug-Ins/VST3` and `~/Library/Audio/Plug-Ins/Components` (macOS),
@@ -101,9 +101,9 @@ tools/run_pluginval.sh build-plugin                            # Linux: xvfb-run
   `cmake --build build-plugin --config Release` and `ctest --test-dir build-plugin -C Release`.
   The WebView2 SDK is downloaded by the configure step.
 
-Start the standalone with `open build-plugin/plugin/VCX3_artefacts/Release/Standalone/VCX3.app` (macOS),
-`build-plugin\plugin\VCX3_artefacts\Release\Standalone\VCX3.exe` (Windows) or
-`build-plugin/plugin/VCX3_artefacts/Release/Standalone/VCX3` (Linux).
+Start the standalone with `open build-plugin/plugin/VTX3_artefacts/Release/Standalone/VTX-3.app` (macOS),
+`build-plugin\plugin\VTX3_artefacts\Release\Standalone\VTX-3.exe` (Windows) or
+`build-plugin/plugin/VTX3_artefacts/Release/Standalone/VTX-3` (Linux).
 
 ## WASM tests (the core test binary under Node)
 
@@ -117,17 +117,17 @@ Node 22) and runs `JOBS` shards in parallel (default: all CPUs). Manual equivale
 
 ```sh
 source ~/emsdk/emsdk_env.sh
-emcmake cmake -S . -B build-wasm -G Ninja -DCMAKE_BUILD_TYPE=Release -DVCX3_BUILD_TESTS=ON
-cmake --build build-wasm -j8 --target vcx3_tests
+emcmake cmake -S . -B build-wasm -G Ninja -DCMAKE_BUILD_TYPE=Release -DVTX3_BUILD_TESTS=ON
+cmake --build build-wasm -j8 --target vtx3_tests
 printf '{"type":"commonjs"}\n' > build-wasm/package.json
-node build-wasm/tests/vcx3_tests.js "~[native]"
+node build-wasm/tests/vtx3_tests.js "~[native]"
 ```
 
 ## Web build (macOS, Linux)
 
 ```sh
 npm ci
-web/build.sh       # emcc 6.0.13 (it refuses any other version): vcx3_core + web/worklet.cpp -> ui/public/
+web/build.sh       # emcc 6.0.13 (it refuses any other version): vtx3_core + web/worklet.cpp -> ui/public/
 npm run web        # http://localhost:5173, with COOP/COEP; exits if the port is taken
 ```
 
@@ -152,7 +152,7 @@ npm run check:web        # type check of web/
 npx playwright install chromium webkit      # Linux: npx playwright install --with-deps chromium webkit
 web/build.sh
 npm run test:e2e                            # npm run build, then the suite against npm run web
-VCX3_E2E_PREVIEW=1 npx playwright test -c tests/e2e/playwright.config.ts   # against the production bundle
+VTX3_E2E_PREVIEW=1 npx playwright test -c tests/e2e/playwright.config.ts   # against the production bundle
 ```
 
 The AC-SC1 screenshot baselines live per browser and OS in `tests/e2e/__screenshots__/<project>-<os>/`
@@ -173,9 +173,9 @@ tests/e2e/linux-docker.sh -- -g AC-F5.1      # extra arguments go to every `play
 
 The script copies the working tree (tracked and untracked files that are not ignored, plus the WASM build in
 `ui/public/`; no `node_modules`, whose native binaries belong to the host) into a fresh container, runs `npm ci`
-there and copies the Playwright results to `test-results/linux-docker/` (`VCX3_DOCKER_OUT`) and, with
+there and copies the Playwright results to `test-results/linux-docker/` (`VTX3_DOCKER_OUT`) and, with
 `--update-sc1`, the baselines to `tests/e2e/__screenshots__/chromium-linux/`. Network access is needed for the
-image pull and `npm ci` only. `VCX3_E2E_WORKERS` sets the Playwright workers.
+image pull and `npm ci` only. `VTX3_E2E_WORKERS` sets the Playwright workers.
 
 ## Linux tests in Docker (from macOS)
 
@@ -210,7 +210,7 @@ the npm packages after a dependency change.
 
 ```sh
 tools/bench/run_bench.sh            # native (build/) and WASM under Node (build-wasm-bench/, -O3 -msimd128)
-tools/bench/run_bench.sh native     # or: cmake --build build --target vcx3_bench && build/tools/bench/vcx3_bench
+tools/bench/run_bench.sh native     # or: cmake --build build --target vtx3_bench && build/tools/bench/vtx3_bench
 tools/bench/run_bench.sh wasm
 ```
 
@@ -220,12 +220,12 @@ WASM 50 %) apply to a GitHub `ubuntu-24.04` runner; the script exits non-zero ab
 
 ## Where state lives
 
-- **Standalone** (R-D2): `state.bin` (and `state.bad` after a reset) in `~/Library/Application Support/VCX3/`
-  (macOS), `%APPDATA%\VCX3\` (Windows) or `~/.config/VCX3/` (Linux). JUCE's audio and MIDI device settings are in
-  `VCX3.settings` next to that folder (`~/Library/Application Support`, `%APPDATA%`, `~/.config`). Test builds
-  use the directory in `VCX3_STATE_DIR` instead, for both files.
+- **Standalone** (R-D2): `state.bin` (and `state.bad` after a reset) in `~/Library/Application Support/VTX-3/`
+  (macOS), `%APPDATA%\VTX-3\` (Windows) or `~/.config/VTX-3/` (Linux). JUCE's audio and MIDI device settings are in
+  `VTX-3.settings` next to that folder (`~/Library/Application Support`, `%APPDATA%`, `~/.config`). Test builds
+  use the directory in `VTX3_STATE_DIR` instead, for both files.
 - **Plugin:** in the host's project (`getStateInformation`).
-- **Web** (R-D3): the browser's IndexedDB database `vcx3` for `http://localhost:5173`.
+- **Web** (R-D3): the browser's IndexedDB database `vtx3` for `http://localhost:5173`.
 - The blob format is `docs/STATE.md`.
 
 ## Continuous integration

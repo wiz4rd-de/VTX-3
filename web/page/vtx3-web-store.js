@@ -1,10 +1,10 @@
 // @ts-check
-// Web persistence (R-D3, F-7): IndexedDB database `vcx3`, object store `state`, key `current` = the state blob
+// Web persistence (R-D3, F-7): IndexedDB database `vtx3`, object store `state`, key `current` = the state blob
 // (§4.7), key `devices` = the IDs of the Web MIDI inputs the user unchecked (§4.4). Saves follow the F-7
 // schedule: 1 s after the last change, at least every 5 s during continuous changes, plus a final save when the
-// page is hidden or left. Without IndexedDB, or when a write fails, VCX3 keeps running in memory.
+// page is hidden or left. Without IndexedDB, or when a write fails, VTX-3 keeps running in memory.
 
-export const DB_NAME = 'vcx3';
+export const DB_NAME = 'vtx3';
 export const STORE_NAME = 'state';
 export const KEY_STATE = 'current';
 export const KEY_DEVICES = 'devices';
