@@ -72,7 +72,7 @@
   }
   .card {
     padding: 22px 38px;
-    border: 1px solid rgb(236 232 220 / 0.2);
+    border: 1px solid rgb(236 233 225 / 0.2);
     border-radius: 6px;
     background: var(--overlay);
     color: var(--legend);

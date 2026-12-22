@@ -48,12 +48,12 @@ describe('R-U1 drag law', () => {
     expect(d.move(310, 1, false)).toBe(45);
   });
 
-  it('AC-U1.1 drawbar drag 60 px down is +2 positions; upwards decreases; 1 position per 30 px', () => {
+  it('AC-U1.1 drawbar drag 60 px down is +3 positions; upwards decreases; 1 position per 20 px', () => {
     const d = new Drag(3, 100, false, 'drawbar', 0, 8);
-    expect(d.move(129, 1, false)).toBe(3);
-    expect(d.move(130, 1, false)).toBe(4);
-    expect(d.move(160, 1, false)).toBe(5);
-    expect(d.move(40, 1, false)).toBe(1);
+    expect(d.move(119, 1, false)).toBe(3);
+    expect(d.move(120, 1, false)).toBe(4);
+    expect(d.move(160, 1, false)).toBe(6);
+    expect(d.move(60, 1, false)).toBe(1);
     expect(d.move(1000, 1, false)).toBe(8);
   });
 
@@ -68,7 +68,7 @@ describe('R-U1 drag law', () => {
 
   it('modifiers do not affect drawbars', () => {
     const d = new Drag(0, 0, true, 'drawbar', 0, 8);
-    expect(d.move(60, 1, true)).toBe(2);
+    expect(d.move(60, 1, true)).toBe(3);
   });
 });
 

@@ -6,8 +6,8 @@ import { clamp } from './model';
 /** Knob drag: 1 unit per 2 logical px; with Ctrl/Cmd 1 unit per 8 px. Upwards increases. */
 export const KNOB_PX_PER_UNIT = 2;
 export const KNOB_FINE_PX_PER_UNIT = 8;
-/** Drawbar drag: 1 position per 30 logical px. Downwards increases. */
-export const DRAWBAR_PX_PER_UNIT = 30;
+/** Drawbar drag: 1 position per 20 logical px, the drawn travel, so the cap follows the pointer. Downwards increases. */
+export const DRAWBAR_PX_PER_UNIT = 20;
 /** Pixel-mode wheel / trackpad: one notch per 100 px of accumulated delta. */
 export const WHEEL_PX_PER_NOTCH = 100;
 

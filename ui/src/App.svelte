@@ -1,10 +1,10 @@
 <script lang="ts">
-  // Root: uniform scale-to-fit of the 1400 × 480 canvas with letterbox (§5.1), overlays over a dimmed panel,
+  // Root: uniform scale-to-fit of the canvas (852 or 1400 × 480 by mode) with letterbox (§5.1), overlays over a dimmed panel,
   // computer keyboard and shortcuts (R-K1, R-K2, R-U2), file drop (F-5) and the web start card (§5.6).
   import { onMount } from 'svelte';
   import type { AppContext } from './ctx';
   import { provideApp } from './ctx';
-  import { CANVAS_H, CANVAS_W, fitScale } from './layout';
+  import { CANVAS_H, canvasW, fitScale } from './layout';
   import { KEY } from './model';
   import { ComputerKeyboard, attachKeyboard, isTextField, type Shortcut } from './keyboard';
   import PanelArt from './panel/PanelArt.svelte';
@@ -22,9 +22,11 @@
   // svelte-ignore state_referenced_locally
   const { store, ui, actions } = ctx;
 
-  let vw = $state(CANVAS_W);
+  const width = $derived(canvasW(store.mode));
+  // svelte-ignore state_referenced_locally
+  let vw = $state(canvasW(store.mode));
   let vh = $state(CANVAS_H);
-  const scale = $derived(fitScale(vw, vh, store.build, store.zoom));
+  const scale = $derived(fitScale(vw, vh, store.build, store.zoom, store.mode));
   $effect(() => {
     ui.scale = scale;
   });
@@ -107,8 +109,8 @@
 
 <main aria-label="VTX-3">
 <div class="viewport" bind:clientWidth={vw} bind:clientHeight={vh} data-testid="viewport">
-  <div class="stage" style:width={`${CANVAS_W * scale}px`} style:height={`${CANVAS_H * scale}px`}>
-    <div class="canvas" style:transform={`scale(${scale})`} data-testid="canvas" data-scale={scale}>
+  <div class="stage" style:width={`${width * scale}px`} style:height={`${CANVAS_H * scale}px`}>
+    <div class="canvas" style:width={`${width}px`} style:transform={`scale(${scale})`} data-testid="canvas" data-scale={scale}>
       <PanelArt />
       {#if store.connected}
         <RegistrationBar />
@@ -118,7 +120,7 @@
     </div>
     {#if ui.overlay !== null && store.connected}
       <div class="backdrop" data-testid="overlay-backdrop" role="presentation" onclick={() => ui.close()}></div>
-      <div class="layer" style:transform={`scale(${scale})`}>
+      <div class="layer" style:width={`${width}px`} style:transform={`scale(${scale})`}>
         {#if ui.overlay === 'manager'}
           <Manager />
         {:else if ui.overlay === 'settings'}
@@ -153,7 +155,6 @@
     position: absolute;
     left: 0;
     top: 0;
-    width: 1400px;
     height: 480px;
     transform-origin: 0 0;
     user-select: none;

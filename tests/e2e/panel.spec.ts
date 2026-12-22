@@ -18,11 +18,12 @@ for (const mode of ['single', 'dual'] as const) {
   test(`AC-P1.1 every control changes its value (${mode})`, async ({ page }) => {
     await h.open(page);
     if (mode === 'dual') await h.setMode(page, 'dual');
+    await expect(page.getByTestId('wordmark')).toHaveText('VTX-3');
+    // AC-F6.2: Single is narrower at the same scale; the viewport is as wide as the Dual canvas.
+    expect((await page.getByTestId('canvas').boundingBox())!.width).toBe(mode === 'single' ? 852 : 1400);
     if (mode === 'single') {
-      await expect(page.getByTestId('wordmark')).toHaveText('VTX-3');
       await expect(page.locator('[data-testid^="ctl-l_"]')).toHaveCount(0);
     } else {
-      await expect(page.getByTestId('wordmark')).toHaveCount(0);
       await expect(page.locator('[data-testid^="ctl-l_"]')).toHaveCount(13);
     }
     for (const [key] of h.KNOBS) await nudge(page, key, 127);

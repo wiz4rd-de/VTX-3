@@ -9,7 +9,7 @@ import * as h from './helpers';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const require = createRequire(import.meta.url);
-const LEGEND_RGB = 'rgb(236, 232, 220)'; // --legend #ECE8DC (§11)
+const LEGEND_RGB = 'rgb(236, 233, 225)'; // --legend #ECE9E1 (§11)
 
 async function focused(page: Page): Promise<{ id: string | null; ring: string }> {
   return page.evaluate(() => {

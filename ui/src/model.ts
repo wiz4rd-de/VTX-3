@@ -14,18 +14,18 @@ export interface Footage {
   frac: [string, string] | null;
   /** The footage as it appears in the §4.6 display names (`5 1/3'`). */
   display: string;
-  cap: 'brown' | 'ivory';
+  cap: 'grey' | 'ivory';
 }
 
 export const FOOTAGES: readonly Footage[] = [
-  { id: '16', whole: '16', frac: null, display: "16'", cap: 'brown' },
-  { id: '513', whole: '5', frac: ['1', '3'], display: "5 1/3'", cap: 'brown' },
+  { id: '16', whole: '16', frac: null, display: "16'", cap: 'grey' },
+  { id: '513', whole: '5', frac: ['1', '3'], display: "5 1/3'", cap: 'grey' },
   { id: '8', whole: '8', frac: null, display: "8'", cap: 'ivory' },
   { id: '4', whole: '4', frac: null, display: "4'", cap: 'ivory' },
-  { id: '223', whole: '2', frac: ['2', '3'], display: "2 2/3'", cap: 'brown' },
+  { id: '223', whole: '2', frac: ['2', '3'], display: "2 2/3'", cap: 'grey' },
   { id: '2', whole: '2', frac: null, display: "2'", cap: 'ivory' },
-  { id: '135', whole: '1', frac: ['3', '5'], display: "1 3/5'", cap: 'brown' },
-  { id: '113', whole: '1', frac: ['1', '3'], display: "1 1/3'", cap: 'brown' },
+  { id: '135', whole: '1', frac: ['3', '5'], display: "1 3/5'", cap: 'grey' },
+  { id: '113', whole: '1', frac: ['1', '3'], display: "1 1/3'", cap: 'grey' },
   { id: '1', whole: '1', frac: null, display: "1'", cap: 'ivory' },
 ];
 

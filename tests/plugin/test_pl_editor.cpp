@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "Editor.h"
 #include "UiResources.h"
 #include "Zoom.h"
 #include "plugin_support.h"
@@ -11,30 +12,44 @@
 using namespace vtx3plug;
 using vtx3plugtest::pumpIdle;
 
-TEST_CASE("Zoom (SPEC 4.4): percentage x 1400 x 480, fixed limits, Fit on first open", "[plugin][zoom]") {
-  CHECK(zoom::sizeFor(1000).w == 1400);
-  CHECK(zoom::sizeFor(1000).h == 480);
-  CHECK(zoom::sizeFor(500).w == 700);
-  CHECK(zoom::sizeFor(500).h == 240);
-  CHECK(zoom::sizeFor(2000).w == 2800);
-  CHECK(zoom::sizeFor(2000).h == 960);
-  CHECK(zoom::sizeFor(1200).w == 1680);
-  CHECK(zoom::sizeFor(1200).h == 576);
-  CHECK(zoom::sizeFor(3000).w == 2800);  // clamped
+TEST_CASE("Zoom (SPEC 4.4): percentage x the mode's canvas, fixed limits, Fit on first open", "[plugin][zoom]") {
+  constexpr bool kSingle = false, kDual = true;
+  CHECK(zoom::sizeFor(1000, kSingle).w == 852);
+  CHECK(zoom::sizeFor(1000, kSingle).h == 480);
+  CHECK(zoom::sizeFor(500, kSingle).w == 426);
+  CHECK(zoom::sizeFor(2000, kSingle).w == 1704);
+  CHECK(zoom::sizeFor(1000, kDual).w == 1400);
+  CHECK(zoom::sizeFor(1000, kDual).h == 480);
+  CHECK(zoom::sizeFor(500, kDual).w == 700);
+  CHECK(zoom::sizeFor(500, kDual).h == 240);
+  CHECK(zoom::sizeFor(2000, kDual).w == 2800);
+  CHECK(zoom::sizeFor(2000, kDual).h == 960);
+  CHECK(zoom::sizeFor(1200, kDual).w == 1680);
+  CHECK(zoom::sizeFor(1200, kDual).h == 576);
+  CHECK(zoom::sizeFor(3000, kDual).w == 2800);  // clamped
   // First open with Fit: 100 % if it fits, else the largest 10 % step that fits, never below 50 %.
-  CHECK(zoom::firstOpenScale(2560, 1400) == 1000);
-  CHECK(zoom::firstOpenScale(1400, 480) == 1000);
-  CHECK(zoom::firstOpenScale(1366, 720) == 900);
-  CHECK(zoom::firstOpenScale(1024, 700) == 700);
-  CHECK(zoom::firstOpenScale(300, 200) == 500);
+  CHECK(zoom::firstOpenScale(2560, 1400, kDual) == 1000);
+  CHECK(zoom::firstOpenScale(1400, 480, kDual) == 1000);
+  CHECK(zoom::firstOpenScale(1366, 720, kDual) == 900);
+  CHECK(zoom::firstOpenScale(1366, 720, kSingle) == 1000);
+  CHECK(zoom::firstOpenScale(1024, 700, kDual) == 700);
+  CHECK(zoom::firstOpenScale(300, 200, kDual) == 500);
   // A manual resize sets the scale from the width.
-  CHECK(zoom::scaleForWidth(2100) == 1500);
-  CHECK(zoom::scaleForWidth(1234) == 881);
-  CHECK(zoom::scaleForWidth(100) == 500);
+  CHECK(zoom::scaleForWidth(2100, kDual) == 1500);
+  CHECK(zoom::scaleForWidth(1234, kDual) == 881);
+  CHECK(zoom::scaleForWidth(1278, kSingle) == 1500);
+  CHECK(zoom::scaleForWidth(100, kDual) == 500);
   // The window reopens at its last scale; a zoom percentage without a saved scale; else first-open Fit.
-  CHECK(zoom::openingScale(1234, 0, 1366, 720) == 1234);
-  CHECK(zoom::openingScale(0, 150, 1366, 720) == 1500);
-  CHECK(zoom::openingScale(0, 0, 1366, 720) == 900);
+  CHECK(zoom::openingScale(1234, 0, 1366, 720, kDual) == 1234);
+  CHECK(zoom::openingScale(0, 150, 1366, 720, kDual) == 1500);
+  CHECK(zoom::openingScale(0, 0, 1366, 720, kDual) == 900);
+  // A mode change keeps the scale; Dual opens at the next 10 % step that fits when the screen is too narrow.
+  CHECK(zoom::modeChangeScale(1000, 1920, 1032, kDual) == 1000);
+  CHECK(zoom::modeChangeScale(1234, 1920, 1032, kDual) == 1234);
+  CHECK(zoom::modeChangeScale(1500, 1920, 1032, kDual) == 1300);
+  CHECK(zoom::modeChangeScale(1000, 1366, 720, kDual) == 900);
+  CHECK(zoom::modeChangeScale(1000, 300, 200, kDual) == 500);
+  CHECK(zoom::modeChangeScale(1300, 300, 200, kSingle) == 1300);
 }
 
 TEST_CASE("AC-SC3 the embedded UI bundle is served by the resource provider", "[plugin][ui]") {
@@ -88,8 +103,8 @@ TEST_CASE("R-K2 closing the editor releases computer-keyboard notes and leaves t
     // (On Linux the web view runs in a child process that a test executable cannot host.)
     std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditorAndMakeActive());
     REQUIRE(editor != nullptr);
-    CHECK(editor->getWidth() >= zoom::kMinW);
-    CHECK(std::abs(editor->getWidth() * 480 - editor->getHeight() * 1400) <= 1400);
+    CHECK(editor->getWidth() >= zoom::sizeFor(zoom::kMinScale, false).w);
+    CHECK(std::abs(editor->getWidth() * 480 - editor->getHeight() * 852) <= 852);
   }  // closed
 #else
   p.postCommand(vtx3::Command::simple(vtx3::CommandType::ReleaseKeyboardKeys));  // what closing posts
@@ -126,18 +141,18 @@ TEST_CASE("Zoom (SPEC 4.4): the editor applies a selected percentage, a manual r
     const int first = p.coreValue(vtx3::Param::WindowScale);
     CHECK(first >= 500);
     CHECK(first % 100 == 0);
-    CHECK(editor->getWidth() == zoom::sizeFor(first).w);
+    CHECK(editor->getWidth() == zoom::sizeFor(first, false).w);
 
     // A percentage selected in Settings sets the size immediately.
     p.handleUiMessage(R"({"t":"set","field":"zoom","value":120})");
     pumpIdle(p);
-    CHECK(editor->getWidth() == 1680);
+    CHECK(editor->getWidth() == 1022);  // 1022.4
     CHECK(editor->getHeight() == 576);
     CHECK(p.coreValue(vtx3::Param::Zoom) == 120);
     CHECK(p.coreValue(vtx3::Param::WindowScale) == 1200);
 
     // Resizing by hand sets the scale directly and selects Fit.
-    editor->setSize(2100, 720);
+    editor->setSize(1278, 720);
     pumpIdle(p);
     CHECK(p.coreValue(vtx3::Param::WindowScale) == 1500);
     CHECK(p.coreValue(vtx3::Param::Zoom) == vtx3::kZoomFit);
@@ -155,7 +170,53 @@ TEST_CASE("Zoom (SPEC 4.4): the editor applies a selected percentage, a manual r
   q.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
   pumpIdle(q);
   std::unique_ptr<juce::AudioProcessorEditor> reopened(q.createEditorAndMakeActive());
-  CHECK(reopened->getWidth() == 2100);
+  CHECK(reopened->getWidth() == 1278);
   CHECK(reopened->getHeight() == 720);
+}
+
+TEST_CASE("AC-F6.2 the window is narrow in Single and widens in Dual at the same scale", "[plugin][zoom]") {
+  Processor p(Processor::Kind::Plugin);
+  p.postCommand(vtx3::Command::setParam(vtx3::Param::WindowScale, 600));
+  pumpIdle(p);
+  std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditorAndMakeActive());
+  editor->addToDesktop(0);
+  editor->setVisible(true);
+  pumpIdle(p);
+  CHECK(editor->getWidth() == 511);  // 0.6 x 852 = 511.2
+  CHECK(editor->getHeight() == 288);
+  p.handleUiMessage(R"({"t":"set","field":"mode","value":1})");
+  pumpIdle(p);
+  CHECK(editor->getWidth() == 840);
+  CHECK(editor->getHeight() == 288);
+  CHECK(p.coreValue(vtx3::Param::WindowScale) == 600);
+  p.handleUiMessage(R"({"t":"set","field":"mode","value":0})");
+  pumpIdle(p);
+  CHECK(editor->getWidth() == 511);
+  CHECK(editor->getHeight() == 288);
+  CHECK(p.coreValue(vtx3::Param::WindowScale) == 600);
+}
+
+TEST_CASE("AC-F6.2 a host that keeps its window size gets the whole panel scaled into it", "[plugin][zoom]") {
+  Processor p(Processor::Kind::Plugin);
+  p.postCommand(vtx3::Command::setParam(vtx3::Param::WindowScale, 600));
+  pumpIdle(p);
+  juce::Component host;  // never follows the editor
+  host.setSize(511, 288);
+  std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditorAndMakeActive());
+  host.addAndMakeVisible(*editor);
+  host.addToDesktop(0);
+  host.setVisible(true);
+  pumpIdle(p);
+  p.handleUiMessage(R"({"t":"set","field":"mode","value":1})");
+  pumpIdle(p);
+  dynamic_cast<Editor&>(*editor).settle();
+  pumpIdle(p);
+  CHECK(editor->getWidth() == 511);
+  CHECK(editor->getHeight() == 288);
+  CHECK(p.coreValue(vtx3::Param::WindowScale) == 600);  // not taken for a resize by hand
+  p.handleUiMessage(R"({"t":"set","field":"mode","value":0})");
+  pumpIdle(p);
+  CHECK(editor->getWidth() == 511);
+  CHECK(editor->getHeight() == 288);
 }
 #endif
