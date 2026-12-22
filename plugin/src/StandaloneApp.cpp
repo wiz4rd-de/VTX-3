@@ -9,7 +9,6 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 juce::JUCEApplicationBase* juce_CreateApplication();
 
 #include <juce_audio_plugin_client/detail/juce_CreatePluginFilter.h>

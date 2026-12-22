@@ -1159,10 +1159,10 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   plugin built after a web build embedded them. `plugin/CMakeLists.txt` passes a regular expression for them
   (root-level `vtx3-core.*`, `vtx3-web*.js`, `*.wasm`, `*.wasm.map`) to `pack_ui.cmake`, which leaves them out;
   the AC-SC3 plugin test checks that none of them is served. Spec: §9.4 (desktop UI loading), §15.2.
-- Two GCC 13 warnings remain in first-party code, both harmless: `-Wtype-limits` in `core/organ/probe.cpp`
-  (a defensive `>= 0` on an enum with an unsigned underlying type, test build only) and `-Wredundant-decls` for
-  the `createPluginFilter` declaration in `plugin/src/StandaloneApp.cpp`, which JUCE's header repeats. Clang
-  reports neither.
+- One GCC 13 warning remains in first-party code, harmless: `-Wtype-limits` in `core/organ/probe.cpp` (a defensive
+  `>= 0` on an enum with an unsigned underlying type, test build only). GCC also reports `-Wdangling-reference` in
+  JUCE's `juce_LookAndFeel_V2.cpp`, a false positive (the reference points into the message box options, not into
+  the temporary `Span`); JUCE stays unmodified. Clang does not report the first.
 
 ## Spec conflicts
 
