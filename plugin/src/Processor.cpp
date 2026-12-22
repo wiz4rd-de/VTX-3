@@ -303,6 +303,7 @@ void Processor::handleEvent(const Event& e) {
       if (e.param == Param::TrimDrawbarLaw) hostParams_.setDrawbarLaw(e.value);
       if (vtx3::isHostParam(e.param)) syncHostParam(idx, e.value, e.source);
       if (editor_ != nullptr) {
+        if (e.param == Param::Mode) editor_->modeChanged();
         if (e.param == Param::Zoom && e.source == Source::Panel) editor_->zoomSelected(e.value);
         if (e.param == Param::WindowScale && e.source == Source::State) editor_->applyScale(e.value);
       }

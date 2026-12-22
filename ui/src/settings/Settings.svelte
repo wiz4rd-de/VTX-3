@@ -141,7 +141,7 @@
 <style>
   .cols {
     display: flex;
-    gap: 40px;
+    gap: 30px;
     flex: 1;
     min-height: 0;
   }
@@ -151,7 +151,7 @@
     gap: 4px;
   }
   .left {
-    width: 440px;
+    flex: 0 1 440px;
   }
   .right {
     flex: 1;

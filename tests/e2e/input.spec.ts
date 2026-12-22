@@ -62,7 +62,7 @@ test('AC-U1.1 drawbars: drag 60 px down, typed 5 and 9, Down and End on a focuse
   await h.open(page);
   await h.setByKeys(page, 'u_4', 0, 'drawbar');
   await drag(page, 'u_4', 60);
-  await h.expectValue(page, 'u_4', 2); // one position per 30 px
+  await h.expectValue(page, 'u_4', 3); // one position per 20 px
   await typeInto(page, 'u_4', '5');
   await h.expectValue(page, 'u_4', 5);
   await typeInto(page, 'u_4', '9');

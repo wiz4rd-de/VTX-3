@@ -112,7 +112,7 @@ Fonts, bundled as woff2 (`ui/src/fonts/`, licence texts `OFL-*.txt` alongside):
 
 | Component | Version | Licence | Notes |
 | --- | --- | --- | --- |
-| Barlow Condensed | @fontsource/barlow-condensed 5.3.0, latin 500 and 600 | OFL-1.1 | © 2017 The Barlow Project Authors |
+| Arimo | @fontsource/arimo 5.3.1, latin 500 and 600 | OFL-1.1 | © 2020 The Arimo Project Authors |
 | Oswald | @fontsource/oswald 5.3.0, latin 500 | OFL-1.1 | © 2016 The Oswald Project Authors |
 
 ## 2. Platform libraries (not shipped)

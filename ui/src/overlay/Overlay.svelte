@@ -1,9 +1,10 @@
 <script lang="ts">
-  // The 900 × 420 overlay frame (§5.1), centred on the canvas. Focus moves into it on open, is trapped inside
+  // The overlay frame (§5.1: 900 × 420, in Single 820 × 420), centred on the canvas. Focus moves into it on open, is trapped inside
   // (R-U3) and returns to where it was on close.
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
-  import { CANVAS_H, CANVAS_W, OVERLAY_H, OVERLAY_W } from '../layout';
+  import { useApp } from '../ctx';
+  import { CANVAS_H, OVERLAY_H, canvasW, overlayW } from '../layout';
   import { FOCUSABLE_SELECTOR, trapIndex } from '../tabOrder';
 
   let {
@@ -13,6 +14,7 @@
     initialFocus,
   }: { title: string; testid: string; children: Snippet; initialFocus?: string } = $props();
 
+  const { store } = useApp();
   let dialog: HTMLDivElement;
 
   function focusables(): HTMLElement[] {
@@ -55,9 +57,9 @@
   aria-label={title}
   tabindex="-1"
   data-testid={testid}
-  style:left={`${(CANVAS_W - OVERLAY_W) / 2}px`}
+  style:left={`${(canvasW(store.mode) - overlayW(store.mode)) / 2}px`}
   style:top={`${(CANVAS_H - OVERLAY_H) / 2}px`}
-  style:width={`${OVERLAY_W}px`}
+  style:width={`${overlayW(store.mode)}px`}
   style:height={`${OVERLAY_H}px`}
   onkeydown={keydown}
 >
@@ -70,7 +72,7 @@
     position: absolute;
     box-sizing: border-box;
     padding: 16px 22px 18px;
-    border: 1px solid rgb(236 232 220 / 0.16);
+    border: 1px solid rgb(236 233 225 / 0.16);
     border-radius: 6px;
     background: var(--overlay);
     color: var(--legend);
@@ -92,9 +94,9 @@
     height: 30px;
     box-sizing: border-box;
     padding: 0 14px;
-    border: 1px solid rgb(236 232 220 / 0.22);
+    border: 1px solid rgb(236 233 225 / 0.22);
     border-radius: 3px;
-    background: rgb(236 232 220 / 0.06);
+    background: rgb(236 233 225 / 0.06);
     color: var(--legend);
     font: inherit;
     font-size: 14px;
@@ -105,7 +107,7 @@
     white-space: nowrap;
   }
   .overlay :global(button.ob:hover) {
-    background: rgb(236 232 220 / 0.13);
+    background: rgb(236 233 225 / 0.13);
   }
   .overlay :global(button.ob[aria-pressed='true']),
   .overlay :global(button.ob[aria-checked='true']) {
@@ -121,7 +123,7 @@
     height: 30px;
     box-sizing: border-box;
     padding: 0 8px;
-    border: 1px solid rgb(236 232 220 / 0.25);
+    border: 1px solid rgb(236 233 225 / 0.25);
     border-radius: 3px;
     background: var(--tooltip);
     color: var(--legend);

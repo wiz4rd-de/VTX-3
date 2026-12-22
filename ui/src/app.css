@@ -6,7 +6,7 @@ body {
   overflow: hidden;
   background: var(--body);
   color: var(--legend);
-  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-family: 'Arimo', Helvetica, Arial, sans-serif;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
