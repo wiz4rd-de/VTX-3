@@ -1251,7 +1251,7 @@ Changes the spec owner decided after the build (each one also changes `SPEC.md`,
     been released.
   - Unchanged: the click noise seed 0x56435833 (R-E14), because every golden hash depends on it.
   - The AC-SC1 baselines `chromium-linux/single-*.png` were regenerated in the pinned Playwright image. The
-    `chromium-darwin/single-*.png` baselines need a Mac and still show the old wordmark.
+    `chromium-darwin/` baselines followed with SPEC v1.6 (below).
 
 - **SPEC v1.6, panel after the hardware (2026-12-22): layout and look follow the owner's photo of a real panel.** Why:
   the owner asked for it. The photo shows the control block of a one-manual instrument; it is not in the repository
@@ -1281,7 +1281,8 @@ Changes the spec owner decided after the build (each one also changes `SPEC.md`,
     follows the editor), so there the panel could be cut off until the window is reopened.
   - Overlays are 820 px wide in Single; notices in the narrower registration bar take up to two lines.
   - The AC-SC1 baselines in `chromium-linux/` were regenerated in the pinned Playwright image. Those in
-    `chromium-darwin/` need a Mac and still show the old panel.
+    `chromium-darwin/` were regenerated on GitHub's `macos-15` runner (Apple silicon), in a temporary CI job. No CI job
+    compares against them; if another Mac renders text differently, regenerate them there (README).
 
 - **SPEC v1.7, AudioPluginsCore and its aliasing limit (2026-12-22).** What: the build is based on the owner's
   AudioPluginsCore, pinned in `cmake/Versions.cmake` as in AudioPluginsTemplate. It decides the JUCE, Catch2 and
