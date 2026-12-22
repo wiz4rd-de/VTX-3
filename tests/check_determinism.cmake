@@ -1,7 +1,7 @@
 # Determinism lint (R-E14), run as a CTest: fails if any core source (core/**/*.h, *.cpp, except the
 # deterministic math library itself: dmath.h, dmath.cpp, dmath_kernels.h) calls a platform transcendental
 # or non-listed math function, or uses `long double`. Allowed platform math: sqrt, fabs, floor, ceil, trunc,
-# fmod (use vcx3::dmath for the rest).
+# fmod (use vtx3::dmath for the rest).
 # Usage: cmake -DROOT=<repo> -P tests/check_determinism.cmake
 if(NOT ROOT)
   message(FATAL_ERROR "ROOT not set")
@@ -23,7 +23,7 @@ foreach(f ${files})
     math(EXPR n "${n} + 1")
     string(REGEX REPLACE "//.*$" "" code "${line}")
     if(code MATCHES "${call_re}")
-      string(APPEND errors "${f}:${n}: platform math call (use vcx3::dmath): ${line}\n")
+      string(APPEND errors "${f}:${n}: platform math call (use vtx3::dmath): ${line}\n")
     endif()
     if(code MATCHES "long[ \t]+double")
       string(APPEND errors "${f}:${n}: long double is not allowed (R-E14): ${line}\n")

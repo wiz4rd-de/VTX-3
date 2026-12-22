@@ -9,7 +9,7 @@
 
 #include "common/dsp.h"
 
-namespace vcx3test::b {
+namespace vtx3test::b {
 
 using Cplx = std::complex<double>;
 constexpr double kPi = 3.14159265358979323846;
@@ -76,4 +76,4 @@ inline Cplx dtft(const std::vector<double>& h, double f, double fs) {
 
 inline double dbOf(Cplx v) { return 20.0 * std::log10(std::abs(v)); }
 
-}  // namespace vcx3test::b
+}  // namespace vtx3test::b

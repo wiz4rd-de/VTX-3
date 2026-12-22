@@ -11,7 +11,7 @@
 #include <initializer_list>
 #include <limits>
 
-namespace vcx3::dmath {
+namespace vtx3::dmath {
 
 namespace {
 
@@ -502,4 +502,4 @@ double asinh(double x) {
 double dbToGain(double db) { return pow10(db / 20.0); }
 double gainToDb(double g) { return 20.0 * log10(g); }
 
-}  // namespace vcx3::dmath
+}  // namespace vtx3::dmath

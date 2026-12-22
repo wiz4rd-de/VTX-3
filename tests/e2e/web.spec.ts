@@ -9,7 +9,7 @@ import * as h from './helpers';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 const ISOLATION_TEXT =
-  'VCX3 needs to be opened from http://localhost:5173 (cross-origin isolation is off). Start it with npm run web.';
+  'VTX-3 needs to be opened from http://localhost:5173 (cross-origin isolation is off). Start it with npm run web.';
 const MIDI_UNAVAILABLE = 'MIDI not available — use the computer keyboard.';
 
 test('AC-B2 npm run web serves http://localhost:5173 with COOP/COEP; key A sounds after the start card', async ({
@@ -21,13 +21,13 @@ test('AC-B2 npm run web serves http://localhost:5173 with COOP/COEP; key A sound
   expect(res!.url()).toBe('http://localhost:5173/');
   expect(res!.headers()['cross-origin-opener-policy']).toBe('same-origin');
   expect(res!.headers()['cross-origin-embedder-policy']).toBe('require-corp');
-  for (const f of ['vcx3-web.js', 'vcx3-web-engine.js', 'vcx3-core.js', 'vcx3-core.wasm']) {
+  for (const f of ['vtx3-web.js', 'vtx3-web-engine.js', 'vtx3-core.js', 'vtx3-core.wasm']) {
     const r = await request.get(`/${f}`);
     expect(r.ok(), f).toBe(true);
     expect(r.headers()['cross-origin-embedder-policy'], f).toBe('require-corp');
     expect(r.headers()['cross-origin-opener-policy'], f).toBe('same-origin');
   }
-  await expect(page).toHaveTitle('VCX3');
+  await expect(page).toHaveTitle('VTX-3');
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
   await h.waitForSnapshot(page);
   await h.start(page);
@@ -41,10 +41,10 @@ test('AC-B2 npm run web serves http://localhost:5173 with COOP/COEP; key A sound
 
 test('AC-SC2 before the first gesture the start card shows over the panel', async ({ page }) => {
   await h.load(page);
-  await expect(page.getByTestId('start-card')).toHaveText('Click or press any key to start VCX3');
+  await expect(page.getByTestId('start-card')).toHaveText('Click or press any key to start VTX-3');
   await expect(page.getByTestId('registration-bar')).toBeVisible();
-  expect(await page.evaluate(() => window.__vcx3Test.audio.contextState())).not.toBe('running');
-  expect(await page.evaluate(() => window.__vcx3Test.midi.requests())).toBe(0);
+  expect(await page.evaluate(() => window.__vtx3Test.audio.contextState())).not.toBe('running');
+  expect(await page.evaluate(() => window.__vtx3Test.midi.requests())).toBe(0);
 });
 
 test('AC-SC2 the context stays suspended before the gesture when the browser starts it while the page loads', async ({
@@ -74,7 +74,7 @@ test('AC-SC2 the context stays suspended before the gesture when the browser sta
   await page.waitForTimeout(600);
   const states = [];
   for (let i = 0; i < 5; i++) {
-    states.push(await page.evaluate(() => window.__vcx3Test.audio.contextState()));
+    states.push(await page.evaluate(() => window.__vtx3Test.audio.contextState()));
     await page.waitForTimeout(100);
   }
   expect(states, 'no audio before the gesture (§5.6)').not.toContain('running');
@@ -99,7 +99,7 @@ test('AC-SC2 served without COOP/COEP the page shows the isolation message', asy
 
 test('AC-SC2 requestMIDIAccess rejected: Settings shows the MIDI fallback text', async ({ page }) => {
   await h.open(page, { midi: { mode: 'reject' } });
-  await expect.poll(() => page.evaluate(() => window.__vcx3Test.midi.requests())).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.__vtx3Test.midi.requests())).toBe(1);
   await h.openSettings(page);
   await expect(page.getByTestId('settings-midi-unavailable')).toHaveText(MIDI_UNAVAILABLE);
   await expect(page.getByTestId('settings-midi-inputs')).toHaveCount(0);
@@ -121,15 +121,15 @@ test('§5.6 no AudioWorklet: the UI is replaced by the message naming the proble
   });
   await page.goto('/');
   await expect(page.getByTestId('problem')).toHaveText(
-    'VCX3 needs a browser with AudioWorklet support. Open it in current Chrome or Edge, or in Safari 17 or later.',
+    'VTX-3 needs a browser with AudioWorklet support. Open it in current Chrome or Edge, or in Safari 17 or later.',
   );
 });
 
 test('§5.6 WASM fails to load: the UI is replaced by the message naming web/build.sh', async ({ page }) => {
-  await page.route('**/vcx3-core.wasm', (route) => route.fulfill({ status: 404, body: 'missing' }));
+  await page.route('**/vtx3-core.wasm', (route) => route.fulfill({ status: 404, body: 'missing' }));
   await page.goto('/');
   await expect(page.getByTestId('problem')).toHaveText(
-    'VCX3 could not load its audio engine (WebAssembly). Run web/build.sh, then start the page again with npm run web.',
+    'VTX-3 could not load its audio engine (WebAssembly). Run web/build.sh, then start the page again with npm run web.',
   );
 });
 
@@ -172,7 +172,7 @@ test('AC-F1.1 web: the saved slot 5 shows behind the start card with dark LEDs; 
     const sel = await page.locator(`[data-testid^="ctl-${p}_sel_"][aria-checked="true"]`).getAttribute('data-testid');
     await expect(page.getByTestId(sel!.replace('ctl-', 'led-'))).toHaveAttribute('data-lit', 'true');
   }
-  await expect.poll(() => page.evaluate(() => window.__vcx3Test.midi.requests())).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.__vtx3Test.midi.requests())).toBe(1);
 });
 
 test('AC-F1.1 web: the key that dismisses the start card plays nothing and changes nothing', async ({ page }) => {
@@ -203,7 +203,7 @@ test('AC-F1.1 web: files dropped before the gesture are ignored', async ({ page 
   const before = await h.panelSnapshot(page);
   const dt = await page.evaluateHandle((text) => {
     const d = new DataTransfer();
-    d.items.add(new File([text], 'dropped.vcx3', { type: 'application/octet-stream' }));
+    d.items.add(new File([text], 'dropped.vtx3', { type: 'application/octet-stream' }));
     return d;
   }, file);
   await page.dispatchEvent('[data-testid="viewport"]', 'dragover', { dataTransfer: dt });

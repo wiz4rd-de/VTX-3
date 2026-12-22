@@ -5,10 +5,10 @@
 #include <string>
 
 #include "test_p_common.h"
-#include "vcx3/text.h"
+#include "vtx3/text.h"
 
-using namespace vcx3;
-using namespace vcx3ptest;
+using namespace vtx3;
+using namespace vtx3ptest;
 
 namespace {
 
@@ -232,11 +232,11 @@ TEST_CASE("§4.3 name normalisation", "[panel][text]") {
 TEST_CASE("§5.3/§5.4 notice texts and the 40-character file-name rule", "[panel][text]") {
   CHECK(text::noticeText(NoticeKind::StoredTo, 3) == "Stored to 3");
   CHECK(text::noticeText(NoticeKind::StateReset, 0) == "State was reset.");
-  CHECK(text::notVcx3File("song.wav") == "Not a VCX3 file: song.wav");
-  CHECK(text::couldNotRead("/tmp/dir/x.vcx3") == "Could not read x.vcx3");
-  CHECK(text::loadedFile("C:\\Users\\me\\GOSPEL.vcx3") == "Loaded GOSPEL.vcx3");
-  CHECK(text::bankLoadedFrom("VCX3 bank.vcx3bank") == "Bank loaded from VCX3 bank.vcx3bank");
-  CHECK(text::couldNotWrite("/a/b.vcx3") == "Could not write /a/b.vcx3");
+  CHECK(text::notVtx3File("song.wav") == "Not a VTX-3 file: song.wav");
+  CHECK(text::couldNotRead("/tmp/dir/x.vtx3") == "Could not read x.vtx3");
+  CHECK(text::loadedFile("C:\\Users\\me\\GOSPEL.vtx3") == "Loaded GOSPEL.vtx3");
+  CHECK(text::bankLoadedFrom("VTX-3 bank.vtx3bank") == "Bank loaded from VTX-3 bank.vtx3bank");
+  CHECK(text::couldNotWrite("/a/b.vtx3") == "Could not write /a/b.vtx3");
   CHECK(text::couldNotSaveState("Permission denied") == "Could not save state: Permission denied");
   const std::string forty(40, 'a');
   CHECK(text::shortenFileName(forty) == forty);

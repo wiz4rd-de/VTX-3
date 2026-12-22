@@ -15,7 +15,7 @@
 #include "organ/probe.h"
 #include "organ/state_visitor.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 class ToneGenerator : public StageBase {
 public:
@@ -31,7 +31,7 @@ public:
   double clockHz() const { return clockHz_; }
   double frequency(int tone) const;         // nominal frequency of tone t at the current tune
   uint64_t delta() const { return delta_; } // clock cycles per voice sample, 32.32 fixed point
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
   // AC-E14.1: the floating-point state (band-limiting history and spill, zero-mean offsets, clock).
   void forEachState(StateVisitor& v) const {
     v.visit("tonegen.clock", clockHz_);
@@ -77,4 +77,4 @@ private:
   int edgeCount_[kNumTones] = {};
 };
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

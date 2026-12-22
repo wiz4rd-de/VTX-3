@@ -203,12 +203,12 @@ describe('UI → core messages match docs/ARCHITECTURE.md §12', () => {
     expect(store.displays.rot_fast).toBe('SLOW/FAST: FAST');
   });
 
-  it('desktop: JUCE native-integration event "vcx3" with the JSON string as payload, both ways', () => {
+  it('desktop: JUCE native-integration event "vtx3" with the JSON string as payload, both ways', () => {
     const emitted: [string, unknown][] = [];
     let listener: ((p: unknown) => void) | null = null;
     const backend: JuceBackend = {
       addEventListener: (id, fn) => {
-        expect(id).toBe('vcx3');
+        expect(id).toBe('vtx3');
         listener = fn;
         return [id, 1];
       },
@@ -217,7 +217,7 @@ describe('UI → core messages match docs/ARCHITECTURE.md §12', () => {
     };
     const store = new Store();
     new Bridge(store, new JuceTransport(backend), 'desktop').connect();
-    expect(emitted).toEqual([['vcx3', '{"t":"hello","v":1}']]);
+    expect(emitted).toEqual([['vtx3', '{"t":"hello","v":1}']]);
     listener!(JSON.stringify(SNAPSHOT));
     expect(store.connected).toBe(true);
   });
@@ -335,25 +335,25 @@ describe('slots, names, manager and web page messages', () => {
   it('a file larger than 1 MiB is sent truncated to 1 MiB + 1 byte so the core rejects it', async () => {
     const r = recorder();
     const bridge = new Bridge(new Store(), r.transport, 'web');
-    bridge.dropFile(new File([new Uint8Array(3 * 1024 * 1024)], 'huge.vcx3bank'));
+    bridge.dropFile(new File([new Uint8Array(3 * 1024 * 1024)], 'huge.vtx3bank'));
     await vi.waitFor(() => expect(r.sent).toHaveLength(1));
     const msg = r.sent[0] as { t: string; name: string; data: string };
     expect(msg.t).toBe('import');
-    expect(msg.name).toBe('huge.vcx3bank');
+    expect(msg.name).toBe('huge.vtx3bank');
     expect(atob(msg.data).length).toBe(1024 * 1024 + 1);
   });
 
   it('a file that cannot be read is reported to the core, which raises "Could not read ‹file name›"', async () => {
     const r = recorder();
     const bridge = new Bridge(new Store(), r.transport, 'web');
-    const broken = { name: 'gone.vcx3', slice: () => ({ arrayBuffer: () => Promise.reject(new Error('NotReadableError')) }) };
+    const broken = { name: 'gone.vtx3', slice: () => ({ arrayBuffer: () => Promise.reject(new Error('NotReadableError')) }) };
     bridge.dropFile(broken as unknown as File);
-    await vi.waitFor(() => expect(r.sent).toEqual([{ t: 'file_read_error', name: 'gone.vcx3' }]));
+    await vi.waitFor(() => expect(r.sent).toEqual([{ t: 'file_read_error', name: 'gone.vtx3' }]));
 
     const { store, bridge: b2 } = setup('web');
     b2.connect();
     b2.dropFile(broken as unknown as File);
-    await vi.waitFor(() => expect(store.notice).toBe('Could not read gone.vcx3'));
+    await vi.waitFor(() => expect(store.notice).toBe('Could not read gone.vtx3'));
   });
 
   it('names stay right when the core sends slot_name only for changed names', () => {

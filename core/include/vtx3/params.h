@@ -1,11 +1,11 @@
-// VCX3 parameter identifiers: every registration field (§4.1), performance setting (§4.2), setting (§4.4)
+// VTX-3 parameter identifiers: every registration field (§4.1), performance setting (§4.2), setting (§4.4)
 // and service trim (§4.4) is one Param. All values are integers as stored (§4.1, §4.4: trims as integer
 // multiples of their step). The first 32 Params are the host parameters of §4.6, in host order.
 #pragma once
 
 #include <cstdint>
 
-namespace vcx3 {
+namespace vtx3 {
 
 enum class Param : uint8_t {
   // Registration fields, §4.1 order (index 0..29). Drawbars are in panel order 16' 5 1/3' 8' 4' 2 2/3' 2'
@@ -66,4 +66,4 @@ bool paramFromKey(const char* key, Param& out);
 // WindowScale: 0 or 500..2000).
 bool isValidValue(Param p, int v);
 
-}  // namespace vcx3
+}  // namespace vtx3

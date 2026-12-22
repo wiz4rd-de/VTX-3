@@ -20,7 +20,7 @@
 # build directories) and the JUCE submodule at the pinned commit: copied from third_party/JUCE when that
 # checkout is at the pinned commit, otherwise fetched from GitHub inside the container. The image is
 # ubuntu:24.04 pinned by digest with the README's packages, clang, curl and unzip (tools/run_pluginval.sh)
-# and Node.js from nodejs.org (pinned version and SHA-256); it is tagged vcx3-linux-check:<hash of its
+# and Node.js from nodejs.org (pinned version and SHA-256); it is tagged vtx3-linux-check:<hash of its
 # definition> and reused. Nothing is written to the host except the log.
 #
 # Inside the container this script runs itself with --inside.
@@ -82,12 +82,12 @@ if [ "${1:-}" = "--inside" ]; then
     fi
   }
   core_step() {  # build dir
-    cmake -S . -B "$1" -G Ninja -DCMAKE_BUILD_TYPE=Release -DVCX3_BUILD_TESTS=ON
+    cmake -S . -B "$1" -G Ninja -DCMAKE_BUILD_TYPE=Release -DVTX3_BUILD_TESTS=ON
     cmake --build "$1" -j "$JOBS"
     ctest --test-dir "$1" -j "$JOBS" --output-on-failure
   }
   plugin_step() {
-    cmake -S . -B build-plugin -G Ninja -DCMAKE_BUILD_TYPE=Release -DVCX3_BUILD_PLUGIN=ON -DVCX3_BUILD_TESTS=ON
+    cmake -S . -B build-plugin -G Ninja -DCMAKE_BUILD_TYPE=Release -DVTX3_BUILD_PLUGIN=ON -DVTX3_BUILD_TESTS=ON
     cmake --build build-plugin -j "$JOBS"
     xvfb-run -a ctest --test-dir build-plugin -j "$JOBS" --output-on-failure
     xvfb-run -a tools/run_pluginval.sh build-plugin
@@ -146,7 +146,7 @@ WORKDIR /src
 EOF
 )"
 if command -v sha256sum > /dev/null; then hash_cmd=(sha256sum); else hash_cmd=(shasum -a 256); fi
-IMAGE="vcx3-linux-check:$(printf '%s\n%s\n' "$PLATFORM" "$DOCKERFILE" | "${hash_cmd[@]}" | cut -c1-12)"
+IMAGE="vtx3-linux-check:$(printf '%s\n%s\n' "$PLATFORM" "$DOCKERFILE" | "${hash_cmd[@]}" | cut -c1-12)"
 if ! docker image inspect "$IMAGE" > /dev/null 2>&1; then
   echo "linux-docker-check: building $IMAGE ($PLATFORM)"
   printf '%s\n' "$DOCKERFILE" | docker build --platform "$PLATFORM" -t "$IMAGE" -
@@ -155,7 +155,7 @@ fi
 # The file list: tracked and untracked files of the working tree, without ignored files and without the
 # submodule entry; plus the JUCE checkout when it is at the pinned commit.
 LIST="$(mktemp)"
-NAME="vcx3-linux-check-$$"
+NAME="vtx3-linux-check-$$"
 cleanup() { rm -f "$LIST"; docker rm -f "$NAME" > /dev/null 2>&1 || true; }
 trap cleanup EXIT
 (

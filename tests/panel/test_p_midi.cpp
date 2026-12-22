@@ -5,14 +5,14 @@
 #include <vector>
 
 #include "test_p_common.h"
-#include "vcx3/test_access.h"
+#include "vtx3/test_access.h"
 
-using namespace vcx3;
-using namespace vcx3ptest;
-using vcx3test::controlChange;
-using vcx3test::noteOff;
-using vcx3test::noteOn;
-using vcx3test::programChange;
+using namespace vtx3;
+using namespace vtx3ptest;
+using vtx3test::controlChange;
+using vtx3test::noteOff;
+using vtx3test::noteOn;
+using vtx3test::programChange;
 
 namespace {
 
@@ -42,7 +42,7 @@ TEST_CASE("AC-M1.1 Single: upper channel ALL receives channels 1 and 3; channel 
   renderFrames(*inst);
   CHECK(ta.keyLatched(0, keyOf(60)));
   CHECK(ta.keyLatched(0, keyOf(64)));
-  const vcx3test::Stereo both = vcx3test::render(*inst, 2000);
+  const vtx3test::Stereo both = vtx3test::render(*inst, 2000);
   bool sound = false;
   for (float x : both.L) sound = sound || x != 0.0f;
   CHECK(sound);
@@ -154,8 +154,8 @@ TEST_CASE("AC-M1.3 each R-M1 controller row has its effect", "[panel][midi]") {
     auto b = firstRun();
     noteOn(*a, 60, 0, 1, 1);
     noteOn(*b, 60, 0, 1, 127);
-    const vcx3test::Stereo ra = vcx3test::render(*a, 4800);
-    const vcx3test::Stereo rb = vcx3test::render(*b, 4800);
+    const vtx3test::Stereo ra = vtx3test::render(*a, 4800);
+    const vtx3test::Stereo rb = vtx3test::render(*b, 4800);
     CHECK(ra.L == rb.L);
     CHECK(ra.R == rb.R);
     bool sound = false;
@@ -250,9 +250,9 @@ TEST_CASE("AC-M1.5 CC123 / CC120 and a receive-channel change release MIDI-held 
   while (ta.frameBoundary(j) <= pos + 10) ++j;
   const int64_t next = ta.frameBoundary(j);
   controlChange(*inst, 123, 0, 10, 1);
-  vcx3test::render(*inst, next - pos, 64);   // up to, not including, the boundary
+  vtx3test::render(*inst, next - pos, 64);   // up to, not including, the boundary
   CHECK(ta.keyLatched(0, keyOf(60)));
-  vcx3test::render(*inst, 1, 1);             // the boundary
+  vtx3test::render(*inst, 1, 1);             // the boundary
   CHECK_FALSE(ta.keyLatched(0, keyOf(60)));
   CHECK(ta.keyLatched(0, keyOf(64)));
 

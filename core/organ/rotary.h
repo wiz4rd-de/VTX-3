@@ -13,7 +13,7 @@
 #include "organ/probe.h"
 #include "organ/smoothers.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 struct RotaryIo {
   double* out[2];       // `out` of R-E11 (the volume input), channel 0 = L, 1 = R
@@ -36,7 +36,7 @@ public:
   double phase(int rotor) const;              // phi in [0, 1)
   double delay(int rotor, int channel) const; // BBD delay in seconds
   double mix() const;                         // r
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
   // AC-E14.1: rates, phases, mix, delays, every filter section and both delay lines.
   void forEachState(StateVisitor& v) const {
     for (int r = 0; r < 2; ++r) {
@@ -84,4 +84,4 @@ private:
   b::DelayLine line_[2];                 // BBD input of the low (0) and high (1) rotor
 };
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

@@ -3,7 +3,7 @@
 
 #include "organ/dmath.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 void KeyClick::prepare(int voiceRate) {
   voiceRate_ = voiceRate;
@@ -39,8 +39,8 @@ void KeyClick::process(double* click, int n, const FrameCtx&) {
     } else {
       click[i] = 0.0;
     }
-    VCX3_TRACE(probe_, test::Point::ClickGain, 0, g);
-    VCX3_TRACE(probe_, test::Point::ClickGate, 0, open ? 1.0 : 0.0);
+    VTX3_TRACE(probe_, test::Point::ClickGain, 0, g);
+    VTX3_TRACE(probe_, test::Point::ClickGate, 0, open ? 1.0 : 0.0);
   }
 }
 
@@ -50,4 +50,4 @@ double KeyClick::gain() const { return kc_.value(); }
 
 uint32_t KeyClick::noiseState() const { return x_; }
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

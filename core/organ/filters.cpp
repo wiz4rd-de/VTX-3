@@ -3,7 +3,7 @@
 
 #include "organ/a_design.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 void FixedFilterBank::prepare(int voiceRate) {
   voiceRate_ = voiceRate;
@@ -67,7 +67,7 @@ struct LaneIo<double> {
   static void unpack(double v, double* out) { out[0] = v; }
   static double splat(double v) { return v; }
 };
-#if VCX3_VEC2
+#if VTX3_VEC2
 template <>
 struct LaneIo<simd::f64x2> {
   using V = simd::f64x2;
@@ -198,7 +198,7 @@ void FixedFilterBank::run(const int* bus, int lanes, const BusBlock& in, BusBloc
 
 template <bool B>
 void FixedFilterBank::runGroup(const Group& grp, const BusBlock& in, BusBlock& out, int n, double dn) {
-#if VCX3_VEC2
+#if VTX3_VEC2
   // Pairs of buses in vector lanes, an odd last bus alone.
   const int pairs = grp.lanes / 2;
   if (pairs > 0) run<B, simd::f64x2, kLanes / 2>(grp.bus, pairs, in, out, n, dn);
@@ -217,4 +217,4 @@ void FixedFilterBank::process(const BusBlock& in, BusBlock& out, int n, const Fr
   }
 }
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

@@ -3,13 +3,13 @@
 // web/build.sh — in its test build (`--test`, SPEC §10: Web MIDI double and AnalyserNode tap).
 //
 //   npm run test:e2e                      dev server (npm run web -- --test)
-//   VCX3_E2E_PREVIEW=1 npm run test:e2e   the production bundle ui/dist (npm run preview -- --test)
+//   VTX3_E2E_PREVIEW=1 npm run test:e2e   the production bundle ui/dist (npm run preview -- --test)
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const preview = process.env.VCX3_E2E_PREVIEW === '1';
+const preview = process.env.VTX3_E2E_PREVIEW === '1';
 
 // 1400 × 560 CSS px: the 1400 × 480 canvas fits at exactly 100 %, so pointer distances are logical px (§5.1).
 const viewport = { width: 1400, height: 560 };
@@ -25,7 +25,7 @@ export default defineConfig({
     toHaveScreenshot: { maxDiffPixelRatio: 0.001, animations: 'disabled', caret: 'hide', scale: 'css' },
   },
   fullyParallel: true,
-  workers: Number(process.env.VCX3_E2E_WORKERS ?? 4),
+  workers: Number(process.env.VTX3_E2E_WORKERS ?? 4),
   reporter: [['list']],
   use: {
     baseURL: 'http://localhost:5173',

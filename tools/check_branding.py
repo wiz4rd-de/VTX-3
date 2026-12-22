@@ -12,7 +12,7 @@ JUCE's generated Info.txt / Defs.txt (the plugin name, company, description, cod
 the VST3 bundle on every OS, the AU component and the standalone app on macOS, and the Windows version
 resources. A --build-dir without any metadata file is an error, so a wrong path cannot pass.
 
-The words are matched as plain substrings, so "CX-3" does not match the product name VCX3.
+The words are matched as plain substrings, so "CX-3" does not match the product name VTX-3.
 
 Python 3.10+, standard library only. Exit status: 0 pass, 1 a word was found, 2 setup error.
 """
@@ -71,10 +71,10 @@ def metadata_files(build: Path) -> list[Path]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="VCX3 branding check (SPEC R-L5)")
+    ap = argparse.ArgumentParser(description="VTX-3 branding check (SPEC R-L5)")
     ap.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="repository root (default: %(default)s)")
     ap.add_argument("--build-dir", type=Path, action="append", default=[],
-                    help="CMake build tree with VCX3_BUILD_PLUGIN=ON whose plugin metadata is checked too")
+                    help="CMake build tree with VTX3_BUILD_PLUGIN=ON whose plugin metadata is checked too")
     args = ap.parse_args(argv)
     root = args.root.resolve()
 
@@ -93,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
         build = build.resolve()
         files = metadata_files(build) if build.is_dir() else []
         if not files:
-            print(f"check_branding: no plugin metadata under {build} (build the VCX3 targets first)",
+            print(f"check_branding: no plugin metadata under {build} (build the VTX-3 targets first)",
                   file=sys.stderr)
             return 2
         for f in files:

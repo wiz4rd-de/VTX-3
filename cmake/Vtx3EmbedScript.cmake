@@ -1,4 +1,4 @@
-# Script mode helper for vcx3_embed_text(): IN, OUT, SYMBOL.
+# Script mode helper for vtx3_embed_text(): IN, OUT, SYMBOL.
 file(READ "${IN}" hex HEX)
 string(LENGTH "${hex}" hexlen)
 math(EXPR size "${hexlen} / 2")

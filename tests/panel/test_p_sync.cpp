@@ -9,9 +9,9 @@
 #include "test_p_common.h"
 #include "test_p_sync_hook.h"
 
-using namespace vcx3;
-using namespace vcx3ptest;
-using vcx3test::acs11::Field;
+using namespace vtx3;
+using namespace vtx3ptest;
+using vtx3test::acs11::Field;
 
 namespace {
 
@@ -44,16 +44,16 @@ std::pair<int, int> ccFor(Param p, int v) {
 
 void checkEvents(const std::vector<Event>& ev, const char* path) {
   INFO(path);
-  for (const Field& f : vcx3test::acs11::randomFields()) {
+  for (const Field& f : vtx3test::acs11::randomFields()) {
     INFO(paramInfo(f.param).key << " = " << f.value);
-    CHECK(countParam(ev, f.param) == vcx3test::acs11::expectedEvents(f.param));
+    CHECK(countParam(ev, f.param) == vtx3test::acs11::expectedEvents(f.param));
     const Event* e = lastParam(ev, f.param);
     if (e != nullptr) CHECK(e->value == f.value);
   }
   CHECK(countType(ev, EventType::ParamChanged) ==
         [] {
           int n = 0;
-          for (const Field& f : vcx3test::acs11::randomFields()) n += vcx3test::acs11::expectedEvents(f.param);
+          for (const Field& f : vtx3test::acs11::randomFields()) n += vtx3test::acs11::expectedEvents(f.param);
           return n;
         }());
   CHECK(countType(ev, EventType::EditedChanged) == 1);
@@ -64,12 +64,12 @@ void checkEvents(const std::vector<Event>& ev, const char* path) {
 
 TEST_CASE("AC-S1.1 registration fields at random values via command, bridge message, CC and host: identical",
           "[panel][sync]") {
-  const std::vector<Field> fields = vcx3test::acs11::randomFields();
+  const std::vector<Field> fields = vtx3test::acs11::randomFields();
   REQUIRE(fields.size() == 30);
   int differing = 0;
-  for (const Field& f : fields) differing += vcx3test::acs11::expectedEvents(f.param);
+  for (const Field& f : fields) differing += vtx3test::acs11::expectedEvents(f.param);
   REQUIRE(differing >= 20);   // the draw changes most fields
-  const std::vector<uint8_t> expected = vcx3test::acs11::expectedBlob();
+  const std::vector<uint8_t> expected = vtx3test::acs11::expectedBlob();
 
   // 1. Commands.
   auto a = firstRun();
@@ -104,7 +104,7 @@ TEST_CASE("AC-S1.1 registration fields at random values via command, bridge mess
   auto c = firstRun();
   for (const Field& f : fields) {
     const std::pair<int, int> m = ccFor(f.param, f.value);
-    vcx3test::controlChange(*c, m.first, m.second);
+    vtx3test::controlChange(*c, m.first, m.second);
   }
   renderFrames(*c, 2);
   const std::vector<Event> evC = events(*c);

@@ -5,10 +5,10 @@
 #include <cstdint>
 #include <cstring>
 
-#include "vcx3/command.h"
-#include "vcx3/params.h"
+#include "vtx3/command.h"
+#include "vtx3/params.h"
 
-namespace vcx3 {
+namespace vtx3 {
 
 enum class EventType : uint8_t {
   None = 0,
@@ -47,4 +47,4 @@ struct Event {
 
 static_assert(sizeof(Event) == 64, "Event is a 64-byte POD");
 
-}  // namespace vcx3
+}  // namespace vtx3

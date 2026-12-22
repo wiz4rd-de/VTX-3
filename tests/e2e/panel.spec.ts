@@ -19,7 +19,7 @@ for (const mode of ['single', 'dual'] as const) {
     await h.open(page);
     if (mode === 'dual') await h.setMode(page, 'dual');
     if (mode === 'single') {
-      await expect(page.getByTestId('wordmark')).toHaveText('VCX3');
+      await expect(page.getByTestId('wordmark')).toHaveText('VTX-3');
       await expect(page.locator('[data-testid^="ctl-l_"]')).toHaveCount(0);
     } else {
       await expect(page.getByTestId('wordmark')).toHaveCount(0);

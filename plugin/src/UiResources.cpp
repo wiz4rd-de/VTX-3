@@ -4,9 +4,9 @@
 #include <mutex>
 #include <vector>
 
-#include "Vcx3UiData.h"
+#include "Vtx3UiData.h"
 
-namespace vcx3plug::ui {
+namespace vtx3plug::ui {
 
 namespace {
 
@@ -18,7 +18,7 @@ const Bundle& bundle() {
   static Bundle b;
   static std::once_flag once;
   std::call_once(once, [] {
-    juce::MemoryInputStream in(vcx3_ui::ui_bundle_zip, static_cast<size_t>(vcx3_ui::ui_bundle_zipSize), false);
+    juce::MemoryInputStream in(vtx3_ui::ui_bundle_zip, static_cast<size_t>(vtx3_ui::ui_bundle_zipSize), false);
     juce::ZipFile zip(in);
     for (int i = 0; i < zip.getNumEntries(); ++i) {
       const juce::ZipFile::ZipEntry* e = zip.getEntry(i);
@@ -63,4 +63,4 @@ std::optional<juce::WebBrowserComponent::Resource> resource(const juce::String& 
 
 int fileCount() { return static_cast<int>(bundle().files.size()); }
 
-}  // namespace vcx3plug::ui
+}  // namespace vtx3plug::ui

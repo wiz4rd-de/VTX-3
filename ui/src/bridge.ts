@@ -35,8 +35,8 @@ declare global {
 }
 
 /**
- * Desktop transport (standalone and plugin editor): UI → native `emitEvent("vcx3", json)`; native → UI
- * `emitEventIfBrowserIsVisible("vcx3", json)` (§12 "Transport").
+ * Desktop transport (standalone and plugin editor): UI → native `emitEvent("vtx3", json)`; native → UI
+ * `emitEventIfBrowserIsVisible("vtx3", json)` (§12 "Transport").
  */
 export class JuceTransport implements Transport {
   constructor(
@@ -240,7 +240,7 @@ export class Bridge implements UiActions {
     }
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.vcx3,.vcx3bank';
+    input.accept = '.vtx3,.vtx3bank';
     input.addEventListener('change', () => {
       const file = input.files?.[0];
       if (file) this.dropFile(file);

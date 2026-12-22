@@ -3,7 +3,7 @@
 
 #include "organ/dmath.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 namespace {
 
@@ -169,4 +169,4 @@ void ToneGenerator::render(ToneBlock& out, int n) {
   }
 }
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

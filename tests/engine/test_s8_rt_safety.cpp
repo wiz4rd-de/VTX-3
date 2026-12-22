@@ -4,7 +4,7 @@
 //
 // Hooks of this test binary: the replaced global operator new / delete (every form), and where the platform
 // allows, malloc-family interposition (glibc: symbol interposition forwarding to __libc_*; macOS: the
-// default malloc zone's function table). They count only inside a real-time scope (vcx3/rt_check.h:
+// default malloc zone's function table). They count only inside a real-time scope (vtx3/rt_check.h:
 // render(), midi() and postFromAudio() open one in test builds); locks and logs are counted by the core's
 // rt::Mutex / rt::logMessage wrappers, the only ones project code uses (CTest rt_lint).
 #include <catch2/catch_test_macros.hpp>
@@ -21,11 +21,11 @@
 #include <vector>
 
 #include "common/harness.h"
-#include "vcx3/command.h"
-#include "vcx3/event.h"
-#include "vcx3/rt_check.h"
-#include "vcx3/state.h"
-#include "vcx3/state_codec.h"
+#include "vtx3/command.h"
+#include "vtx3/event.h"
+#include "vtx3/rt_check.h"
+#include "vtx3/state.h"
+#include "vtx3/state_codec.h"
 
 #if defined(_WIN32)
 #include <malloc.h>
@@ -40,16 +40,16 @@ namespace {
 std::atomic<uint64_t> gNew{0}, gDelete{0}, gMalloc{0}, gFree{0};
 
 inline void countNew() {
-  if (vcx3::rt::inRealtime()) gNew.fetch_add(1, std::memory_order_relaxed);
+  if (vtx3::rt::inRealtime()) gNew.fetch_add(1, std::memory_order_relaxed);
 }
 inline void countDelete(void* p) {
-  if (p != nullptr && vcx3::rt::inRealtime()) gDelete.fetch_add(1, std::memory_order_relaxed);
+  if (p != nullptr && vtx3::rt::inRealtime()) gDelete.fetch_add(1, std::memory_order_relaxed);
 }
 inline void countMalloc() {
-  if (vcx3::rt::inRealtime()) gMalloc.fetch_add(1, std::memory_order_relaxed);
+  if (vtx3::rt::inRealtime()) gMalloc.fetch_add(1, std::memory_order_relaxed);
 }
 inline void countFree(void* p) {
-  if (p != nullptr && vcx3::rt::inRealtime()) gFree.fetch_add(1, std::memory_order_relaxed);
+  if (p != nullptr && vtx3::rt::inRealtime()) gFree.fetch_add(1, std::memory_order_relaxed);
 }
 
 void* allocate(std::size_t n) { return std::malloc(n != 0 ? n : 1); }
@@ -162,8 +162,8 @@ void operator delete[](void* p, std::align_val_t, const std::nothrow_t&) noexcep
 }
 
 // ---- malloc-family interposition ---------------------------------------------------------------------------
-#if defined(__GLIBC__) && !defined(__APPLE__) && !defined(VCX3_NO_MALLOC_HOOK)
-#define VCX3_MALLOC_HOOK 1
+#if defined(__GLIBC__) && !defined(__APPLE__) && !defined(VTX3_NO_MALLOC_HOOK)
+#define VTX3_MALLOC_HOOK 1
 // glibc supports replacing malloc by ELF symbol interposition; these forward to glibc's own allocator.
 extern "C" {
 void* __libc_malloc(std::size_t);
@@ -208,8 +208,8 @@ namespace {
 bool installMallocHook() { return true; }
 }  // namespace
 
-#elif defined(__APPLE__) && !defined(VCX3_NO_MALLOC_HOOK)
-#define VCX3_MALLOC_HOOK 1
+#elif defined(__APPLE__) && !defined(VTX3_NO_MALLOC_HOOK)
+#define VTX3_MALLOC_HOOK 1
 // macOS: malloc() dispatches through the default zone's function table; wrap its entries.
 namespace {
 struct ZoneFns {
@@ -353,7 +353,7 @@ bool installMallocHook() {
 }  // namespace
 
 #else
-#define VCX3_MALLOC_HOOK 0
+#define VTX3_MALLOC_HOOK 0
 namespace {
 bool installMallocHook() { return false; }
 }  // namespace
@@ -361,8 +361,8 @@ bool installMallocHook() { return false; }
 
 // -----------------------------------------------------------------------------------------------------------
 
-using namespace vcx3;
-using namespace vcx3test;
+using namespace vtx3;
+using namespace vtx3test;
 
 namespace {
 

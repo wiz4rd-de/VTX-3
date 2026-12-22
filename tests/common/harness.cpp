@@ -2,21 +2,21 @@
 
 #include <algorithm>
 
-#include "vcx3/command.h"
-#include "vcx3/event.h"
+#include "vtx3/command.h"
+#include "vtx3/event.h"
 
-namespace vcx3test {
+namespace vtx3test {
 
-using vcx3::Command;
-using vcx3::Instrument;
-using vcx3::Source;
+using vtx3::Command;
+using vtx3::Instrument;
+using vtx3::Source;
 
 std::vector<ParamValue> testRegistration(std::initializer_list<ParamValue> overrides) {
   std::vector<ParamValue> r;
   r.emplace_back(Param::Mode, 0);
   for (int f = 0; f < 9; ++f) {
-    r.emplace_back(vcx3::upperDrawbar(f), 0);
-    r.emplace_back(vcx3::lowerDrawbar(f), 0);
+    r.emplace_back(vtx3::upperDrawbar(f), 0);
+    r.emplace_back(vtx3::lowerDrawbar(f), 0);
   }
   r.emplace_back(Param::US, 0);
   r.emplace_back(Param::LS, 0);
@@ -33,15 +33,15 @@ std::vector<ParamValue> testRegistration(std::initializer_list<ParamValue> overr
   r.emplace_back(Param::Volume, 127);
   r.emplace_back(Param::Expression, 127);
   r.emplace_back(Param::Tune, 64);
-  for (int i = vcx3::index(Param::TrimSlowLow); i <= vcx3::index(Param::TrimDrawbarLaw); ++i)
-    r.emplace_back(vcx3::paramAt(i), vcx3::paramInfo(vcx3::paramAt(i)).def);
+  for (int i = vtx3::index(Param::TrimSlowLow); i <= vtx3::index(Param::TrimDrawbarLaw); ++i)
+    r.emplace_back(vtx3::paramAt(i), vtx3::paramInfo(vtx3::paramAt(i)).def);
   r.emplace_back(Param::RotaryOutput, 0);
   for (const ParamValue& o : overrides) r.push_back(o);
   return r;
 }
 
 void drainEvents(Instrument& inst) {
-  vcx3::Event e;
+  vtx3::Event e;
   while (inst.pollEvent(e)) {
   }
 }
@@ -104,7 +104,7 @@ Stereo render(Instrument& inst, int64_t n, int block) {
 Stereo renderStream(Instrument& inst, const std::vector<TimedMidi>& midi, int64_t total, int block,
                     const std::vector<TimedCommand>& commands) {
   Stereo s;
-  vcx3::test::TestAccess ta(inst);
+  vtx3::test::TestAccess ta(inst);
   for (const TimedCommand& c : commands) ta.postAt(c.cmd, c.pos);
   if (block <= 0) {
     // n = 0 is a no-op: render() with 0 samples, as often as the stream would need.
@@ -131,4 +131,4 @@ Stereo renderStream(Instrument& inst, const std::vector<TimedMidi>& midi, int64_
   return s;
 }
 
-}  // namespace vcx3test
+}  // namespace vtx3test

@@ -1,11 +1,11 @@
-# VCX3 final report
+# VTX-3 final report
 
 The state of branch `develop/vcx3` on 2026-11-11. `SPEC.md` is the specification, `KICKOFF.md` the brief, and
 `DECISIONS.md` the full text of every decision summarised in section 7.
 
 ## 1. What was built
 
-- **`vcx3_core`**: a C++17 static library with no JUCE dependency. The organ is modelled structurally:
+- **`vtx3_core`**: a C++17 static library with no JUCE dependency. The organ is modelled structurally:
   - one master clock (2 000 240 Hz) and the twelve top-octave divisors of R-E2, with octave dividers down to tone 0;
   - the key scan at 2.6 ms frames;
   - the harp lookup key → tone → bus (`core/organ/harp_table.h`), 45 fixed filters and the footage summers;
@@ -17,9 +17,9 @@ The state of branch `develop/vcx3` on 2026-11-11. `SPEC.md` is the specification
   - the deterministic maths of R-E14 (`dmath`);
   - the panel model (registrations, the 64-slot bank, EDITED/CLEAN, MIDI routing, CCs and programs);
   - the R-P3 text formatting and parsing;
-  - the `.vcx3` / `.vcx3bank` reader and writer, the state blob (`docs/STATE.md`), the UI bridge protocol and the
+  - the `.vtx3` / `.vtx3bank` reader and writer, the state blob (`docs/STATE.md`), the UI bridge protocol and the
     embedded default bank;
-  - the lock-free command and event queues, and the §9.4 test interface (`vcx3_core_test`).
+  - the lock-free command and event queues, and the §9.4 test interface (`vtx3_core_test`).
 - **Plugin and standalone** (`plugin/`, JUCE 9.0.5):
   - VST3, AU (macOS) and a custom standalone app;
   - a `WebBrowserComponent` editor serving the UI bundle embedded in the binary;
@@ -76,7 +76,7 @@ Code state: `9117ba8` (after the `CLICK_AMP_V` retune). The desktop runs used fr
 | Plugin test binary | 27/27 cases, 858 assertions |
 | `ctest` of the core-only build (`build/`) | 136/136 passed |
 | pluginval 1.0.4, strictness 5 (AC-PL1) | VST3 passed; AU passed (its auval run exited 0) |
-| Standalone launch check (`VCX3_STATE_DIR`, `VCX3_LAUNCH_CHECK_MS`) | passed, see below |
+| Standalone launch check (`VTX3_STATE_DIR`, `VTX3_LAUNCH_CHECK_MS`) | passed, see below |
 | `tools/check_licences.py`, `tools/check_branding.py --build-dir build-plugin` | passed |
 
 The standalone launch check:
@@ -133,7 +133,7 @@ determinism hashes are identical in every build run:
   - new tests for the R-P3 button tooltips and the drawbar law, and for program changes in both modes.
 
 **Fixes made during the final native verification**:
-1. **Linux VST3 link failure.** `libvcx3_core.a` was built as PIE, and a shared object cannot use PIE code. Both cores
+1. **Linux VST3 link failure.** `libvtx3_core.a` was built as PIE, and a shared object cannot use PIE code. Both cores
    are now built position-independent (`core/CMakeLists.txt`). This changes addressing only, so no hash changed.
 2. **Web-only files in the desktop bundle.** The WASM core and page modules that `web/build.sh` puts into `ui/public/`
    are no longer embedded in the desktop UI bundle (`plugin/CMakeLists.txt`).
@@ -199,10 +199,10 @@ The full text of each entry is in `DECISIONS.md`.
 - Test framework: Catch2 v3.9.1. §14.
 - emsdk / emcc pinned to 6.0.13, because the AC-E1.3 WASM goldens depend on it. §14, §15.2.
 - Catch2 v3.9.1 is fetched by CMake `FetchContent` (tag `v3.9.1`, shallow) at configure time; nothing is vendored. §14.
-- CMake >= 3.25 with Ninja, Release by default; `VCX3_BUILD_TESTS` ON, `VCX3_BUILD_PLUGIN`/`VCX3_BUILD_WEB` OFF; plugin option adds JUCE (EXCLUDE_FROM_ALL) and `plugin/`. §14, §15.1.
+- CMake >= 3.25 with Ninja, Release by default; `VTX3_BUILD_TESTS` ON, `VTX3_BUILD_PLUGIN`/`VTX3_BUILD_WEB` OFF; plugin option adds JUCE (EXCLUDE_FROM_ALL) and `plugin/`. §14, §15.1.
 - Core, test and golden sources are globbed with `CONFIGURE_DEPENDS` (goldens embedded in the test binary) so parallel slices add files without editing CMake. §14.
-- R-E14 flags (`-ffp-contract=off`, no fast-math family, `-fsigned-zeros`, MSVC `/fp:precise`, 32-bit x86 SSE2) apply to `vcx3_core`, `vcx3_core_test` and the test binary (Apple clang FMA mismatch).
-- WASM test build: same `vcx3_tests` sources with emcc 6.0.13 under Node, legacy Wasm exceptions for tests/Catch2; `tests/run_wasm_tests.sh` runs parallel shards with `--order lex`. §13, §15.2.
+- R-E14 flags (`-ffp-contract=off`, no fast-math family, `-fsigned-zeros`, MSVC `/fp:precise`, 32-bit x86 SSE2) apply to `vtx3_core`, `vtx3_core_test` and the test binary (Apple clang FMA mismatch).
+- WASM test build: same `vtx3_tests` sources with emcc 6.0.13 under Node, legacy Wasm exceptions for tests/Catch2; `tests/run_wasm_tests.sh` runs parallel shards with `--order lex`. §13, §15.2.
 - Determinism lint CTest `tests/check_determinism.cmake` fails on platform math other than sqrt/fabs/floor/ceil/trunc/fmod and on `long double` in `core/` (dmath excluded). R-E14.
 - One list of every pin: JUCE 9.0.5, Catch2 v3.9.1, emsdk 6.0.13, Node 22.23.4 in CI, exact npm (svelte 5.57.3, vite 8.3.7, Playwright 1.65.0), WebView2 1.0.3485.44, pluginval v1.0.4, SHA-pinned actions, digest-pinned Docker images.
 
@@ -235,7 +235,7 @@ The full text of each entry is in `DECISIONS.md`.
 - S8 bit-exact speed-ups (load 9.24 % -> 3.86 % on M4 Max): vectorised filters/summers via `core/organ/simd.h`, tone counter jumps, bus passes, batched overdrive Newton; goldens unchanged. R-E14, §9.1, AC-N1.1.
 - Cross-platform review for AC-E1.3 goldens; fixes: embedder emits `char(0xNN)`, `.gitattributes` LF for `banks/**`/`tests/golden/**`, MSVC >= VS 2022 required, FTZ/DAZ golden test. R-E14.
 - AC-E14.1: test-build `forEachState(StateVisitor&)` (`core/organ/state_visitor.h`) visits every float state; 60 s silence scans find no subnormal/NaN/Inf; native only. R-E14.
-- AC-E14.2: `core/include/vcx3/rt_check.h` lock/log facility with RealtimeScope and allocation hooks; 10 s workload measured 0 allocations/locks/logs; CTest `rt_lint` guards core/. R-E14.
+- AC-E14.2: `core/include/vtx3/rt_check.h` lock/log facility with RealtimeScope and allocation hooks; 10 s workload measured 0 allocations/locks/logs; CTest `rt_lint` guards core/. R-E14.
 - AC-E14.3 is checked beyond the render: after prepare() all engine state is bit-identical to a new instance loaded with the same blob; next render and click burst match. R-E14.
 - AC-E1.2 full stream `tests/engine/test_s8_determinism.cpp`: Dual, 150 000 samples at 48/44.1 kHz, every event kind; only position-stamped (`TestAccess::postAt`) commands are block-size independent. R-E1.
 - AC-E1.3 goldens render from first-run state with the slot (fast variant RO 1, RF 1) applied before `prepare(48000)`; 16 hashes in `tests/golden/ac_e1_3_hashes.txt`. §15.3.
@@ -257,7 +257,7 @@ The full text of each entry is in `DECISIONS.md`.
 
 
 #### Panel model, MIDI, text, files, state
-- `Command`/`Event` are 64-byte PODs (48-byte payload); `StateBlob` is a 64 KiB POD; `CoreState` holds bank, panel, slot, EDITED, 16 globals; all 46 values are `vcx3::Param`s in one table. §9.4, §4.
+- `Command`/`Event` are 64-byte PODs (48-byte payload); `StateBlob` is a 64 KiB POD; `CoreState` holds bank, panel, slot, EDITED, 16 globals; all 46 values are `vtx3::Param`s in one table. §9.4, §4.
 - Encodings: UpperChannel 0 = ALL; Zoom 0 = Fit, else 50..200 step 10; WindowScale per mille (0 = none, else 500..2000); trims as integer step multiples. §4.2, §4.4.
 - Queues: command SPSC 1024, event SPSC 4096, pending-input 4096, MIDI staging 4096; full `post` returns false, staging drops MIDI, event overflow delivers `EventsLost`. §9.4, §14.
 - Threading: atomic ownership token (render() only try-acquires); saved state published via seqlock; `loadState()` decodes into a latest-wins mailbox ordered by a global sequence number. §9.4, §14.
@@ -268,7 +268,7 @@ The full text of each entry is in `DECISIONS.md`.
 - Bank loads travel as staged commands `LoadBankBegin`, 64 x `LoadBankPart`, `LoadBankCommit`, applied atomically at Commit: one ordered channel, fixed-size commands. F-5, §14.
 - Raw rename text travels as at most 48 bytes (always enough for the 12-character result); normalisation happens in the core. §4.3.
 - The plugin's first-run KeyboardPlay off is set by a `ConfigurePlatform` command posted right after construction, effective only on the untouched first-run state. §4.4, AC-K2.2.
-- UI bridge protocol: JSON UTF-8 strings over JUCE event `vcx3` (desktop) or the AudioWorklet port (web); raw intents in, values + display strings out; ordered snapshot. §9.4, R-P3, R-S3.
+- UI bridge protocol: JSON UTF-8 strings over JUCE event `vtx3` (desktop) or the AudioWorklet port (web); raw intents in, values + display strings out; ordered snapshot. §9.4, R-P3, R-S3.
 - CONFLICT: rotary button strings are `SLOW/FAST: SLOW` / `SLOW/FAST: FAST` (§5.2 rule over the R-P3 `SPEED` example); host `rot_fast` values stay `SLOW`/`FAST`. §2, §5.2, R-P3.
 - Button strings `4': on|off`, `2 2/3': on|off`, `ROTARY ON: on|off`; selectors `<choice>: selected` / `<choice>: off`; `u_sel`/`l_sel` display the selected choice. R-P3, §12.
 - R-P3 numbers exact in integers where rational; volume dB and percussion tau via `dmath::gainToDb`/`dmath::pow10`; tau shown in ms below 1000 ms, else s. R-P3, R-E14.
@@ -278,10 +278,10 @@ The full text of each entry is in `DECISIONS.md`.
 - In-repo strict RFC 8259 JSON (`core/panel/json.{h,cpp}`): duplicate keys rejected everywhere, nesting max 64, whole file UTF-8, integers without `.`/`e`; file type from extension. §4.5, §14.
 - Export reserved-name check compares the whole name with `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9` (any case); `COM0` is not reserved. §4.5.
 - State blob (`docs/STATE.md`): magic, u16 version, u32 prefix length 2827, fields, CRC32; later versions append; out-of-range values read as defaults/INIT. §4.7, R-D1.
-- Default bank parsed once on first use from embedded `banks/vcx3-default.vcx3bank` (Instrument constructor); later calls never allocate; missing file gives an all-INIT bank. §15.3, R-E14.
+- Default bank parsed once on first use from embedded `banks/vtx3-default.vtx3bank` (Instrument constructor); later calls never allocate; missing file gives an all-INIT bank. §15.3, R-E14.
 - Default bank: 2 JAZZ, 3 GOSPEL, 4 ROCK, 5 BALLAD, 6 PERC, 7 FULL, 8 FLUTES, 9 REGGAE with lower accompaniment; sources `banks/default/NN-name.json`, other slots INIT. §15.3, §14.
 - `SlotName` per changed slot carries the 30 fields so the bridge mirrors the bank; `RequestSnapshot.value` token echoed by `SnapshotBegin`/`SnapshotEnd`; unchanged STORE emits none. R-S1, §4.6.
-- Slot selections report field changes with source `Slot` (host-visible); a `.vcx3` load always sets EDITED; bank load/row copy over the current slot leaves panel and EDITED. F-3, F-5, R-P2, R-S3.
+- Slot selections report field changes with source `Slot` (host-visible); a `.vtx3` load always sets EDITED; bank load/row copy over the current slot leaves panel and EDITED. F-3, F-5, R-P2, R-S3.
 - R-M1 CCs on any accepted channel share one table; only CC120/CC123 use the routed manual; CC64 and CC1 set EDITED; unaccepted-channel messages are ignored. R-M1, R-S2.
 - Bridge `core/panel/bridge.cpp`: batched `flush()` per poll tick, exports wait for a snapshot round trip, web sends `download`, allocation-free `sendToUi`, texts cut at 2048 bytes. §5.3, §5.4, R-S3.
 - Added `{"t":"file_read_error","name":…}` (UI to core): the core raises "Could not read ‹file name›" with §5.4 shortening; desktop calls `Bridge::fileReadError`. §5.4, R-P3.
@@ -333,7 +333,7 @@ The full text of each entry is in `DECISIONS.md`.
 #### UI / Bridge (docs/ARCHITECTURE.md §12)
 - `ui/src/bridge.ts` holds `Transport`, `JuceTransport`, `PortTransport` and `Bridge` (store written only from decoded messages); only `ui/src/protocol.ts` knows message shapes; pre-snapshot messages ignored. R-S3, §9.4.
 - Web MIDI (`midi_inputs` in, `midi_enable` out) uses the same transport; the port the page hands the UI must reach both page and worklet (e.g. a forwarded MessageChannel).
-- Web page seam: `ui/src/main.ts` mounts the desktop UI if `window.__JUCE__`, else runs §5.6 checks and imports `vcx3-web.js`, whose `loadEngine()` returns `{ port, services: { start() } }`.
+- Web page seam: `ui/src/main.ts` mounts the desktop UI if `window.__JUCE__`, else runs §5.6 checks and imports `vtx3-web.js`, whose `loadEngine()` returns `{ port, services: { start() } }`.
 - Bulk releases (blur, play off, text focus, page hide) send one `release_keys` when keys are held; single key-ups send `key … on:false` with the stored note.
 - Unreadable files are reported with `{"t":"file_read_error","name":…}`; the core raises "Could not read ‹file name›", so the UI formats no notice. §5.4.
 - `set` values are always sent as JSON integers (the bridge rounds defensively); `param.source` (now including `test`) is not used by the UI.
@@ -355,10 +355,10 @@ The full text of each entry is in `DECISIONS.md`.
 
 #### Plugin and standalone / Build
 - `plugin/CMakeLists.txt` carries the §9.3 `juce_add_plugin` block verbatim; macOS universal via `CMAKE_OSX_ARCHITECTURES="arm64;x86_64"` in CI; JUCE recommended flags but no LTO (R-E14 boundary). §9.2, §9.3.
-- UI bundle built from a clean checkout (`npm ci`/`npm run build` on change, or `-DVCX3_UI_DIST_DIR`); `plugin/cmake/pack_ui.cmake` makes a deterministic zip embedded and served by the resource provider, no HTTP server. §9.4, R-L2.
-- WebView2 SDK NuGet `Microsoft.Web.WebView2` 1.0.3485.44 (SHA-256 `bc09150b…`) downloaded at configure, statically linked loader, user data in `%TEMP%\VCX3-WebView2`, background `--body`. R-L2, §9.2.
+- UI bundle built from a clean checkout (`npm ci`/`npm run build` on change, or `-DVTX3_UI_DIST_DIR`); `plugin/cmake/pack_ui.cmake` makes a deterministic zip embedded and served by the resource provider, no HTTP server. §9.4, R-L2.
+- WebView2 SDK NuGet `Microsoft.Web.WebView2` 1.0.3485.44 (SHA-256 `bc09150b…`) downloaded at configure, statically linked loader, user data in `%TEMP%\VTX-3-WebView2`, background `--body`. R-L2, §9.2.
 - pluginval v1.0.4 (not v2 betas) via `tools/run_pluginval.sh` with per-OS SHA-256, `--strictness-level 5 --validate-in-process`; VST3 from build artefacts, AU from `~/Library/Audio/Plug-Ins/Components`; GPL-3, never committed. AC-PL1.
-- `vcx3_plugin_tests` is a `juce_add_console_app` with Catch2 v3.9.1 (ctest prefix `plugin: `); time simulated via `Processor::pump`; editor tests compiled out on Linux. §13, AC-S3.1.
+- `vtx3_plugin_tests` is a `juce_add_console_app` with Catch2 v3.9.1 (ctest prefix `plugin: `); time simulated via `Processor::pump`; editor tests compiled out on Linux. §13, AC-S3.1.
 
 
 #### Plugin and standalone / Host parameters, programs, state (§4.6, R-S1–R-S3)
@@ -375,27 +375,27 @@ The full text of each entry is in `DECISIONS.md`.
 - Bridge connects on `hello` with a snapshot (build kind, pending notice); one batched `Bridge::flush()` per timer tick (<= 60 Hz); closing posts `ReleaseKeyboardKeys` and `uiDisconnected()`. R-S3, §5.3, F-7, R-K2.
 - Zoom: open at saved `WindowScale` or zoom, else Fit on the primary display less 48 px; hand resizes within 700 × 240 … 2800 × 960 set `WindowScale` and Fit; no corner resizer, fixed aspect. §4.4, §5.1.
 - §5.6 fallback when WebView2 fails or Linux `libgtk-3.so.0`/`libwebkit2gtk-4.1.so.0`/`-4.0.so.37` is missing: the editor shows the §5.6 sentence in a JUCE `Label`. §5.6.
-- Native async `FileChooser`s from Documents: open `*.vcx3;*.vcx3bank` reading at most 1 MiB + 1 byte into `Bridge::importFile`; save via `File::replaceWithData`, failure "Could not write ‹full path›". §5.4, F-5.
+- Native async `FileChooser`s from Documents: open `*.vtx3;*.vtx3bank` reading at most 1 MiB + 1 byte into `Bridge::importFile`; save via `File::replaceWithData`, failure "Could not write ‹full path›". §5.4, F-5.
 
 
 #### Plugin and standalone / Standalone (§9.4, F-1, F-7, R-D2, §5.5)
-- Own device holder (`AudioDeviceManager`, `AudioProcessorPlayer`, `PropertiesFile`) replaces `StandalonePluginHolder`; `VCX3.settings` keeps `audioSetup` and `knownMidiInputs`; new inputs enabled; `filterState` removed. §4.4, §9.4.
+- Own device holder (`AudioDeviceManager`, `AudioProcessorPlayer`, `PropertiesFile`) replaces `StandalonePluginHolder`; `VTX-3.settings` keeps `audioSetup` and `knownMidiInputs`; new inputs enabled; `filterState` removed. §4.4, §9.4.
 - When an enabled MIDI input disappears or is switched off, `ReleaseMidiKeys` is posted; the list is watched with `MidiDeviceListConnection`. R-M1.
 - Settings "Audio/MIDI devices…" opens JUCE's `AudioDeviceSelectorComponent` in a non-modal window; status "No audio output available." while no active output. §5.5, §5.3, §10.
 - Window is a `DocumentWindow` with native title bar, minimise and close, the editor as only content (`BorderedComponentBoundsConstrainer`); close quits the app. §9.4, §5.1.
 - F-1: `state.bin` (max 64 KiB + 1 byte) loads before audio starts; unreadable or invalid files become `state.bad` with "State was reset."; zero-length means first run, no notice. F-1, §4.7, §5.3.
 - F-7 save: 1 s after the last `StateChanged`, at most 5 s while changing; write `state.bin.tmp-<pid>` then rename; OS error text; quit applies queued commands, then saves. F-7, AC-F7.1.
-- Test builds (`VCX3_STANDALONE_TEST_BUILD`) honour `VCX3_STATE_DIR` and `VCX3_LAUNCH_CHECK_MS=N` (prints status to stdout and quits, needing no OS permission); release builds ignore both. R-D2.
+- Test builds (`VTX3_STANDALONE_TEST_BUILD`) honour `VTX3_STATE_DIR` and `VTX3_LAUNCH_CHECK_MS=N` (prints status to stdout and quits, needing no OS permission); release builds ignore both. R-D2.
 
 
 #### Web build / Toolchain and build
 - Pins: emsdk/emcc 6.0.13 (`web/build.sh` refuses other versions), Playwright 1.65.0 with Chromium 1254 and WebKit 2388, axe-core 4.14.0 (MPL-2.0, test only); Node >= 22.12. §14, R-L2.
-- `web/build.sh` configures `-DVCX3_BUILD_WEB=ON` in `build-wasm-web/`, builds `vcx3_web` and writes `vcx3-core.js`/`.wasm` plus unbundled `vcx3-web*.js` page modules to gitignored `ui/public/`. §15.2.
-- Flags: `-O3 -msimd128 -sWASM_WORKERS` plus R-E14 flags (also on `vcx3_core` in the web tree); link `-sAUDIO_WORKLET`, `-sEXPORT_NAME=createVcx3Core`, fixed 64MB memory; no relaxed SIMD, no resampler. §15.2, R-E14, R-E1.
+- `web/build.sh` configures `-DVTX3_BUILD_WEB=ON` in `build-wasm-web/`, builds `vtx3_web` and writes `vtx3-core.js`/`.wasm` plus unbundled `vtx3-web*.js` page modules to gitignored `ui/public/`. §15.2.
+- Flags: `-O3 -msimd128 -sWASM_WORKERS` plus R-E14 flags (also on `vtx3_core` in the web tree); link `-sAUDIO_WORKLET`, `-sEXPORT_NAME=createVtx3Core`, fixed 64MB memory; no relaxed SIMD, no resampler. §15.2, R-E14, R-E1.
 
 
 #### Web build / Threads, bridge, transport
-- The core lives on the page's main thread (Instrument, `vcx3::Bridge` with `Platform::Web`, 60 Hz idle/poll); the audio thread only calls `midi()` and `render()` per 128-frame quantum. §9.4, §14, R-E14.
+- The core lives on the page's main thread (Instrument, `vtx3::Bridge` with `Platform::Web`, 60 Hz idle/poll); the audio thread only calls `midi()` and `render()` per 128-frame quantum. §9.4, §14, R-E14.
 - Transport: the UI gets one end of a page-owned `MessageChannel`, not the node's port; the page answers `midi_enable`, sends `midi_inputs`, forwards the rest; per-tick output single or `batch`. §14, R-S3.
 - Before the first gesture the AudioContext stays suspended (re-suspended if it self-starts) and the core runs via `idle()`; the gesture calls `resume()` and requests Web MIDI. §5.6, F-1.
 - Sample rate: `new AudioContext({latencyHint: 'interactive'})` at the default rate, recreated at 48 kHz if outside 44.1–192 kHz; without any context the core runs at 48 kHz. R-E1.
@@ -408,14 +408,14 @@ The full text of each entry is in `DECISIONS.md`.
 
 
 #### Web build / Persistence (R-D3, F-7)
-- IndexedDB `vcx3` version 1, store `state`: `current` = the §4.7 blob as `Uint8Array`, `devices` = strings; 5 s open timeout; non-binary or oversized `current` resets with "State was reset.".
+- IndexedDB `vtx3` version 1, store `state`: `current` = the §4.7 blob as `Uint8Array`, `devices` = strings; 5 s open timeout; non-binary or oversized `current` resets with "State was reset.".
 - Save 1 s after the last change, at most 5 s; at once on hidden `visibilitychange`/`pagehide` with `IDBTransaction.commit()`; gap: `beforeunload` also saves (WebKit); e2e tests reload, not tab close. F-7, AC-F7.1.
 - Without IndexedDB "Changes will not be saved in this browser." shows, no retry; failing writes raise "Could not save state: ‹browser error text›" once, status until a success. F-7, §5.3, §8.
 
 
 #### Web build / Serving, test build, checks
 - `npm run web` = `node web/serve.mjs` (Vite, strict port 5173, COOP `same-origin` + COEP `require-corp`), clear exits for taken port or missing WASM; `npm run preview` serves `ui/dist`. §15.2.
-- Test build `npm run web -- --test` swaps in `web/test/vcx3-web.js` (Web MIDI double, AnalyserNode tap) via `window.__vcx3TestConfig`; `web/check-dist.mjs` keeps test files and raster images out. §10, AC-SC3.
+- Test build `npm run web -- --test` swaps in `web/test/vtx3-web.js` (Web MIDI double, AnalyserNode tap) via `window.__vtx3TestConfig`; `web/check-dist.mjs` keeps test files and raster images out. §10, AC-SC3.
 - e2e (`npm run test:e2e`): Chromium and WebKit, viewport 1400 × 560, 4 workers, expectations in `tests/e2e/helpers.ts` written from SPEC.md; "silence" is < −100 dBFS. §13, §10.
 - AC-SC1 baselines: Chromium only, per project/OS in `tests/e2e/__screenshots__/<project>-<os>/` (<= 0.1 % pixels, 50/100/200 %); Linux set from `tests/e2e/linux-docker.sh --update-sc1`, committed. AC-SC1.
 
@@ -437,7 +437,7 @@ The full text of each entry is in `DECISIONS.md`.
 - Signing: macOS `codesign` (hardened runtime) with optional notarise and staple, Windows `signtool` SHA-256 + RFC 3161 timestamp; steps skip without secrets; signed artefacts kept 14 days. §15.1.
 - AU in CI: `AudioComponentRegistrar` is restarted before pluginval so the freshly installed component is registered. AC-PL1.
 - AC-SC1 in CI compares against the committed Chromium-on-Linux baselines and never runs `--update-snapshots`; a missing baseline fails. AC-SC1.
-- Smoke (phase 2) on ubuntu-24.04: builds `vcx3_tests`, runs `"AC-E1.3*,AC-E4.1*" --warn UnmatchedTestSpec`, `tools/check_licences.py titles` and `tools/check_branding.py`. Owner rule.
+- Smoke (phase 2) on ubuntu-24.04: builds `vtx3_tests`, runs `"AC-E1.3*,AC-E4.1*" --warn UnmatchedTestSpec`, `tools/check_licences.py titles` and `tools/check_branding.py`. Owner rule.
 - Benchmark command is `tools/bench/run_bench.sh` (S8), with its output also copied into the job summary. AC-N1.1.
 
 
@@ -466,14 +466,14 @@ The full text of each entry is in `DECISIONS.md`.
 - The manual WASM command list gained `printf '{"type":"commonjs"}' > build-wasm/package.json`, as `tests/run_wasm_tests.sh` does, so Node accepts the CommonJS test runner.
 - `docs/STATE.md` exists (Panel slice); `docs/LICENSES.md` is new.
 - The README entries above cite Spec §15.1.
-- Benchmark `tools/bench/bench.cpp` (`vcx3_bench`, `VCX3_BUILD_BENCH`) via `tools/bench/run_bench.sh [native|wasm]`: median of 5 heavy Dual runs, fails at native >= 15 % / WASM >= 50 %; measured 3.86 % / 4.17 %. §9.1, AC-N1.1.
+- Benchmark `tools/bench/bench.cpp` (`vtx3_bench`, `VTX3_BUILD_BENCH`) via `tools/bench/run_bench.sh [native|wasm]`: median of 5 heavy Dual runs, fails at native >= 15 % / WASM >= 50 %; measured 3.86 % / 4.17 %. §9.1, AC-N1.1.
 
 
 #### Final verification (S14)
 - `tools/linux-docker-check.sh` runs the README Ubuntu commands in digest-pinned `ubuntu:24.04` as `linux/amd64` with Node 22.23.4; steps `core`, `core-clang`, `plugin` (ctest, pluginval under `xvfb-run -a`); no benchmark. AC-B1, AC-PL1.
-- Linux link fix: `core/CMakeLists.txt` sets `POSITION_INDEPENDENT_CODE ON` on `vcx3_core` and `vcx3_core_test` for native builds (PIE core broke `VCX3.so`); goldens and hashes unchanged. §9.2, AC-B1, AC-PL1.
+- Linux link fix: `core/CMakeLists.txt` sets `POSITION_INDEPENDENT_CODE ON` on `vtx3_core` and `vtx3_core_test` for native builds (PIE core broke `VTX-3.so`); goldens and hashes unchanged. §9.2, AC-B1, AC-PL1.
 - The README Ubuntu package list gains `curl` and `unzip` for `tools/run_pluginval.sh`; the GitHub runner images have both, so `ci.yml` is unchanged. §15.1.
-- Web-only files (`vcx3-core.*`, `vcx3-web*.js`, `*.wasm`, `*.wasm.map`) are excluded from the desktop bundle by a regex passed to `pack_ui.cmake`; the AC-SC3 plugin test checks this. §9.4, §15.2.
+- Web-only files (`vtx3-core.*`, `vtx3-web*.js`, `*.wasm`, `*.wasm.map`) are excluded from the desktop bundle by a regex passed to `pack_ui.cmake`; the AC-SC3 plugin test checks this. §9.4, §15.2.
 - Two harmless GCC 13 warnings remain: `-Wtype-limits` in `core/organ/probe.cpp` and `-Wredundant-decls` for `createPluginFilter` in `plugin/src/StandaloneApp.cpp`; clang reports neither.
 
 
@@ -493,9 +493,9 @@ The full text of each entry is in `DECISIONS.md`.
     the full CI matrix (`ci.yml`): macOS, Windows, Ubuntu, WASM, web and benchmarks. The merge then runs `smoke.yml`.
   - No remote exists, so CI has never run.
 - **Installed plug-ins:** the plugin build installs them (`COPY_PLUGIN_AFTER_BUILD`, SPEC §9.3). On this Mac,
-  `~/Library/Audio/Plug-Ins/VST3/VCX3.vst3` and `~/Library/Audio/Plug-Ins/Components/VCX3.component` are now
+  `~/Library/Audio/Plug-Ins/VST3/VTX-3.vst3` and `~/Library/Audio/Plug-Ins/Components/VTX-3.component` are now
   installed; delete them if they are not wanted.
-- **JUCE licence (R-L1):** VCX3 uses JUCE 9 under the Starter EULA. That applies only while the licensee's revenue or
+- **JUCE licence (R-L1):** VTX-3 uses JUCE 9 under the Starter EULA. That applies only while the licensee's revenue or
   funding over the previous 12 months is at most $20,000. Above that, a paid JUCE licence is needed. Nothing GPL or
   AGPL is linked or shipped; pluginval is downloaded only to validate.
 - **§15.4 human follow-ups.** Each is a (D) value, or a check only a person can do:

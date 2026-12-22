@@ -6,12 +6,12 @@
 #include <cstdint>
 #include <memory>
 
-#include "vcx3/command.h"
-#include "vcx3/event.h"
-#include "vcx3/params.h"
-#include "vcx3/state.h"
+#include "vtx3/command.h"
+#include "vtx3/event.h"
+#include "vtx3/params.h"
+#include "vtx3/state.h"
 
-namespace vcx3 {
+namespace vtx3 {
 
 enum class Mode { Single, Dual };
 
@@ -50,4 +50,4 @@ private:
   friend class test::TestAccess;
 };
 
-}  // namespace vcx3
+}  // namespace vtx3

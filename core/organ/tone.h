@@ -14,7 +14,7 @@
 #include "organ/probe.h"
 #include "organ/smoothers.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 class ToneControl : public StageBase {
 public:
@@ -26,7 +26,7 @@ public:
 
   double bassDb() const;      // smoothed bass shelf gain, dB
   double trebleDb() const;    // smoothed treble shelf gain, dB
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
   // AC-E14.1: both shelves' states, coefficients and dB ramps.
   void forEachState(StateVisitor& v) const {
     for (const Shelf* s : {&bass_, &treble_}) {
@@ -58,4 +58,4 @@ private:
   Shelf bass_, treble_;
 };
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

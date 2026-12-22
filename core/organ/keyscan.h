@@ -10,7 +10,7 @@
 
 #include "organ/constants.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 using KeyMask = uint64_t;   // bit k-1 = key k (1..61)
 constexpr KeyMask kAllKeys = (KeyMask{1} << kNumKeys) - 1;
@@ -53,4 +53,4 @@ private:
   KeyMask latched_[2] = {0, 0};
 };
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

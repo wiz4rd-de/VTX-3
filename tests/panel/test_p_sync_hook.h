@@ -14,14 +14,14 @@
 #include <random>
 #include <vector>
 
-#include "vcx3/params.h"
-#include "vcx3/state.h"
-#include "vcx3/state_codec.h"
+#include "vtx3/params.h"
+#include "vtx3/state.h"
+#include "vtx3/state_codec.h"
 
-namespace vcx3test::acs11 {
+namespace vtx3test::acs11 {
 
 struct Field {
-  vcx3::Param param;
+  vtx3::Param param;
   int value;
 };
 
@@ -30,8 +30,8 @@ struct Field {
 inline std::vector<Field> randomFields() {
   std::mt19937 rng(1);
   std::vector<Field> f;
-  for (int i = 0; i < vcx3::kNumRegistrationFields; ++i) {
-    const vcx3::ParamInfo& info = vcx3::paramInfo(vcx3::paramAt(i));
+  for (int i = 0; i < vtx3::kNumRegistrationFields; ++i) {
+    const vtx3::ParamInfo& info = vtx3::paramInfo(vtx3::paramAt(i));
     const uint32_t span = static_cast<uint32_t>(info.max - info.min + 1);
     f.push_back({info.param, info.min + static_cast<int>(rng() % span)});
   }
@@ -39,25 +39,25 @@ inline std::vector<Field> randomFields() {
 }
 
 // The first-run state with the random fields applied: slot 1, EDITED (at least one field differs).
-inline vcx3::CoreState expectedState(bool keyboardPlayDefault = true) {
-  vcx3::CoreState s;
-  vcx3::firstRunState(s, keyboardPlayDefault);
+inline vtx3::CoreState expectedState(bool keyboardPlayDefault = true) {
+  vtx3::CoreState s;
+  vtx3::firstRunState(s, keyboardPlayDefault);
   for (const Field& f : randomFields()) s.set(f.param, f.value);
   s.edited = 1;
   return s;
 }
 
 inline std::vector<uint8_t> expectedBlob(bool keyboardPlayDefault = true) {
-  std::unique_ptr<vcx3::StateBlob> b(new vcx3::StateBlob());
-  vcx3::encodeState(expectedState(keyboardPlayDefault), *b);
+  std::unique_ptr<vtx3::StateBlob> b(new vtx3::StateBlob());
+  vtx3::encodeState(expectedState(keyboardPlayDefault), *b);
   return std::vector<uint8_t>(b->data, b->data + b->size);
 }
 
 // ParamChanged events expected for one field when starting from the first-run state (slot 1 = INIT).
-inline int expectedEvents(vcx3::Param p) {
+inline int expectedEvents(vtx3::Param p) {
   for (const Field& f : randomFields())
-    if (f.param == p) return f.value != vcx3::paramInfo(p).def ? 1 : 0;
+    if (f.param == p) return f.value != vtx3::paramInfo(p).def ? 1 : 0;
   return 0;
 }
 
-}  // namespace vcx3test::acs11
+}  // namespace vtx3test::acs11

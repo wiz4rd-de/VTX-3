@@ -3,7 +3,7 @@
 
 #include <cstring>
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 void KeyScan::reset() {
   std::memset(holder_, -1, sizeof holder_);
@@ -67,4 +67,4 @@ void KeyScan::latch(LatchResult& out, const bool force[2], const KeyMask forced[
   out.anyKeyTrigger = (prevUpper == 0) && (latched_[0] != 0);
 }
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

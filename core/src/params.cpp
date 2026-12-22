@@ -1,10 +1,10 @@
-// The parameter table of vcx3/params.h (§4.1, §4.2, §4.4, §4.6).
-#include "vcx3/params.h"
+// The parameter table of vtx3/params.h (§4.1, §4.2, §4.4, §4.6).
+#include "vtx3/params.h"
 
 #include <array>
 #include <cstring>
 
-namespace vcx3 {
+namespace vtx3 {
 
 namespace {
 
@@ -89,4 +89,4 @@ bool isValidValue(Param p, int v) {
   return v >= i.min && v <= i.max;
 }
 
-}  // namespace vcx3
+}  // namespace vtx3

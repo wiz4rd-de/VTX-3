@@ -17,13 +17,13 @@
 
 #include "common/dsp.h"
 #include "common/harness.h"
-#include "vcx3/command.h"
-#include "vcx3/state.h"
-#include "vcx3/state_codec.h"
-#include "vcx3/test_access.h"
+#include "vtx3/command.h"
+#include "vtx3/state.h"
+#include "vtx3/state_codec.h"
+#include "vtx3/test_access.h"
 
-using namespace vcx3;
-using namespace vcx3test;
+using namespace vtx3;
+using namespace vtx3test;
 using test::Point;
 using test::TestAccess;
 

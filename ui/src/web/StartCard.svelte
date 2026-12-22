@@ -57,7 +57,7 @@
   ondblclick={(e) => e.stopPropagation()}
   oncontextmenu={(e) => e.preventDefault()}
 >
-  <div class="card">Click or press any key to start VCX3</div>
+  <div class="card">Click or press any key to start VTX-3</div>
 </div>
 
 <style>

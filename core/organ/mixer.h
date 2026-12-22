@@ -12,7 +12,7 @@
 #include "organ/probe.h"
 #include "organ/smoothers.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 class ManualMixer : public StageBase {
 public:
@@ -27,7 +27,7 @@ public:
 
   double drawbarGain(int footage) const;   // current smoothed g(p)
   double gate(int selector) const;         // current gate 0 DRAWBAR, 1 I, 2 II, 3 III
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
   // AC-E14.1: drawbar ramps and selector gates.
   void forEachState(StateVisitor& v) const {
     for (const LinearRamp& r : drawbar_) r.forEachState(v, "mixer.drawbar");
@@ -46,4 +46,4 @@ private:
   OnePole gates_[kNumSelectors];
 };
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

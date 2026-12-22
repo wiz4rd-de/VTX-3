@@ -3,7 +3,7 @@
 
 #include "organ/dmath.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 namespace {
 
@@ -108,4 +108,4 @@ void Decimator::process(const double* voice, double* host, int nHost, const Fram
   }
 }
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

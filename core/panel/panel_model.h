@@ -18,11 +18,11 @@
 #include <cstdint>
 #include <cstring>
 
-#include "vcx3/command.h"
-#include "vcx3/event.h"
-#include "vcx3/state.h"
+#include "vtx3/command.h"
+#include "vtx3/event.h"
+#include "vtx3/state.h"
 
-namespace vcx3::panel {
+namespace vtx3::panel {
 
 constexpr int kSlotEventRegOffset = 16;
 static_assert(kSlotEventRegOffset >= kNameMaxChars && kSlotEventRegOffset + kNumRegistrationFields <= 48,
@@ -95,4 +95,4 @@ private:
   bool bankLoadActive_ = false;
 };
 
-}  // namespace vcx3::panel
+}  // namespace vtx3::panel

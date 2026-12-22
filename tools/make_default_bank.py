@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Generate banks/vcx3-default.vcx3bank (SPEC §15.3) from the readable sources in banks/default/.
+"""Generate banks/vtx3-default.vtx3bank (SPEC §15.3) from the readable sources in banks/default/.
 
-Each source file banks/default/NN-<anything>.json holds one registration in the `.vcx3` format of SPEC §4.5
-(including "vcx3": 1, so every source is also a loadable registration file); NN (01..64) is its slot.
+Each source file banks/default/NN-<anything>.json holds one registration in the `.vtx3` format of SPEC §4.5
+(including "vtx3": 1, so every source is also a loadable registration file); NN (01..64) is its slot.
 Every slot without a source file is the INIT registration (R-P4). The output is written in the canonical
-form of §4.5, byte-identical to what VCX3 itself writes (core/panel/files.cpp).
+form of §4.5, byte-identical to what VTX-3 itself writes (core/panel/files.cpp).
 
 Python 3.10+, standard library only. The committed output is embedded into the core at build time, so
 building never needs Python.
 
-    tools/make_default_bank.py           # (re)write banks/vcx3-default.vcx3bank
+    tools/make_default_bank.py           # (re)write banks/vtx3-default.vtx3bank
     tools/make_default_bank.py --check   # exit 1 if the committed file is not up to date
 """
 
@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ROOT / "banks" / "default"
-OUTPUT = ROOT / "banks" / "vcx3-default.vcx3bank"
+OUTPUT = ROOT / "banks" / "vtx3-default.vtx3bank"
 NUM_SLOTS = 64
 
 # (key, low, high) of the integer keys of a registration, in canonical order after "name" (§4.1, §4.5).
@@ -82,8 +82,8 @@ def _is_int(v) -> bool:
 
 
 def validate(reg: dict, where: str) -> dict:
-    if reg.get("vcx3") != 1 or not _is_int(reg.get("vcx3")):
-        raise SourceError(f'{where}: "vcx3" must be the integer 1')
+    if reg.get("vtx3") != 1 or not _is_int(reg.get("vtx3")):
+        raise SourceError(f'{where}: "vtx3" must be the integer 1')
     for k in KEYS:
         if k not in reg:
             raise SourceError(f"{where}: missing key {k!r}")
@@ -144,7 +144,7 @@ def _registration(reg: dict, indent: str) -> str:
 
 def canonical_bank(bank: list[dict]) -> str:
     """The §4.5 canonical bank layout: LF line ends, final newline, 4 more spaces per registration."""
-    parts = ["{", '  "vcx3": 1,', '  "registrations": [']
+    parts = ["{", '  "vtx3": 1,', '  "registrations": [']
     regs = [_registration(r, "    ") for r in bank]
     parts.append(",\n".join(regs))
     parts += ["  ]", "}"]

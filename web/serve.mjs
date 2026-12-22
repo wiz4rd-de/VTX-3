@@ -3,7 +3,7 @@
 //
 //   node web/serve.mjs              npm run web: dev server; needs the WASM build in ui/public (web/build.sh)
 //   node web/serve.mjs --preview    npm run preview: serves ui/dist (npm run build after web/build.sh)
-//   node web/serve.mjs --test       test build (SPEC §10): serves web/test/vcx3-web.js in place of the page
+//   node web/serve.mjs --test       test build (SPEC §10): serves web/test/vtx3-web.js in place of the page
 //                                   module, adding the Web MIDI double and the AnalyserNode tap
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,11 +15,11 @@ const args = new Set(process.argv.slice(2));
 const isPreview = args.has('--preview');
 const isTest = args.has('--test');
 const PORT = 5173;
-const WASM_BUILD = ['vcx3-core.js', 'vcx3-core.wasm', 'vcx3-web.js', 'vcx3-web-engine.js'];
+const WASM_BUILD = ['vtx3-core.js', 'vtx3-core.wasm', 'vtx3-web.js', 'vtx3-web-engine.js'];
 
 /** @param {string} message */
 function fail(message) {
-  console.error(`VCX3: ${message}`);
+  console.error(`VTX-3: ${message}`);
   process.exit(1);
 }
 
@@ -56,8 +56,8 @@ function testBuildPlugin() {
   const handler = (req, res, next) => {
     const url = (req.url ?? '').split('?')[0];
     let file = null;
-    if (url === '/vcx3-web.js') file = path.join(testDir, 'vcx3-web.js');
-    else if (/^\/vcx3-test-[a-z0-9-]+\.js$/.test(url)) file = path.join(testDir, url.slice(1));
+    if (url === '/vtx3-web.js') file = path.join(testDir, 'vtx3-web.js');
+    else if (/^\/vtx3-test-[a-z0-9-]+\.js$/.test(url)) file = path.join(testDir, url.slice(1));
     if (file === null || !fs.existsSync(file)) {
       next();
       return;
@@ -69,7 +69,7 @@ function testBuildPlugin() {
     res.end(fs.readFileSync(file));
   };
   return {
-    name: 'vcx3-web-test-build',
+    name: 'vtx3-web-test-build',
     /** @param {import('vite').ViteDevServer} server */
     configureServer(server) {
       server.middlewares.use(handler);

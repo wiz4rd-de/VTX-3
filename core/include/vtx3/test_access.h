@@ -1,6 +1,6 @@
 // Test-only interface (§9.4 last bullet). The Point enum exists in every build (it costs nothing); the
 // TestAccess class and the capture/injection machinery exist only when the core is compiled with
-// VCX3_TEST_BUILD=1 (target vcx3_core_test). All allocation happens in the arming calls; render() never
+// VTX3_TEST_BUILD=1 (target vtx3_core_test). All allocation happens in the arming calls; render() never
 // allocates: a capture stops recording when its capacity is reached.
 #pragma once
 
@@ -9,10 +9,10 @@
 #include <functional>
 #include <vector>
 
-#include "vcx3/command.h"
-#include "vcx3/instrument.h"
+#include "vtx3/command.h"
+#include "vtx3/instrument.h"
 
-namespace vcx3::test {
+namespace vtx3::test {
 
 // Probe points. "voice" points run at 4 f_s, "host" points at f_s. Index ranges are given per point;
 // manual 0 = upper, 1 = lower; footage f = 0..8 in panel order (16' ... 1'); bus b = 0..4 (bus number - 1).
@@ -64,7 +64,7 @@ struct PointInfo {
 
 const PointInfo& pointInfo(Point p);
 
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
 
 class TestAccess {
 public:
@@ -120,6 +120,6 @@ private:
   Instrument& inst_;
 };
 
-#endif  // VCX3_TEST_BUILD
+#endif  // VTX3_TEST_BUILD
 
-}  // namespace vcx3::test
+}  // namespace vtx3::test

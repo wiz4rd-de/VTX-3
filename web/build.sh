@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# The web build (SPEC §15.2): compiles vcx3_core + web/worklet.cpp with the pinned emcc 6.0.13
+# The web build (SPEC §15.2): compiles vtx3_core + web/worklet.cpp with the pinned emcc 6.0.13
 # (-O3 -msimd128 -sAUDIO_WORKLET -sWASM_WORKERS and the R-E14 determinism flags) and copies the page module,
 # all into ui/public/ (gitignored), where `npm run web` serves them next to index.html:
 #
-#   ui/public/vcx3-core.js, vcx3-core.wasm   the core as a Wasm Audio Worklet module (emscripten output)
-#   ui/public/vcx3-web*.js                   the page module the UI imports (web/page/)
+#   ui/public/vtx3-core.js, vtx3-core.wasm   the core as a Wasm Audio Worklet module (emscripten output)
+#   ui/public/vtx3-web*.js                   the page module the UI imports (web/page/)
 #
 # Usage (macOS and Linux):
 #   web/build.sh
 #   EMSDK=/path/to/emsdk JOBS=4 web/build.sh
-#   BUILD_DIR=/tmp/vcx3-web web/build.sh
+#   BUILD_DIR=/tmp/vtx3-web web/build.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -41,13 +41,13 @@ if command -v ninja >/dev/null 2>&1; then GENERATOR=(-G Ninja); fi
 
 mkdir -p "$OUT"
 emcmake cmake -S "$ROOT" -B "$BUILD" "${GENERATOR[@]}" \
-  -DCMAKE_BUILD_TYPE=Release -DVCX3_BUILD_WEB=ON -DVCX3_BUILD_TESTS=OFF -DVCX3_WEB_OUT="$OUT" >/dev/null
-cmake --build "$BUILD" --target vcx3_web -j "$JOBS"
+  -DCMAKE_BUILD_TYPE=Release -DVTX3_BUILD_WEB=ON -DVTX3_BUILD_TESTS=OFF -DVTX3_WEB_OUT="$OUT" >/dev/null
+cmake --build "$BUILD" --target vtx3_web -j "$JOBS"
 
 # The page module (plain ES modules, no bundling step).
-cp "$ROOT"/web/page/vcx3-web*.js "$OUT/"
+cp "$ROOT"/web/page/vtx3-web*.js "$OUT/"
 
-for f in vcx3-core.js vcx3-core.wasm vcx3-web.js; do
+for f in vtx3-core.js vtx3-core.wasm vtx3-web.js; do
   [ -f "$OUT/$f" ] || { echo "web/build.sh: $OUT/$f was not produced" >&2; exit 1; }
 done
-echo "web/build.sh: emcc $EMCC_VERSION -> ui/public/ ($(wc -c <"$OUT/vcx3-core.wasm" | tr -d ' ') bytes of WebAssembly)"
+echo "web/build.sh: emcc $EMCC_VERSION -> ui/public/ ($(wc -c <"$OUT/vtx3-core.wasm" | tr -d ' ') bytes of WebAssembly)"

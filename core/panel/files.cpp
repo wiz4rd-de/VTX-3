@@ -1,13 +1,13 @@
 // Registration and bank files (§4.5, R-D5): strict reading, canonical writing and export names.
-#include "vcx3/files.h"
+#include "vtx3/files.h"
 
 #include <cstring>
 
 #include "panel/json.h"
 #include "panel/utf8.h"
-#include "vcx3/text.h"
+#include "vtx3/text.h"
 
-namespace vcx3::files {
+namespace vtx3::files {
 
 namespace {
 
@@ -54,7 +54,7 @@ bool readDrawbars(const json::Document& d, const json::Node& obj, const char* ke
   return true;
 }
 
-// One registration object (the "vcx3" key is the caller's business; unknown keys are ignored).
+// One registration object (the "vtx3" key is the caller's business; unknown keys are ignored).
 bool readRegistration(const json::Document& d, const json::Node& obj, NamedRegistration& out) {
   if (obj.type != json::Type::Object) return false;
   NamedRegistration r{};
@@ -75,7 +75,7 @@ bool readRegistration(const json::Document& d, const json::Node& obj, NamedRegis
 
 bool versionIsOne(const json::Document& d, const json::Node& root) {
   int64_t v = 0;
-  const json::Node* n = d.member(root, "vcx3");
+  const json::Node* n = d.member(root, "vtx3");
   return n != nullptr && d.toInt(*n, v) && v == 1;
 }
 
@@ -100,12 +100,12 @@ void appendDrawbars(std::string& s, const Registration& r, Param first) {
   s += ']';
 }
 
-// The canonical body of one registration; `indent` spaces before every line, `withVersion` for .vcx3.
+// The canonical body of one registration; `indent` spaces before every line, `withVersion` for .vtx3.
 void appendRegistration(std::string& s, const NamedRegistration& r, const char* indent, bool withVersion) {
   const std::string in(indent);
   const std::string member = in + "  ";
   s += in + "{\n";
-  if (withVersion) s += member + "\"vcx3\": 1,\n";
+  if (withVersion) s += member + "\"vtx3\": 1,\n";
   s += member + "\"name\": ";
   appendName(s, r);
   s += ",\n";
@@ -135,8 +135,8 @@ FileKind kindFromName(std::string_view fileName) {
   const std::size_t dot = name.find_last_of('.');
   if (dot == std::string_view::npos) return FileKind::Unknown;
   const std::string_view ext = name.substr(dot + 1);
-  if (equalsIgnoreCase(ext, "vcx3")) return FileKind::Registration;
-  if (equalsIgnoreCase(ext, "vcx3bank")) return FileKind::Bank;
+  if (equalsIgnoreCase(ext, "vtx3")) return FileKind::Registration;
+  if (equalsIgnoreCase(ext, "vtx3bank")) return FileKind::Bank;
   return FileKind::Unknown;
 }
 
@@ -180,7 +180,7 @@ std::string writeRegistration(const NamedRegistration& r) {
 std::string writeBank(const NamedRegistration (&bank)[kNumSlots]) {
   std::string s;
   s.reserve(64 * 512);
-  s += "{\n  \"vcx3\": 1,\n  \"registrations\": [\n";
+  s += "{\n  \"vtx3\": 1,\n  \"registrations\": [\n";
   for (int i = 0; i < kNumSlots; ++i) {
     appendRegistration(s, bank[i], "    ", false);
     s += i + 1 < kNumSlots ? ",\n" : "\n";
@@ -210,7 +210,7 @@ std::string registrationExportName(const NamedRegistration& panel) {
       reserved = true;
     if (reserved) s += '_';
   }
-  return s + ".vcx3";
+  return s + ".vtx3";
 }
 
-}  // namespace vcx3::files
+}  // namespace vtx3::files

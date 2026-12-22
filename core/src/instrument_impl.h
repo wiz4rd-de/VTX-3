@@ -13,10 +13,10 @@
 #include "panel/panel_model.h"
 #include "src/lockfree.h"
 #include "src/midi_parser.h"
-#include "vcx3/instrument.h"
-#include "vcx3/state_codec.h"
+#include "vtx3/instrument.h"
+#include "vtx3/state_codec.h"
 
-namespace vcx3 {
+namespace vtx3 {
 
 namespace detail {
 
@@ -194,9 +194,9 @@ struct Instrument::Impl final : panel::ActionSink {
   int forceCount = 0;
   bool forceOn[2] = {false, false};
   organ::KeyMask forced[2] = {0, 0};
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
   std::unique_ptr<organ::Probe> probe;
 #endif
 };
 
-}  // namespace vcx3
+}  // namespace vtx3

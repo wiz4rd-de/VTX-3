@@ -6,9 +6,9 @@
 
 #include <juce_core/juce_core.h>
 
-#include "vcx3/event.h"
-#include "vcx3/state.h"
-#include "vcx3/text.h"
+#include "vtx3/event.h"
+#include "vtx3/state.h"
+#include "vtx3/text.h"
 
 #if JUCE_WINDOWS
  #include <process.h>
@@ -18,7 +18,7 @@
 
 namespace fs = std::filesystem;
 
-namespace vcx3plug {
+namespace vtx3plug {
 
 namespace {
 
@@ -45,8 +45,8 @@ long processId() {
 }  // namespace
 
 fs::path stateDirectory() {
-#if VCX3_STANDALONE_TEST_BUILD
-  const juce::String env = juce::SystemStats::getEnvironmentVariable("VCX3_STATE_DIR", {});
+#if VTX3_STANDALONE_TEST_BUILD
+  const juce::String env = juce::SystemStats::getEnvironmentVariable("VTX3_STATE_DIR", {});
   if (env.isNotEmpty()) return fromJuce(env);
 #endif
 #if JUCE_MAC
@@ -57,7 +57,7 @@ fs::path stateDirectory() {
 #else
   const juce::File base("~/.config");
 #endif
-  return fromJuce(base.getChildFile("VCX3").getFullPathName());
+  return fromJuce(base.getChildFile("VTX-3").getFullPathName());
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -146,7 +146,7 @@ StateKeeper::StateKeeper(StateFile file, Hooks hooks) : file_(std::move(file)), 
 void StateKeeper::startup() {
   std::vector<uint8_t> bytes;
   // One byte more than a blob can hold: a longer file is not a readable state (StateBlob::kCapacity).
-  switch (file_.read(bytes, vcx3::StateBlob::kCapacity + 1)) {
+  switch (file_.read(bytes, vtx3::StateBlob::kCapacity + 1)) {
     case StateFile::Read::Missing:
       return;  // first run: the first-run state stays (R-D4)
     case StateFile::Read::Ok:
@@ -154,7 +154,7 @@ void StateKeeper::startup() {
       return;
     case StateFile::Read::Unreadable:
       file_.moveToBad();
-      hooks_.notice(vcx3::text::noticeText(vcx3::NoticeKind::StateReset, 0));
+      hooks_.notice(vtx3::text::noticeText(vtx3::NoticeKind::StateReset, 0));
       return;
   }
 }
@@ -175,7 +175,7 @@ void StateKeeper::save(int64_t nowMs) {
     return;
   }
   schedule_.failed(nowMs);
-  const std::string text = vcx3::text::couldNotSaveState(err);
+  const std::string text = vtx3::text::couldNotSaveState(err);
   if (!failing_) {
     failing_ = true;
     hooks_.notice(text);  // once, when saving starts failing (F-7)
@@ -186,4 +186,4 @@ void StateKeeper::save(int64_t nowMs) {
   }
 }
 
-}  // namespace vcx3plug
+}  // namespace vtx3plug

@@ -9,7 +9,7 @@
 #include "organ/dmath.h"
 #include "organ/rail.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 namespace {
 constexpr double kSettledV = 1e-12;   // a 0 dB shelf is bypassed once |x1 - y1| is below this
@@ -88,9 +88,9 @@ void ToneControl::onFrame(const EngineParams& p, const FrameCtx&) {
 void ToneControl::process(const double* y, double* t, int n, const FrameCtx& ctx) {
   for (int i = 0; i < n; ++i) {
     const double b = bass_.process(y[i], ctx.denorm);
-    VCX3_TRACE(probe_, test::Point::BassDb, 0, bass_.db.value());
+    VTX3_TRACE(probe_, test::Point::BassDb, 0, bass_.db.value());
     t[i] = opAmpRail(treble_.process(b, ctx.denorm));   // the stage's op-amp output (v1.4)
-    VCX3_TRACE(probe_, test::Point::TrebleDb, 0, treble_.db.value());
+    VTX3_TRACE(probe_, test::Point::TrebleDb, 0, treble_.db.value());
   }
 }
 
@@ -98,4 +98,4 @@ double ToneControl::bassDb() const { return bass_.db.value(); }
 
 double ToneControl::trebleDb() const { return treble_.db.value(); }
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

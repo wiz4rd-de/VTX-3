@@ -8,11 +8,11 @@
 #include <vector>
 
 #include "common/harness.h"
-#include "vcx3/instrument.h"
-#include "vcx3/state.h"
+#include "vtx3/instrument.h"
+#include "vtx3/state.h"
 
-using namespace vcx3;
-using namespace vcx3test;
+using namespace vtx3;
+using namespace vtx3test;
 
 TEST_CASE("Foundation: concurrent render, post/pollEvent, saveState/loadState", "[engine][foundation][native]") {
   auto inst = makeTestInstrument(48000.0);

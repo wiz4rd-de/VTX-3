@@ -24,7 +24,7 @@
 #include "organ/tone.h"
 #include "organ/tonegen.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 class Organ {
 public:
@@ -49,7 +49,7 @@ public:
   void attachProbe(Probe* p);
   // Test interface value(): state points from the stage getters, signal points from the probe.
   double readState(test::Point p, int idx) const;
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
   // AC-E14.1: every floating-point state value of every stage (both manuals, rendered or not) and the
   // signal buffers between the stages.
   void forEachState(StateVisitor& v) const;
@@ -91,4 +91,4 @@ private:
   std::unique_ptr<Lines> lines_;
 };
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

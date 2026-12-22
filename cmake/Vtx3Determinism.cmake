@@ -1,5 +1,5 @@
-# R-E14 determinism flags. Every target whose code affects rendered output (vcx3_core, vcx3_core_test,
-# the web worklet module) calls vcx3_apply_determinism(). The same flags are used on every compiler so that
+# R-E14 determinism flags. Every target whose code affects rendered output (vtx3_core, vtx3_core_test,
+# the web worklet module) calls vtx3_apply_determinism(). The same flags are used on every compiler so that
 # native and WASM builds render bit-identically:
 #   - no floating-point contraction (no FMA synthesis): -ffp-contract=off, MSVC /fp:precise
 #   - no fast-math family optimisations
@@ -8,11 +8,11 @@
 #   - MSVC: Visual Studio 2022 (MSVC 19.30) or later. Earlier versions may contract a*b+c into an FMA under
 #     /fp:precise when AVX2 code generation is enabled; since VS 2022 contractions need an explicit /fp:contract.
 if(MSVC AND MSVC_VERSION LESS 1930)
-  message(FATAL_ERROR "VCX3 needs Visual Studio 2022 (MSVC 19.30) or later: older /fp:precise may emit FMA "
+  message(FATAL_ERROR "VTX-3 needs Visual Studio 2022 (MSVC 19.30) or later: older /fp:precise may emit FMA "
                       "contractions, which break bit-identical rendering (R-E14)")
 endif()
 
-function(vcx3_apply_determinism target)
+function(vtx3_apply_determinism target)
   if(MSVC)
     target_compile_options(${target} PRIVATE /fp:precise)
   else()
@@ -32,7 +32,7 @@ function(vcx3_apply_determinism target)
 endfunction()
 
 # Warnings used for first-party code.
-function(vcx3_apply_warnings target)
+function(vtx3_apply_warnings target)
   if(MSVC)
     target_compile_options(${target} PRIVATE /W4 /permissive-)
   else()

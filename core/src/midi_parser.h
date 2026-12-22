@@ -6,7 +6,7 @@
 
 #include <cstdint>
 
-namespace vcx3::detail {
+namespace vtx3::detail {
 
 struct MidiMessage {
   uint8_t status;   // 0x80..0xEF
@@ -76,4 +76,4 @@ private:
   bool inSysex_ = false;
 };
 
-}  // namespace vcx3::detail
+}  // namespace vtx3::detail

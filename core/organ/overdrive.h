@@ -12,7 +12,7 @@
 #include "organ/probe.h"
 #include "organ/smoothers.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 class Overdrive : public StageBase {
 public:
@@ -23,7 +23,7 @@ public:
   void process(const double* x, double* y, int n, const FrameCtx& ctx);
 
   double potResistance() const;   // smoothed R_p in ohms
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
   // AC-E14.1: the R_p ramp and the terms cached from it (the stage itself is memoryless).
   void forEachState(StateVisitor& v) const {
     rp_.forEachState(v, "overdrive.rp");
@@ -51,4 +51,4 @@ private:
   bool linear_ = true;    // alpha <= 0: no diode current
 };
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

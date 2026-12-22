@@ -5,7 +5,7 @@
 #include <cstring>
 #include <string>
 
-namespace vcx3test {
+namespace vtx3test {
 
 namespace {
 constexpr double kPi = 3.14159265358979323846;
@@ -277,4 +277,4 @@ std::string sha256Interleaved(const std::vector<float>& L, const std::vector<flo
   return sha256Hex(bytes.data(), bytes.size());
 }
 
-}  // namespace vcx3test
+}  // namespace vtx3test

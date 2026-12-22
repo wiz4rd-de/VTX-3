@@ -1,4 +1,4 @@
-// The standalone's state-file logic (SPEC F-1, F-7, R-D2) with VCX3_STATE_DIR and a simulated clock: the
+// The standalone's state-file logic (SPEC F-1, F-7, R-D2) with VTX3_STATE_DIR and a simulated clock: the
 // standalone-specific parts of AC-F1.1 and AC-F7.1.
 #include <catch2/catch_test_macros.hpp>
 
@@ -8,26 +8,26 @@
 
 #include "StateFile.h"
 #include "plugin_support.h"
-#include "vcx3/text.h"
+#include "vtx3/text.h"
 
-using vcx3::Command;
-using vcx3::CommandType;
-using vcx3::Param;
-using vcx3::Source;
-using vcx3plug::Processor;
-using vcx3plug::SaveSchedule;
-using vcx3plug::StateFile;
-using vcx3plug::StateKeeper;
-using namespace vcx3plugtest;
+using vtx3::Command;
+using vtx3::CommandType;
+using vtx3::Param;
+using vtx3::Source;
+using vtx3plug::Processor;
+using vtx3plug::SaveSchedule;
+using vtx3plug::StateFile;
+using vtx3plug::StateKeeper;
+using namespace vtx3plugtest;
 namespace fs = std::filesystem;
 
 namespace {
 
 void setStateDirEnv(const fs::path& dir) {
 #if JUCE_WINDOWS
-  _putenv_s("VCX3_STATE_DIR", dir.u8string().c_str());
+  _putenv_s("VTX3_STATE_DIR", dir.u8string().c_str());
 #else
-  setenv("VCX3_STATE_DIR", dir.u8string().c_str(), 1);
+  setenv("VTX3_STATE_DIR", dir.u8string().c_str(), 1);
 #endif
 }
 
@@ -62,9 +62,9 @@ struct Rig {
     };
     h.status = [this](bool on, const std::string& t) {
       statuses.emplace_back(on, t);
-      proc.bridge().setStatus(vcx3::StatusKind::CouldNotSaveState, on, t);
+      proc.bridge().setStatus(vtx3::StatusKind::CouldNotSaveState, on, t);
     };
-    keeper = std::make_unique<StateKeeper>(StateFile(vcx3plug::stateDirectory()), std::move(h));
+    keeper = std::make_unique<StateKeeper>(StateFile(vtx3plug::stateDirectory()), std::move(h));
     proc.onStateChanged = [this] { keeper->changed(now); };
     proc.onPump = [this] { keeper->tick(now); };
     proc.onUiMessage = [this](const std::string& m) { ui.push_back(m); };
@@ -91,10 +91,10 @@ struct Rig {
 
 }  // namespace
 
-TEST_CASE("AC-F1.1 standalone: test builds read the state directory from VCX3_STATE_DIR", "[plugin][standalone]") {
+TEST_CASE("AC-F1.1 standalone: test builds read the state directory from VTX3_STATE_DIR", "[plugin][standalone]") {
   const fs::path dir = pathOf(freshTempDir("statedir"));
   setStateDirEnv(dir);
-  CHECK(vcx3plug::stateDirectory() == dir);
+  CHECK(vtx3plug::stateDirectory() == dir);
   StateFile f(dir);
   CHECK(f.statePath() == dir / "state.bin");
   CHECK(f.badPath() == dir / "state.bad");
@@ -126,12 +126,12 @@ TEST_CASE("AC-F1.1 standalone: a corrupt state.bin is renamed to state.bad and t
   const fs::path dir = pathOf(freshTempDir("corrupt"));
   setStateDirEnv(dir);
   writeAll(dir / "state.bad", "an older bad state");
-  writeAll(dir / "state.bin", "VCX3 this is not a valid state blob");
+  writeAll(dir / "state.bin", "VTX3 this is not a valid state blob");
   Rig rig;
   CHECK_FALSE(fs::exists(dir / "state.bin"));
   REQUIRE(fs::exists(dir / "state.bad"));
   const auto bad = readAll(dir / "state.bad");
-  CHECK(std::string(bad.begin(), bad.end()) == "VCX3 this is not a valid state blob");  // replaces the older one
+  CHECK(std::string(bad.begin(), bad.end()) == "VTX3 this is not a valid state blob");  // replaces the older one
   CHECK(rig.proc.getCurrentProgram() == 0);                   // first-run state: slot 1
   CHECK(rig.proc.coreValue(Param::KeyboardPlay) == 1);
   rig.proc.handleUiMessage(R"({"t":"hello","v":1})");
@@ -147,7 +147,7 @@ TEST_CASE("AC-F1.1 standalone: an unreadable state.bin is moved aside with the r
   CHECK_FALSE(fs::exists(dir / "state.bin"));
   CHECK(fs::exists(dir / "state.bad"));
   REQUIRE(rig.notices.size() == 1);
-  CHECK(rig.notices[0] == vcx3::text::noticeText(vcx3::NoticeKind::StateReset, 0));
+  CHECK(rig.notices[0] == vtx3::text::noticeText(vtx3::NoticeKind::StateReset, 0));
   CHECK(rig.notices[0] == "State was reset.");
 }
 
@@ -256,14 +256,14 @@ TEST_CASE("AC-F7.1 standalone: a state directory that cannot be created fails wi
           "[plugin][standalone]") {
   const fs::path base = pathOf(freshTempDir("nodir"));
   writeAll(base / "file", "x");
-  setStateDirEnv(base / "file" / "VCX3");
+  setStateDirEnv(base / "file" / "VTX-3");
   Rig rig;
   rig.proc.handleUiMessage(R"({"t":"set","field":"perc_vol","value":17})");
   rig.advance(1100);
   REQUIRE(rig.notices.size() == 1);
   CHECK(rig.notices[0].rfind("Could not save state: ", 0) == 0);
   CHECK(rig.keeper->failing());
-  CHECK(rig.proc.coreValue(Param::PV) == 17);  // VCX3 keeps running
+  CHECK(rig.proc.coreValue(Param::PV) == 17);  // VTX-3 keeps running
   rig.quit();                                  // the quit save fails too, without a second notice
   CHECK(rig.notices.size() == 1);
 }

@@ -11,11 +11,11 @@ describe('middle ellipsis (§5.4, §8)', () => {
   });
 
   it('shortens longer names in the middle to 40 characters', () => {
-    const s = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJ.vcx3bank';
+    const s = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJ.vtx3bank';
     const r = middleEllipsis(s);
     expect([...r]).toHaveLength(40);
     expect(r.startsWith('abcdefghijklmnopqrst')).toBe(true);
-    expect(r.endsWith('ABCDEFGHIJ.vcx3bank')).toBe(true);
+    expect(r.endsWith('ABCDEFGHIJ.vtx3bank')).toBe(true);
     expect(r).toContain('…');
   });
 

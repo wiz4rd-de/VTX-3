@@ -17,7 +17,7 @@ class FakeInput {
   constructor(id, name) {
     this.id = id;
     this.name = name;
-    this.manufacturer = 'VCX3 test';
+    this.manufacturer = 'VTX-3 test';
     this.version = '1';
     this.type = 'input';
     /** @type {'connected' | 'disconnected'} */
@@ -64,13 +64,13 @@ class FakeAccess {
 }
 
 /**
- * Installs the double on `navigator` and returns its controls (exposed as window.__vcx3Test.midi).
+ * Installs the double on `navigator` and returns its controls (exposed as window.__vtx3Test.midi).
  * @param {MidiDoubleConfig | undefined} config
  */
 export function installMidiDouble(config) {
   const mode = config?.mode ?? 'grant';
   const access = new FakeAccess();
-  for (const i of config?.inputs ?? [{ id: 'test-input-1', name: 'VCX3 Test Keyboard' }]) {
+  for (const i of config?.inputs ?? [{ id: 'test-input-1', name: 'VTX-3 Test Keyboard' }]) {
     access.inputs.set(i.id, new FakeInput(i.id, i.name));
   }
   let requests = 0;

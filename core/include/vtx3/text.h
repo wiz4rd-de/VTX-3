@@ -12,10 +12,10 @@
 #include <string>
 #include <string_view>
 
-#include "vcx3/event.h"
-#include "vcx3/params.h"
+#include "vtx3/event.h"
+#include "vtx3/params.h"
 
-namespace vcx3::text {
+namespace vtx3::text {
 
 // Every string produced by the `...To` display functions fits in this many bytes (including the NUL).
 constexpr std::size_t kMaxDisplayBytes = 64;
@@ -76,7 +76,7 @@ bool parseTyped(Param p, std::string_view typed, int& out);
 std::string noticeText(NoticeKind kind, int slot);       // "Stored to 3", "State was reset."
 std::string shortenFileName(std::string_view fileName);  // > 40 characters: first 20 + "…" + last 19
 std::string_view baseName(std::string_view path);        // the part after the last '/' or '\'
-std::string notVcx3File(std::string_view fileName);      // "Not a VCX3 file: <file name>"
+std::string notVtx3File(std::string_view fileName);      // "Not a VTX-3 file: <file name>"
 std::string couldNotRead(std::string_view fileName);     // "Could not read <file name>"
 std::string loadedFile(std::string_view fileName);       // "Loaded <file name>"
 std::string bankLoadedFrom(std::string_view fileName);   // "Bank loaded from <file name>"
@@ -84,4 +84,4 @@ std::string storedTo(int slot);                          // "Stored to <slot>"
 std::string couldNotWrite(std::string_view path);        // "Could not write <path>"
 std::string couldNotSaveState(std::string_view reason);  // "Could not save state: <reason>"
 
-}  // namespace vcx3::text
+}  // namespace vtx3::text

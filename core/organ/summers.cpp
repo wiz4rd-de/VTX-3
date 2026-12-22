@@ -4,7 +4,7 @@
 #include "organ/a_design.h"
 #include "organ/simd.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 void FootageSummers::prepare(int voiceRate) {
   voiceRate_ = voiceRate;
@@ -51,7 +51,7 @@ void highPassScalar(const double (&u)[kNumFootages][kVoiceChunk], const int* foo
   for (int k = 0; k < G; ++k) state[foot[k]] = s[k];
 }
 
-#if VCX3_VEC2
+#if VTX3_VEC2
 template <int P>
 void highPassPairs(const double (&u)[kNumFootages][kVoiceChunk], const int* foot, const double* g, const double* a,
                    double* state, double* const* out, int n, double dn) {
@@ -116,7 +116,7 @@ void FootageSummers::process(const BusBlock& filtered, FootageBlock& p, int n, c
     out[f] = p.p[f];
   }
   static constexpr int kFoot[kNumFootages] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
-#if VCX3_VEC2
+#if VTX3_VEC2
   highPassPairs<4>(u, kFoot, g, a, state_, out, n, dn);
   highPassScalar<1>(u, kFoot + 8, g, a, state_, out, n, dn);
 #else
@@ -124,4 +124,4 @@ void FootageSummers::process(const BusBlock& filtered, FootageBlock& p, int n, c
 #endif
 }
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

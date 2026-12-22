@@ -10,21 +10,21 @@
 # native binaries belong to the host) into a fresh container, runs `npm ci` there and then:
 #
 #   tests/e2e/linux-docker.sh                  the whole suite, Chromium and WebKit: `npm run test:e2e` (dev server),
-#                                              then VCX3_E2E_PREVIEW=1 (production bundle), then npm run check:dist
+#                                              then VTX3_E2E_PREVIEW=1 (production bundle), then npm run check:dist
 #   tests/e2e/linux-docker.sh --update-sc1     regenerates the Chromium-on-Linux AC-SC1 baselines that differ
 #                                              (`--update-snapshots`) and copies them into
 #                                              tests/e2e/__screenshots__/chromium-linux/
 #   tests/e2e/linux-docker.sh -- -g AC-F5.1    extra arguments after `--` go to every `playwright test` run
 #
-# Environment: VCX3_E2E_WORKERS (Playwright workers, default 4 as in playwright.config.ts), VCX3_DOCKER_OUT (where
-# the Playwright results are copied, default test-results/linux-docker/), VCX3_DOCKER_IMAGE (another image).
+# Environment: VTX3_E2E_WORKERS (Playwright workers, default 4 as in playwright.config.ts), VTX3_DOCKER_OUT (where
+# the Playwright results are copied, default test-results/linux-docker/), VTX3_DOCKER_IMAGE (another image).
 # Needs Docker (Docker Desktop on macOS) and network access for the image pull and `npm ci` only.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # mcr.microsoft.com/playwright:v1.65.0-noble, multi-platform index digest (DECISIONS.md, "Web build").
-IMAGE="${VCX3_DOCKER_IMAGE:-mcr.microsoft.com/playwright:v1.65.0-noble@sha256:6e3fb709361521eb27161606e6da6d2674e5e89fa16516cb37d6fdd91372273d}"
-OUT="${VCX3_DOCKER_OUT:-$ROOT/test-results/linux-docker}"
+IMAGE="${VTX3_DOCKER_IMAGE:-mcr.microsoft.com/playwright:v1.65.0-noble@sha256:6e3fb709361521eb27161606e6da6d2674e5e89fa16516cb37d6fdd91372273d}"
+OUT="${VTX3_DOCKER_OUT:-$ROOT/test-results/linux-docker}"
 SHOTS="tests/e2e/__screenshots__/chromium-linux"
 
 mode=suite
@@ -41,11 +41,11 @@ done
 
 command -v docker >/dev/null 2>&1 || { echo "linux-docker.sh: docker not found" >&2; exit 1; }
 docker info >/dev/null 2>&1 || { echo "linux-docker.sh: the Docker daemon is not running" >&2; exit 1; }
-for f in vcx3-core.js vcx3-core.wasm vcx3-web.js vcx3-web-engine.js; do
+for f in vtx3-core.js vtx3-core.wasm vtx3-web.js vtx3-web-engine.js; do
   [ -f "$ROOT/ui/public/$f" ] || { echo "linux-docker.sh: ui/public/$f is missing; run web/build.sh first" >&2; exit 1; }
 done
 
-stage="$(mktemp -d "${TMPDIR:-/tmp}/vcx3-linux-docker.XXXXXX")"
+stage="$(mktemp -d "${TMPDIR:-/tmp}/vtx3-linux-docker.XXXXXX")"
 cid=""
 cleanup() {
   [ -n "$cid" ] && docker rm -f "$cid" >/dev/null 2>&1
@@ -58,7 +58,7 @@ trap cleanup EXIT
   cd "$ROOT"
   {
     git ls-files -z --cached --others --exclude-standard
-    for f in ui/public/vcx3-*.js ui/public/vcx3-core.wasm; do printf '%s\0' "$f"; done
+    for f in ui/public/vtx3-*.js ui/public/vtx3-core.wasm; do printf '%s\0' "$f"; done
   } | while IFS= read -r -d '' f; do
     [ -f "$f" ] && printf '%s\0' "$f"
   done | tar -c --null --no-recursion -T - -f - | tar -x -C "$stage" -f -
@@ -68,7 +68,7 @@ inner='set -uo pipefail
 cd /work
 npm ci --no-audit --no-fund || exit 1
 pw="npx playwright test -c tests/e2e/playwright.config.ts"
-if [ "$VCX3_MODE" = update-sc1 ]; then
+if [ "$VTX3_MODE" = update-sc1 ]; then
   npm run build || exit 1
   $pw --project chromium -g AC-SC1 --update-snapshots --output test-results/update-sc1 "$@"
   exit $?
@@ -77,13 +77,13 @@ status=0
 echo "=== e2e against npm run web (dev server) ==="
 npm run test:e2e -- --output test-results/dev "$@" || status=1
 echo "=== e2e against the production bundle (npm run preview) ==="
-VCX3_E2E_PREVIEW=1 $pw --output test-results/preview "$@" || status=1
+VTX3_E2E_PREVIEW=1 $pw --output test-results/preview "$@" || status=1
 echo "=== AC-SC3: npm run check:dist ==="
 npm run check:dist || status=1
 exit $status'
 
-docker_env=(-e "VCX3_MODE=$mode" -e "CI=1")
-[ -n "${VCX3_E2E_WORKERS:-}" ] && docker_env+=(-e "VCX3_E2E_WORKERS=$VCX3_E2E_WORKERS")
+docker_env=(-e "VTX3_MODE=$mode" -e "CI=1")
+[ -n "${VTX3_E2E_WORKERS:-}" ] && docker_env+=(-e "VTX3_E2E_WORKERS=$VTX3_E2E_WORKERS")
 
 echo "linux-docker.sh: $IMAGE (linux/amd64), mode $mode"
 cid="$(docker create --platform linux/amd64 --init --ipc=host -w /work "${docker_env[@]}" "$IMAGE" \

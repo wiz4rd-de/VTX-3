@@ -5,7 +5,7 @@ import type { Build } from './model';
 import type { MidiInput, StatusKind } from './store.svelte';
 
 /** JUCE native-integration event ID, the same in both directions (payload: the JSON string). */
-export const JUCE_EVENT = 'vcx3';
+export const JUCE_EVENT = 'vtx3';
 
 // ---------------------------------------------------------------------------------------------------------------
 // UI → core (and, for midi_enable, the web page)

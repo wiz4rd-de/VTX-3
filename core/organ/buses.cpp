@@ -3,7 +3,7 @@
 
 #include <cstring>
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 namespace {
 HarpMap buildHarpMap() {
@@ -121,4 +121,4 @@ void HarpBuses::render(const ToneBlock& tones, BusBlock& out, int n) const {
   }
 }
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

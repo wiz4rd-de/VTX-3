@@ -1,7 +1,7 @@
 // The standalone app (SPEC §9.4 "Standalone window", F-1, F-7, §5.5, §5.6): a custom JUCE standalone
 // application (JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP) whose window shows only the editor. Audio and MIDI
 // devices are JUCE's AudioDeviceManager with JUCE's standard device selector; their settings live in the
-// standalone properties file. VCX3 saves its own state.bin (StateFile.h); JUCE's standalone state saving
+// standalone properties file. VTX-3 saves its own state.bin (StateFile.h); JUCE's standalone state saving
 // is not used.
 #include <juce_core/system/juce_TargetPlatform.h>
 
@@ -20,9 +20,9 @@ juce::JUCEApplicationBase* juce_CreateApplication();
 #include "Processor.h"
 #include "StateFile.h"
 #include "Zoom.h"
-#include "vcx3/text.h"
+#include "vtx3/text.h"
 
-namespace vcx3plug {
+namespace vtx3plug {
 
 namespace {
 
@@ -36,7 +36,7 @@ int64_t nowMs() { return static_cast<int64_t>(juce::Time::getMillisecondCounterH
 // 2800 x 960 for the content, §5.1), applied to the content area inside the native frame.
 class MainWindow final : public juce::DocumentWindow {
 public:
-  MainWindow() : DocumentWindow("VCX3", kBody, DocumentWindow::minimiseButton | DocumentWindow::closeButton) {
+  MainWindow() : DocumentWindow("VTX-3", kBody, DocumentWindow::minimiseButton | DocumentWindow::closeButton) {
     setUsingNativeTitleBar(true);
     constrainer_.window = this;
     setConstrainer(&constrainer_);
@@ -69,7 +69,7 @@ private:
 
 class App final : public juce::JUCEApplication, private juce::ChangeListener {
 public:
-  const juce::String getApplicationName() override { return "VCX3"; }
+  const juce::String getApplicationName() override { return "VTX-3"; }
   const juce::String getApplicationVersion() override { return JucePlugin_VersionString; }
   bool moreThanOneInstanceAllowed() override { return true; }  // §3: several processes, last writer wins
   void anotherInstanceStarted(const juce::String&) override {}
@@ -89,7 +89,7 @@ public:
     hooks.save = [&proc] { return proc.saveStateBytes(); };
     hooks.notice = [&proc](const std::string& t) { proc.bridge().notice(t); };
     hooks.status = [&proc](bool on, const std::string& t) {
-      proc.bridge().setStatus(vcx3::StatusKind::CouldNotSaveState, on, t);
+      proc.bridge().setStatus(vtx3::StatusKind::CouldNotSaveState, on, t);
     };
     keeper_ = std::make_unique<StateKeeper>(StateFile(dir), std::move(hooks));
     keeper_->startup();
@@ -115,10 +115,10 @@ public:
     window_->setVisible(true);
     editor_->grabKeyboardFocus();
 
-#if VCX3_STANDALONE_TEST_BUILD
-    // Test builds: VCX3_LAUNCH_CHECK_MS=N logs the window, UI and audio status after N ms, then quits
+#if VTX3_STANDALONE_TEST_BUILD
+    // Test builds: VTX3_LAUNCH_CHECK_MS=N logs the window, UI and audio status after N ms, then quits
     // cleanly (the launch check runs without any OS permission: no UI scripting, no screen capture).
-    const int checkMs = juce::SystemStats::getEnvironmentVariable("VCX3_LAUNCH_CHECK_MS", {}).getIntValue();
+    const int checkMs = juce::SystemStats::getEnvironmentVariable("VTX3_LAUNCH_CHECK_MS", {}).getIntValue();
     if (checkMs > 0) {
       launchCheckDir_ = dir;
       juce::Timer::callAfterDelay(checkMs, [this] { reportLaunchCheck(); });
@@ -149,7 +149,7 @@ public:
     processor_.reset();
     if (properties_ != nullptr) properties_->saveIfNeeded();
     properties_.reset();
-#if VCX3_STANDALONE_TEST_BUILD
+#if VTX3_STANDALONE_TEST_BUILD
     if (!launchCheckDir_.empty()) {
       std::error_code ec;
       const auto size = std::filesystem::file_size(launchCheckDir_ / "state.bin", ec);
@@ -163,7 +163,7 @@ public:
   void systemRequestedQuit() override { quit(); }
 
 private:
-#if VCX3_STANDALONE_TEST_BUILD
+#if VTX3_STANDALONE_TEST_BUILD
   void reportLaunchCheck() {
     const bool windowShown = window_ != nullptr && window_->isOnDesktop() && window_->isShowing();
     const auto* ed = dynamic_cast<const Editor*>(editor_.get());
@@ -178,7 +178,7 @@ private:
                 dev != nullptr ? dev->getActiveOutputChannels().countNumberOfSetBits() : 0,
                 static_cast<unsigned long long>(processor_->blocksProcessed()));
     std::printf("launch-check: current slot=%d keyboard play=%d quitting\n", processor_->getCurrentProgram() + 1,
-                processor_->coreValue(vcx3::Param::KeyboardPlay));
+                processor_->coreValue(vtx3::Param::KeyboardPlay));
     std::fflush(stdout);
     systemRequestedQuit();
   }
@@ -187,19 +187,19 @@ private:
 #endif
 
   // The JUCE standalone properties file (device settings, §4.4): the same file JUCE's own standalone app
-  // uses; test builds with VCX3_STATE_DIR keep it in that directory so tests never touch the user's.
+  // uses; test builds with VTX3_STATE_DIR keep it in that directory so tests never touch the user's.
   void openProperties(const std::filesystem::path& stateDir) {
     juce::PropertiesFile::Options o;
-    o.applicationName = "VCX3";
+    o.applicationName = "VTX-3";
     o.filenameSuffix = ".settings";
     o.osxLibrarySubFolder = "Application Support";
 #if JUCE_LINUX || JUCE_BSD
     o.folderName = "~/.config";
 #endif
     juce::File file = o.getDefaultFile();
-#if VCX3_STANDALONE_TEST_BUILD
-    if (juce::SystemStats::getEnvironmentVariable("VCX3_STATE_DIR", {}).isNotEmpty())
-      file = juce::File(juce::String::fromUTF8(stateDir.u8string().c_str())).getChildFile("VCX3.settings");
+#if VTX3_STANDALONE_TEST_BUILD
+    if (juce::SystemStats::getEnvironmentVariable("VTX3_STATE_DIR", {}).isNotEmpty())
+      file = juce::File(juce::String::fromUTF8(stateDir.u8string().c_str())).getChildFile("VTX-3.settings");
 #else
     juce::ignoreUnused(stateDir);
 #endif
@@ -236,7 +236,7 @@ private:
       if (deviceManager_.isMidiInputDeviceEnabled(d.identifier)) active.add(d.identifier);
     for (const auto& id : activeMidi_)
       if (!active.contains(id)) {
-        processor_->postCommand(vcx3::Command::simple(vcx3::CommandType::ReleaseMidiKeys));
+        processor_->postCommand(vtx3::Command::simple(vtx3::CommandType::ReleaseMidiKeys));
         break;
       }
     activeMidi_ = active;
@@ -245,7 +245,7 @@ private:
   void updateAudioStatus() {
     const juce::AudioIODevice* dev = deviceManager_.getCurrentAudioDevice();
     const bool ok = dev != nullptr && dev->getActiveOutputChannels().countNumberOfSetBits() > 0;
-    processor_->bridge().setStatus(vcx3::StatusKind::NoAudioOutput, !ok, kNoAudioOutput);
+    processor_->bridge().setStatus(vtx3::StatusKind::NoAudioOutput, !ok, kNoAudioOutput);
   }
 
   void changeListenerCallback(juce::ChangeBroadcaster*) override {
@@ -289,8 +289,8 @@ private:
 
 }  // namespace
 
-}  // namespace vcx3plug
+}  // namespace vtx3plug
 
-juce::JUCEApplicationBase* juce_CreateApplication() { return new vcx3plug::App(); }
+juce::JUCEApplicationBase* juce_CreateApplication() { return new vtx3plug::App(); }
 
 #endif  // JucePlugin_Build_Standalone

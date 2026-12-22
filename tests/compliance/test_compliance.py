@@ -5,7 +5,7 @@
     python3 tests/compliance/test_compliance.py -v AC_L1_1_Titles   # one criterion
 
 ctest runs each class as one test named with its AC ID (tests/CMakeLists.txt). The environment variable
-VCX3_BUILD_DIR (set by ctest when VCX3_BUILD_PLUGIN is ON) adds that build tree's plugin metadata to AC-L5.1.
+VTX3_BUILD_DIR (set by ctest when VTX3_BUILD_PLUGIN is ON) adds that build tree's plugin metadata to AC-L5.1.
 
 The planted titles are assembled from fragments, like tools/check_licences.py, so this file passes the check
 it tests. Python 3.10+, standard library only; needs git.
@@ -57,7 +57,7 @@ def make_copy(extra: tuple[str, ...] = ()) -> Path:
     """A temporary copy of the repository: every tracked file (working-tree content), `git init` + `git add`.
 
     `extra` names untracked paths to copy as well (e.g. a submodule file), left untracked."""
-    dest = Path(tempfile.mkdtemp(prefix="vcx3-compliance-"))
+    dest = Path(tempfile.mkdtemp(prefix="vtx3-compliance-"))
     for rel in tracked_files() + list(extra):
         src = ROOT / rel
         if src.is_file():
@@ -184,7 +184,7 @@ class AC_L5_1_Branding(unittest.TestCase):
 
     def test_sources_and_built_metadata(self) -> None:
         args = []
-        build = os.environ.get("VCX3_BUILD_DIR")
+        build = os.environ.get("VTX3_BUILD_DIR")
         if build:
             args = ["--build-dir", build]
         r = run("check_branding.py", *args)

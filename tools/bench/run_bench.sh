@@ -22,9 +22,9 @@ configure() {   # configure <build dir> <cmake args...>: Ninja on a fresh build 
   local dir="$1"
   shift
   if [ -f "$dir/CMakeCache.txt" ]; then
-    "$@" -B "$dir" -DCMAKE_BUILD_TYPE=Release -DVCX3_BUILD_BENCH=ON >/dev/null
+    "$@" -B "$dir" -DCMAKE_BUILD_TYPE=Release -DVTX3_BUILD_BENCH=ON >/dev/null
   else
-    "$@" -B "$dir" -G Ninja -DCMAKE_BUILD_TYPE=Release -DVCX3_BUILD_BENCH=ON >/dev/null
+    "$@" -B "$dir" -G Ninja -DCMAKE_BUILD_TYPE=Release -DVTX3_BUILD_BENCH=ON >/dev/null
   fi
 }
 
@@ -32,9 +32,9 @@ status=0
 
 if [ "$WHAT" = "all" ] || [ "$WHAT" = "native" ]; then
   configure "$NATIVE_BUILD" cmake -S "$ROOT"
-  cmake --build "$NATIVE_BUILD" --target vcx3_bench -j "$CPUS" >/dev/null
+  cmake --build "$NATIVE_BUILD" --target vtx3_bench -j "$CPUS" >/dev/null
   echo "== native =="
-  "$NATIVE_BUILD/tools/bench/vcx3_bench" || status=1
+  "$NATIVE_BUILD/tools/bench/vtx3_bench" || status=1
 fi
 
 if [ "$WHAT" = "all" ] || [ "$WHAT" = "wasm" ]; then
@@ -48,12 +48,12 @@ if [ "$WHAT" = "all" ] || [ "$WHAT" = "wasm" ]; then
     fi
   fi
   NODE="${NODE:-${EMSDK_NODE:-node}}"
-  configure "$WASM_BUILD" emcmake cmake -S "$ROOT" -DVCX3_BUILD_TESTS=OFF -DCMAKE_CXX_FLAGS=-msimd128
-  cmake --build "$WASM_BUILD" --target vcx3_bench -j "$CPUS" >/dev/null
+  configure "$WASM_BUILD" emcmake cmake -S "$ROOT" -DVTX3_BUILD_TESTS=OFF -DCMAKE_CXX_FLAGS=-msimd128
+  cmake --build "$WASM_BUILD" --target vtx3_bench -j "$CPUS" >/dev/null
   # The emitted runner is CommonJS; the repository's package.json declares "type": "module".
   printf '{"type":"commonjs"}\n' >"$WASM_BUILD/package.json"
   echo "== wasm ($("$NODE" --version)) =="
-  "$NODE" "$WASM_BUILD/tools/bench/vcx3_bench.js" || status=1
+  "$NODE" "$WASM_BUILD/tools/bench/vtx3_bench.js" || status=1
 fi
 
 exit "$status"

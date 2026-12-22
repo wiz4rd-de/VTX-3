@@ -8,8 +8,8 @@
 #include "Zoom.h"
 #include "plugin_support.h"
 
-using namespace vcx3plug;
-using vcx3plugtest::pumpIdle;
+using namespace vtx3plug;
+using vtx3plugtest::pumpIdle;
 
 TEST_CASE("Zoom (SPEC 4.4): percentage x 1400 x 480, fixed limits, Fit on first open", "[plugin][zoom]") {
   CHECK(zoom::sizeFor(1000).w == 1400);
@@ -43,7 +43,7 @@ TEST_CASE("AC-SC3 the embedded UI bundle is served by the resource provider", "[
   REQUIRE(index.has_value());
   CHECK(index->mimeType == "text/html");
   const std::string html(reinterpret_cast<const char*>(index->data.data()), index->data.size());
-  CHECK(html.find("<title>VCX3</title>") != std::string::npos);
+  CHECK(html.find("<title>VTX-3</title>") != std::string::npos);
   // Every asset the page references is in the bundle, with a usable MIME type.
   for (const char* needle : {"src=\"./", "href=\"./"}) {
     for (std::size_t pos = html.find(needle); pos != std::string::npos; pos = html.find(needle, pos + 1)) {
@@ -58,8 +58,8 @@ TEST_CASE("AC-SC3 the embedded UI bundle is served by the resource provider", "[
   CHECK(ui::resource("/index.html?x=1").has_value());
   CHECK_FALSE(ui::resource("/does-not-exist.js").has_value());
   // The web build's files (web/build.sh -> ui/public -> ui/dist) are never embedded (plugin/CMakeLists.txt).
-  for (const char* webOnly : {"/vcx3-core.js", "/vcx3-core.wasm", "/vcx3-core.wasm.map", "/vcx3-web.js",
-                              "/vcx3-web-engine.js", "/vcx3-web-midi.js", "/vcx3-web-store.js"}) {
+  for (const char* webOnly : {"/vtx3-core.js", "/vtx3-core.wasm", "/vtx3-core.wasm.map", "/vtx3-web.js",
+                              "/vtx3-web-engine.js", "/vtx3-web-midi.js", "/vtx3-web-store.js"}) {
     INFO(webOnly);
     CHECK_FALSE(ui::resource(webOnly).has_value());
   }
@@ -92,7 +92,7 @@ TEST_CASE("R-K2 closing the editor releases computer-keyboard notes and leaves t
     CHECK(std::abs(editor->getWidth() * 480 - editor->getHeight() * 1400) <= 1400);
   }  // closed
 #else
-  p.postCommand(vcx3::Command::simple(vcx3::CommandType::ReleaseKeyboardKeys));  // what closing posts
+  p.postCommand(vtx3::Command::simple(vtx3::CommandType::ReleaseKeyboardKeys));  // what closing posts
 #endif
   p.pump();
   for (int i = 0; i < 20; ++i) {
@@ -116,14 +116,14 @@ TEST_CASE("R-K2 closing the editor releases computer-keyboard notes and leaves t
 TEST_CASE("Zoom (SPEC 4.4): the editor applies a selected percentage, a manual resize selects Fit, reopen at last scale",
           "[plugin][zoom]") {
   Processor p(Processor::Kind::Plugin);
-  REQUIRE(p.coreValue(vcx3::Param::WindowScale) == 0);
+  REQUIRE(p.coreValue(vtx3::Param::WindowScale) == 0);
   {
     std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditorAndMakeActive());
     editor->addToDesktop(0);
     editor->setVisible(true);
     pumpIdle(p);
     // First open with Fit: a 10 % step that fits the screen, recorded as the window scale.
-    const int first = p.coreValue(vcx3::Param::WindowScale);
+    const int first = p.coreValue(vtx3::Param::WindowScale);
     CHECK(first >= 500);
     CHECK(first % 100 == 0);
     CHECK(editor->getWidth() == zoom::sizeFor(first).w);
@@ -133,20 +133,20 @@ TEST_CASE("Zoom (SPEC 4.4): the editor applies a selected percentage, a manual r
     pumpIdle(p);
     CHECK(editor->getWidth() == 1680);
     CHECK(editor->getHeight() == 576);
-    CHECK(p.coreValue(vcx3::Param::Zoom) == 120);
-    CHECK(p.coreValue(vcx3::Param::WindowScale) == 1200);
+    CHECK(p.coreValue(vtx3::Param::Zoom) == 120);
+    CHECK(p.coreValue(vtx3::Param::WindowScale) == 1200);
 
     // Resizing by hand sets the scale directly and selects Fit.
     editor->setSize(2100, 720);
     pumpIdle(p);
-    CHECK(p.coreValue(vcx3::Param::WindowScale) == 1500);
-    CHECK(p.coreValue(vcx3::Param::Zoom) == vcx3::kZoomFit);
+    CHECK(p.coreValue(vtx3::Param::WindowScale) == 1500);
+    CHECK(p.coreValue(vtx3::Param::Zoom) == vtx3::kZoomFit);
 
     // Teardown sizes are not a choice of scale.
     editor->setVisible(false);
     editor->setSize(10, 10);
     pumpIdle(p);
-    CHECK(p.coreValue(vcx3::Param::WindowScale) == 1500);
+    CHECK(p.coreValue(vtx3::Param::WindowScale) == 1500);
   }
   // The window reopens at its last scale (saved in state).
   juce::MemoryBlock state;

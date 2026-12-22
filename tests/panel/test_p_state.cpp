@@ -6,10 +6,10 @@
 #include <string>
 
 #include "test_p_common.h"
-#include "vcx3/text.h"
+#include "vtx3/text.h"
 
-using namespace vcx3;
-using namespace vcx3ptest;
+using namespace vtx3;
+using namespace vtx3ptest;
 
 namespace {
 
@@ -102,7 +102,7 @@ TEST_CASE("AC-D1.2 corrupt blobs reset with the notice; newer versions load thei
   auto a = everythingChanged();
   const std::vector<uint8_t> good = blobOf(*a);
   REQUIRE(good.size() == kV1Size);
-  REQUIRE(std::memcmp(good.data(), "VCX3", 4) == 0);
+  REQUIRE(std::memcmp(good.data(), "VTX3", 4) == 0);
 
   std::vector<std::vector<uint8_t>> corrupt;
   std::vector<uint8_t> x = good;

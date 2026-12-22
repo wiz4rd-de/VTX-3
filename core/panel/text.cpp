@@ -1,5 +1,5 @@
-// Core-side text (R-P3, §4.3, §4.4, §5.3, §5.4, R-U1, §5.5). See vcx3/text.h.
-#include "vcx3/text.h"
+// Core-side text (R-P3, §4.3, §4.4, §5.3, §5.4, R-U1, §5.5). See vtx3/text.h.
+#include "vtx3/text.h"
 
 #include <cstdint>
 #include <cstring>
@@ -7,7 +7,7 @@
 #include "organ/dmath.h"
 #include "panel/utf8.h"
 
-namespace vcx3::text {
+namespace vtx3::text {
 
 namespace {
 
@@ -537,7 +537,7 @@ std::string shortenFileName(std::string_view name) {
   return s;
 }
 
-std::string notVcx3File(std::string_view fileName) { return withFile("Not a VCX3 file: ", fileName); }
+std::string notVtx3File(std::string_view fileName) { return withFile("Not a VTX-3 file: ", fileName); }
 std::string couldNotRead(std::string_view fileName) { return withFile("Could not read ", fileName); }
 std::string loadedFile(std::string_view fileName) { return withFile("Loaded ", fileName); }
 std::string bankLoadedFrom(std::string_view fileName) { return withFile("Bank loaded from ", fileName); }
@@ -545,4 +545,4 @@ std::string storedTo(int slot) { return noticeText(NoticeKind::StoredTo, slot); 
 std::string couldNotWrite(std::string_view path) { return "Could not write " + std::string(path); }
 std::string couldNotSaveState(std::string_view reason) { return "Could not save state: " + std::string(reason); }
 
-}  // namespace vcx3::text
+}  // namespace vtx3::text

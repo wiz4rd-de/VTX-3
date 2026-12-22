@@ -21,10 +21,10 @@
 #include <string>
 #include <string_view>
 
-#include "vcx3/event.h"
-#include "vcx3/instrument.h"
+#include "vtx3/event.h"
+#include "vtx3/instrument.h"
 
-namespace vcx3 {
+namespace vtx3 {
 
 enum class Platform { Standalone, Plugin, Web };
 
@@ -41,7 +41,7 @@ public:
   // Bridge::notice(text::couldNotWrite(path)); Cancel: nothing). Never called on the web, where the bridge
   // itself sends {"t":"download",...} to the UI.
   virtual void saveFile(const std::string& proposedName, const std::string& content) = 0;
-  // Desktop only: show the OS open dialog for .vcx3 / .vcx3bank, then call Bridge::importFile (Cancel:
+  // Desktop only: show the OS open dialog for .vtx3 / .vtx3bank, then call Bridge::importFile (Cancel:
   // nothing; an unreadable file: Bridge::fileReadError). The web UI uses its own file picker.
   virtual void openFileDialog() {}
   // Standalone only: open JUCE's audio/MIDI device selector window.
@@ -85,4 +85,4 @@ private:
   std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace vcx3
+}  // namespace vtx3

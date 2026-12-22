@@ -4,7 +4,7 @@
 #include <cstring>
 #include <initializer_list>
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 using test::Point;
 
@@ -93,7 +93,7 @@ void Organ::renderChunk(float* L, float* R, int h, const FrameCtx& ctx) {
 
   tonegen_.render(tones, nv);
   if (probe_)
-    for (int t = 0; t < kNumTones; ++t) VCX3_SIGNAL(probe_, Point::Tone, t, tones.t[t], nv);
+    for (int t = 0; t < kNumTones; ++t) VTX3_SIGNAL(probe_, Point::Tone, t, tones.t[t], nv);
 
   for (int m = 0; m < kNumManuals; ++m) {
     BusBlock& bus = *bus_[m];
@@ -106,57 +106,57 @@ void Organ::renderChunk(float* L, float* R, int h, const FrameCtx& ctx) {
         for (int b = 0; b < kNumBuses; ++b) std::memset(bus.b[b], 0, sizeof(double) * static_cast<std::size_t>(nv));
         for (int f = 0; f < kNumFootages; ++f) std::memset(pout.p[f], 0, sizeof(double) * static_cast<std::size_t>(nv));
         for (int b = 0; b < kNumBuses; ++b) {
-          VCX3_SIGNAL(probe_, Point::Bus, kNumBuses + b, bus.b[b], nv);
-          VCX3_SIGNAL(probe_, Point::FilterOut, kNumBuses + b, bus.b[b], nv);
+          VTX3_SIGNAL(probe_, Point::Bus, kNumBuses + b, bus.b[b], nv);
+          VTX3_SIGNAL(probe_, Point::FilterOut, kNumBuses + b, bus.b[b], nv);
         }
-        for (int f = 0; f < kNumFootages; ++f) VCX3_SIGNAL(probe_, Point::POut, kNumFootages + f, pout.p[f], nv);
-        VCX3_SIGNAL(probe_, Point::ManualOut, 1, ln.m[1], nv);
+        for (int f = 0; f < kNumFootages; ++f) VTX3_SIGNAL(probe_, Point::POut, kNumFootages + f, pout.p[f], nv);
+        VTX3_SIGNAL(probe_, Point::ManualOut, 1, ln.m[1], nv);
       }
       continue;
     }
     buses_[m].render(tones, bus, nv);
     if (probe_)
-      for (int b = 0; b < kNumBuses; ++b) VCX3_SIGNAL(probe_, Point::Bus, m * kNumBuses + b, bus.b[b], nv);
+      for (int b = 0; b < kNumBuses; ++b) VTX3_SIGNAL(probe_, Point::Bus, m * kNumBuses + b, bus.b[b], nv);
     filters_[m].process(bus, fout, nv, ctx);
     if (probe_)
-      for (int b = 0; b < kNumBuses; ++b) VCX3_SIGNAL(probe_, Point::FilterOut, m * kNumBuses + b, fout.b[b], nv);
+      for (int b = 0; b < kNumBuses; ++b) VTX3_SIGNAL(probe_, Point::FilterOut, m * kNumBuses + b, fout.b[b], nv);
     summers_[m].process(fout, pout, nv, ctx);
     if (probe_)
-      for (int f = 0; f < kNumFootages; ++f) VCX3_SIGNAL(probe_, Point::POut, m * kNumFootages + f, pout.p[f], nv);
+      for (int f = 0; f < kNumFootages; ++f) VTX3_SIGNAL(probe_, Point::POut, m * kNumFootages + f, pout.p[f], nv);
     mixers_[m].process(pout, ln.m[m], nv, ctx);
-    VCX3_SIGNAL(probe_, Point::ManualOut, m, ln.m[m], nv);
+    VTX3_SIGNAL(probe_, Point::ManualOut, m, ln.m[m], nv);
   }
 
   // R-E8 percussion from the upper 4' (footage 3) and 2 2/3' (footage 4) (P) outputs.
   perc_.process(pout_[0]->p[3], pout_[0]->p[4], ln.perc, nv, ctx);
-  VCX3_SIGNAL(probe_, Point::Perc, 0, ln.perc, nv);
+  VTX3_SIGNAL(probe_, Point::Perc, 0, ln.perc, nv);
   click_.process(ln.click, nv, ctx);
-  VCX3_SIGNAL(probe_, Point::Click, 0, ln.click, nv);
+  VTX3_SIGNAL(probe_, Point::Click, 0, ln.click, nv);
 
   // R-E7 mixer output, summed in the order of the spec.
   for (int i = 0; i < nv; ++i) ln.x[i] = ((ln.m[0][i] + ln.m[1][i]) + ln.perc[i]) + ln.click[i];
-  VCX3_SIGNAL(probe_, Point::MixerX, 0, ln.x, nv);
+  VTX3_SIGNAL(probe_, Point::MixerX, 0, ln.x, nv);
 
   overdrive_.process(ln.x, ln.y, nv, ctx);
-  VCX3_SIGNAL(probe_, Point::OverdriveOut, 0, ln.y, nv);
+  VTX3_SIGNAL(probe_, Point::OverdriveOut, 0, ln.y, nv);
   tone_.process(ln.y, ln.t, nv, ctx);
-  VCX3_SIGNAL(probe_, Point::ToneOut, 0, ln.t, nv);
+  VTX3_SIGNAL(probe_, Point::ToneOut, 0, ln.t, nv);
 
   decim_.process(ln.t, ln.rin, h, ctx);
-  VCX3_SIGNAL(probe_, Point::RotaryIn, 0, ln.rin, h);
+  VTX3_SIGNAL(probe_, Point::RotaryIn, 0, ln.rin, h);
 
   const RotaryIo io{{ln.out[0], ln.out[1]}, {ln.wetLow[0], ln.wetLow[1]}, {ln.wetHigh[0], ln.wetHigh[1]}};
   rotary_.process(ln.rin, io, h, ctx);
   for (int c = 0; c < 2; ++c) {
-    VCX3_SIGNAL(probe_, Point::WetLow, c, ln.wetLow[c], h);
-    VCX3_SIGNAL(probe_, Point::WetHigh, c, ln.wetHigh[c], h);
-    VCX3_SIGNAL(probe_, Point::RotaryOut, c, ln.out[c], h);
+    VTX3_SIGNAL(probe_, Point::WetLow, c, ln.wetLow[c], h);
+    VTX3_SIGNAL(probe_, Point::WetHigh, c, ln.wetHigh[c], h);
+    VTX3_SIGNAL(probe_, Point::RotaryOut, c, ln.out[c], h);
   }
 
   const double* const outs[2] = {ln.out[0], ln.out[1]};
   double* const nodes[2] = {ln.node[0], ln.node[1]};
   output_.process(outs, nodes, L, R, h, ctx);
-  for (int c = 0; c < 2; ++c) VCX3_SIGNAL(probe_, Point::OutputNode, c, ln.node[c], h);
+  for (int c = 0; c < 2; ++c) VTX3_SIGNAL(probe_, Point::OutputNode, c, ln.node[c], h);
 }
 
 void Organ::attachProbe(Probe* p) {
@@ -195,13 +195,13 @@ double Organ::readState(test::Point p, int idx) const {
     case Point::BbdDelay: return rotary_.delay(idx / 2, idx % 2);
     default: break;
   }
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
   if (probe_) return probe_->last(p, idx);
 #endif
   return 0.0;
 }
 
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
 void Organ::forEachState(StateVisitor& v) const {
   tonegen_.forEachState(v);
   for (int m = 0; m < kNumManuals; ++m) {
@@ -234,4 +234,4 @@ void Organ::forEachState(StateVisitor& v) const {
 }
 #endif
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

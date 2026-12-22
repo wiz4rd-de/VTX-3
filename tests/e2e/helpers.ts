@@ -22,8 +22,8 @@ interface TestHooks {
 
 declare global {
   interface Window {
-    __vcx3Test: TestHooks;
-    __vcx3TestConfig?: { midi?: MidiDoubleConfig };
+    __vtx3Test: TestHooks;
+    __vtx3TestConfig?: { midi?: MidiDoubleConfig };
   }
 }
 
@@ -42,7 +42,7 @@ export interface PageOptions {
 /** Installs the per-test configuration; it applies to every load of the page, reloads included. */
 export async function prepare(page: Page, o: PageOptions = {}): Promise<void> {
   await page.addInitScript((opts: PageOptions) => {
-    window.__vcx3TestConfig = { midi: opts.midi };
+    window.__vtx3TestConfig = { midi: opts.midi };
     if (opts.noIndexedDb) Object.defineProperty(window, 'indexedDB', { configurable: true, get: () => undefined });
     if (opts.failWrites) {
       IDBObjectStore.prototype.put = function () {
@@ -90,11 +90,11 @@ export async function reload(page: Page): Promise<void> {
 }
 
 export async function audioRunning(page: Page): Promise<void> {
-  await expect.poll(() => page.evaluate(() => window.__vcx3Test.audio.contextState()), { timeout: 10_000 }).toBe('running');
-  await expect.poll(() => page.evaluate(() => window.__vcx3Test.audio.tapped()), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__vtx3Test.audio.contextState()), { timeout: 10_000 }).toBe('running');
+  await expect.poll(() => page.evaluate(() => window.__vtx3Test.audio.tapped()), { timeout: 10_000 }).toBe(true);
 }
 
-export const rmsDb = (page: Page): Promise<number> => page.evaluate(() => window.__vcx3Test.audio.rmsDb());
+export const rmsDb = (page: Page): Promise<number> => page.evaluate(() => window.__vtx3Test.audio.rmsDb());
 
 /** Output level above −60 dBFS (AC-B2's threshold). */
 export async function expectSound(page: Page): Promise<void> {
@@ -107,7 +107,7 @@ export async function expectSilence(page: Page): Promise<void> {
 }
 
 export async function midiIn(page: Page, bytes: number[], id = TEST_INPUT): Promise<void> {
-  await page.evaluate(([b, i]) => window.__vcx3Test.midi.inject(i as string, b as number[]), [bytes, id] as const);
+  await page.evaluate(([b, i]) => window.__vtx3Test.midi.inject(i as string, b as number[]), [bytes, id] as const);
 }
 
 // --- Panel ---------------------------------------------------------------------------------------------------------
@@ -201,7 +201,7 @@ export async function storedState(page: Page): Promise<number[] | null> {
   return page.evaluate(
     () =>
       new Promise<number[] | null>((resolve, reject) => {
-        const req = indexedDB.open('vcx3');
+        const req = indexedDB.open('vtx3');
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
           const db = req.result;
@@ -223,7 +223,7 @@ export async function storedDevices(page: Page): Promise<unknown> {
   return page.evaluate(
     () =>
       new Promise<unknown>((resolve, reject) => {
-        const req = indexedDB.open('vcx3');
+        const req = indexedDB.open('vtx3');
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
           const db = req.result;
@@ -388,7 +388,7 @@ function regLines(r: Reg, withVersion: boolean): string[] {
   const arr = (a: number[]) => `[${a.join(', ')}]`;
   return [
     '{',
-    ...(withVersion ? ['  "vcx3": 1,'] : []),
+    ...(withVersion ? ['  "vtx3": 1,'] : []),
     `  "name": "${esc(r.name)}",`,
     `  "upper": ${arr(r.upper)},`,
     `  "upper_sel": ${r.upper_sel},`,
@@ -408,15 +408,15 @@ function regLines(r: Reg, withVersion: boolean): string[] {
   ];
 }
 
-/** §4.5 canonical `.vcx3` text. */
+/** §4.5 canonical `.vtx3` text. */
 export function canonicalRegistration(r: Reg): string {
   return `${regLines(r, true).join('\n')}\n`;
 }
 
-/** §4.5 canonical `.vcx3bank` text. */
+/** §4.5 canonical `.vtx3bank` text. */
 export function canonicalBank(regs: Reg[]): string {
   const body = regs.map((r) => regLines(r, false).map((l) => `    ${l}`).join('\n')).join(',\n');
-  return `{\n  "vcx3": 1,\n  "registrations": [\n${body}\n  ]\n}\n`;
+  return `{\n  "vtx3": 1,\n  "registrations": [\n${body}\n  ]\n}\n`;
 }
 
 export async function readDownload(download: import('@playwright/test').Download): Promise<string> {

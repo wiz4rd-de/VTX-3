@@ -21,7 +21,7 @@ test('AC-S3.3 mocked MIDI CC18 = 127 shows the upper 8′ drawbar at 8 within 10
           }
         });
         obs.observe(el, { attributes: true, attributeFilter: ['aria-valuenow'] });
-        window.__vcx3Test.midi.inject('test-input-1', [0xb0, 18, 127]);
+        window.__vtx3Test.midi.inject('test-input-1', [0xb0, 18, 127]);
         setTimeout(() => reject(new Error('the drawbar did not reach 8 within 1 s')), 1000);
       }),
   );
@@ -60,12 +60,12 @@ test('§5.5 web MIDI inputs: enabled when first seen, unchecking persists, unplu
   await h.expectSound(page);
 
   // Unplugging in-b removes it from the list and releases its held note (R-M1).
-  await page.evaluate(() => window.__vcx3Test.midi.disconnect('in-b'));
+  await page.evaluate(() => window.__vtx3Test.midi.disconnect('in-b'));
   await h.expectSilence(page);
   await h.openSettings(page);
   await expect(b).toHaveCount(0);
   // A new input is enabled.
-  await page.evaluate(() => window.__vcx3Test.midi.connect('in-c', 'Pads C'));
+  await page.evaluate(() => window.__vtx3Test.midi.connect('in-c', 'Pads C'));
   await expect(page.getByTestId('settings-midi-input-in-c')).toBeChecked();
   await h.closeOverlay(page);
 
@@ -82,7 +82,7 @@ test('R-M1 web: an unplugged MIDI input releases the MIDI-held keys; computer-ke
   await page.keyboard.down('KeyA'); // C4 from the computer keyboard
   await h.midiIn(page, [0x90, 72, 100]); // C5 from MIDI, never released by a note-off
   await h.expectSound(page);
-  await page.evaluate(() => window.__vcx3Test.midi.disconnect('test-input-1'));
+  await page.evaluate(() => window.__vtx3Test.midi.disconnect('test-input-1'));
   await page.waitForTimeout(300);
   await h.expectSound(page); // the computer-keyboard key still sounds
   await page.keyboard.up('KeyA');

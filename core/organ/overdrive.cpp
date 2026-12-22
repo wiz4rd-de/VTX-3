@@ -6,7 +6,7 @@
 #include "organ/rail.h"
 #include "organ/simd.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 namespace {
 
@@ -82,7 +82,7 @@ double shape(double x, double a, double rho, double c, bool linear) {
 // branch-free inline kernel on [0, 40] (the domain of u in practice), dmath::expm1 itself outside it.
 constexpr int kLanes = 8;
 
-#if VCX3_VEC2
+#if VTX3_VEC2
 using simd::f64x2;
 typedef uint64_t u64x2 __attribute__((vector_size(16)));
 typedef int64_t i64x2 __attribute__((vector_size(16)));
@@ -267,7 +267,7 @@ void Overdrive::process(const double* x, double* y, int n, const FrameCtx&) {
       s[l] = a[l] = rho[l] = c[l] = 0.0;
       if (l >= m) continue;
       const double rp = rp_.next();
-      VCX3_TRACE(probe_, test::Point::OverdriveRp, 0, rp);
+      VTX3_TRACE(probe_, test::Point::OverdriveRp, 0, rp);
       if (rp != curRp_) setPot(rp);
       a[l] = a_;
       rho[l] = rho_;
@@ -293,4 +293,4 @@ void Overdrive::process(const double* x, double* y, int n, const FrameCtx&) {
 
 double Overdrive::potResistance() const { return rp_.value(); }
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

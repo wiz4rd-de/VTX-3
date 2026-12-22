@@ -224,7 +224,7 @@ export class FakeCore {
       return { reg, name: normaliseName(o.name) };
     };
     const obj = doc !== null && typeof doc === 'object' && !Array.isArray(doc) ? (doc as Record<string, unknown>) : null;
-    if (obj && obj.vcx3 === 1 && lower.endsWith('.vcx3')) {
+    if (obj && obj.vtx3 === 1 && lower.endsWith('.vtx3')) {
       const r = regOf(obj);
       if (r) {
         for (const k of REG_KEYS) this.setValue(k, r.reg[k], false);
@@ -235,7 +235,7 @@ export class FakeCore {
         return;
       }
     }
-    if (obj && obj.vcx3 === 1 && lower.endsWith('.vcx3bank') && Array.isArray(obj.registrations) && obj.registrations.length === 64) {
+    if (obj && obj.vtx3 === 1 && lower.endsWith('.vtx3bank') && Array.isArray(obj.registrations) && obj.registrations.length === 64) {
       const regs = obj.registrations.map((x) => (x && typeof x === 'object' ? regOf(x as Record<string, unknown>) : null));
       if (regs.every((r) => r !== null)) {
         (regs as Slot[]).forEach((s, i) => this.writeSlot(i + 1, s));
@@ -243,7 +243,7 @@ export class FakeCore {
         return;
       }
     }
-    this.notice(`Not a VCX3 file: ${short}`);
+    this.notice(`Not a VTX-3 file: ${short}`);
   }
 
   private registrationJson(s: Slot): Record<string, unknown> {
@@ -327,10 +327,10 @@ export class FakeCore {
         break;
       case 'export':
         if (msg.what === 'bank') {
-          this.exportFile('VCX3 bank.vcx3bank', { vcx3: 1, registrations: this.bank.map((s) => this.registrationJson(s)) });
+          this.exportFile('VTX-3 bank.vtx3bank', { vtx3: 1, registrations: this.bank.map((s) => this.registrationJson(s)) });
         } else {
-          this.exportFile(`${this.name.replace(/[^A-Za-z0-9 _-]/g, '_') || 'registration'}.vcx3`, {
-            vcx3: 1,
+          this.exportFile(`${this.name.replace(/[^A-Za-z0-9 _-]/g, '_') || 'registration'}.vtx3`, {
+            vtx3: 1,
             ...this.registrationJson({ reg: Object.fromEntries(REG_KEYS.map((k) => [k, this.values[k]])), name: this.name }),
           });
         }

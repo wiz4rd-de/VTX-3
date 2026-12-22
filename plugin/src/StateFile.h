@@ -1,5 +1,5 @@
 // Standalone state persistence (SPEC F-1, F-7, R-D2): `state.bin` in the per-OS directory (test builds:
-// VCX3_STATE_DIR), `state.bad` for a state that failed to load, saving 1 s after the last change, at least
+// VTX3_STATE_DIR), `state.bad` for a state that failed to load, saving 1 s after the last change, at least
 // every 5 s during continuous changes and on quit, through a temporary file renamed over `state.bin`.
 // Independent of the GUI so that tests drive it with a simulated clock.
 #pragma once
@@ -10,10 +10,10 @@
 #include <string>
 #include <vector>
 
-namespace vcx3plug {
+namespace vtx3plug {
 
-// R-D2: ~/Library/Application Support/VCX3 (macOS), %APPDATA%\VCX3 (Windows), ~/.config/VCX3 (Linux); test
-// builds (VCX3_STANDALONE_TEST_BUILD) use $VCX3_STATE_DIR when it is set.
+// R-D2: ~/Library/Application Support/VTX-3 (macOS), %APPDATA%\VTX-3 (Windows), ~/.config/VTX-3 (Linux); test
+// builds (VTX3_STANDALONE_TEST_BUILD) use $VTX3_STATE_DIR when it is set.
 std::filesystem::path stateDirectory();
 
 class StateFile {
@@ -98,4 +98,4 @@ private:
   std::string failText_;
 };
 
-}  // namespace vcx3plug
+}  // namespace vtx3plug

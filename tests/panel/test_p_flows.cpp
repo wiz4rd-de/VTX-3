@@ -6,13 +6,13 @@
 #include <cstring>
 
 #include "test_p_common.h"
-#include "vcx3/test_access.h"
-#include "vcx3/text.h"
+#include "vtx3/test_access.h"
+#include "vtx3/text.h"
 
-using namespace vcx3;
-using namespace vcx3ptest;
-using vcx3test::controlChange;
-using vcx3test::noteOn;
+using namespace vtx3;
+using namespace vtx3ptest;
+using vtx3test::controlChange;
+using vtx3test::noteOn;
 
 namespace {
 
@@ -54,7 +54,7 @@ TEST_CASE("AC-P2.1 EDITED from every edit source; unchanged host write, TUNE, VO
   applyRender(*inst, {Command::simple(CommandType::KeyboardFootswitch, 0, 0, Source::Keyboard)});
   expectEditedThenClean("computer-keyboard footswitch");
   applyRender(*inst, {loadRegistrationCmd(initRegistration())});   // identical content: a load still EDITs
-  expectEditedThenClean(".vcx3 load");
+  expectEditedThenClean(".vtx3 load");
 
   ev = applyRender(*inst, {Command::setParam(Param::Tune, 70), Command::setParam(Param::Volume, 30),
                            Command::setParam(Param::Tune, 70, Source::Host)});
@@ -271,7 +271,7 @@ TEST_CASE("AC-S2.1 a CC and host automation keep the current slot and set EDITED
   CHECK(s.get(Param::TR) == 20);
 }
 
-TEST_CASE("F-5 / §4.3 rename normalises; row copy; .vcx3 and bank loads", "[panel][flows]") {
+TEST_CASE("F-5 / §4.3 rename normalises; row copy; .vtx3 and bank loads", "[panel][flows]") {
   auto inst = firstRun();
   std::vector<Event> ev = applyIdle(*inst, {rename(9, "\xC3\xA9\xF0\x9F\x98\x80" "abcdefghijklm")});
   CoreState s = stateOf(*inst);
@@ -296,7 +296,7 @@ TEST_CASE("F-5 / §4.3 rename normalises; row copy; .vcx3 and bank loads", "[pan
   CHECK(s.edited == 0);
   CHECK(countType(ev, EventType::ParamChanged) == 0);
 
-  // .vcx3 load: panel state with its name, EDITED, slot unchanged.
+  // .vtx3 load: panel state with its name, EDITED, slot unchanged.
   const NamedRegistration file = named("FROM FILE", {{Param::U9, 8}, {Param::KC, 3}});
   ev = applyIdle(*inst, {loadRegistrationCmd(file)});
   s = stateOf(*inst);

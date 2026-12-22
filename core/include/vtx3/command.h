@@ -5,10 +5,10 @@
 #include <cstdint>
 #include <cstring>
 
-#include "vcx3/params.h"
-#include "vcx3/state.h"
+#include "vtx3/params.h"
+#include "vtx3/state.h"
 
-namespace vcx3 {
+namespace vtx3 {
 
 // Who caused a change. Commands carry it in, events carry it out (R-S1, R-S3).
 enum class Source : uint8_t {
@@ -42,7 +42,7 @@ enum class CommandType : uint8_t {
   StoreHere,            // value = slot: panel state -> slot, which becomes current (F-4)
   RenameSlot,           // value = slot; text = raw UTF-8 bytes of the typed name (first <= 48 bytes)
   CopySlot,             // value = from slot, value2 = to slot (row drag, §5.4); from == to does nothing
-  LoadRegistration,     // payload.reg: parsed .vcx3 file -> panel state with its name, EDITED (F-5)
+  LoadRegistration,     // payload.reg: parsed .vtx3 file -> panel state with its name, EDITED (F-5)
   LoadBankBegin,        // starts a staged bank load (F-5)
   LoadBankPart,         // value = slot 1..64, payload.reg = that slot's registration and name
   LoadBankCommit,       // replaces all 64 slots if all 64 parts arrived since LoadBankBegin
@@ -91,4 +91,4 @@ struct Command {
 static_assert(sizeof(NamedRegistration) <= 48, "NamedRegistration must fit the command payload");
 static_assert(sizeof(Command) == 64, "Command is a 64-byte POD");
 
-}  // namespace vcx3
+}  // namespace vtx3

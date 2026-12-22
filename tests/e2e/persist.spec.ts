@@ -22,7 +22,7 @@ test('AC-F7.1 web: a drawbar edit and a STORE return after a reload within 1 s',
   await h.expectValue(page, 'u_4', edited);
 });
 
-test('AC-F7.1 web: without IndexedDB the status message shows and VCX3 runs in memory', async ({ page }) => {
+test('AC-F7.1 web: without IndexedDB the status message shows and VTX-3 runs in memory', async ({ page }) => {
   await h.open(page, { noIndexedDb: true });
   await expect(h.barNotice(page)).toHaveText(NOT_SAVED);
   await h.setByKeys(page, 'u_16', 3, 'drawbar');
@@ -113,11 +113,11 @@ test('F-7 web: a final save when the page is hidden', async ({ page }) => {
   await expect.poll(() => h.storedState(page), { timeout: 600 }).not.toEqual(s0);
 });
 
-test('R-D3 web: the state lives in IndexedDB vcx3 / state / current as a §4.7 blob', async ({ page }) => {
+test('R-D3 web: the state lives in IndexedDB vtx3 / state / current as a §4.7 blob', async ({ page }) => {
   await h.open(page);
   await h.setByKeys(page, 'u_2', 4, 'drawbar');
   await expect.poll(() => h.storedState(page), { timeout: 4000 }).not.toBeNull();
   const blob = (await h.storedState(page))!;
-  expect(String.fromCharCode(...blob.slice(0, 4))).toBe('VCX3');
+  expect(String.fromCharCode(...blob.slice(0, 4))).toBe('VTX3');
   expect(blob[4] | (blob[5] << 8)).toBe(1);
 });

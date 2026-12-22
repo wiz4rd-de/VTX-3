@@ -10,7 +10,7 @@
 
 #include "organ/dmath.h"
 
-namespace dm = vcx3::dmath;
+namespace dm = vtx3::dmath;
 
 namespace {
 

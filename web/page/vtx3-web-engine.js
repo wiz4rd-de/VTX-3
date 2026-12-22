@@ -11,9 +11,9 @@
 // so the UI's `hello` is answered with the snapshot of the saved state; the AudioContext stays suspended and
 // the UI keeps every LED dark until the start gesture, which resumes the context and requests Web MIDI.
 
-import createVcx3Core from './vcx3-core.js';
-import { WebMidi } from './vcx3-web-midi.js';
-import { KEY_DEVICES, KEY_STATE, SaveSchedule, openStore, reasonOf, write } from './vcx3-web-store.js';
+import createVtx3Core from './vtx3-core.js';
+import { WebMidi } from './vtx3-web-midi.js';
+import { KEY_DEVICES, KEY_STATE, SaveSchedule, openStore, reasonOf, write } from './vtx3-web-store.js';
 
 const STATUS_NOT_SAVED = 0; // "Changes will not be saved in this browser." (F-7)
 const STATUS_NO_AUDIO = 1; // "No audio output available." (§5.6)
@@ -31,20 +31,20 @@ const NO_CONTEXT_RATE = 48000;
  * @property {(n: number) => number} _malloc
  * @property {(p: number) => void} _free
  * @property {(o: AudioContext) => number} emscriptenRegisterAudioObject
- * @property {(rate: number) => number} _vcx3_web_init
- * @property {() => number} _vcx3_web_state_data
- * @property {() => number} _vcx3_web_state_capacity
- * @property {(size: number) => number} _vcx3_web_load_state
- * @property {() => number} _vcx3_web_save_state
- * @property {(ptr: number, len: number) => void} _vcx3_web_ui_message
- * @property {() => number} _vcx3_web_tick
- * @property {(audioRunning: number) => void} _vcx3_web_release_midi_keys
- * @property {(kind: number, active: number) => void} _vcx3_web_set_status
- * @property {(ptr: number, len: number) => void} _vcx3_web_save_failed
- * @property {() => number} _vcx3_web_midi_data
- * @property {() => number} _vcx3_web_midi_capacity
- * @property {(frame: number, len: number) => number} _vcx3_web_midi
- * @property {(context: number) => void} _vcx3_web_start_audio
+ * @property {(rate: number) => number} _vtx3_web_init
+ * @property {() => number} _vtx3_web_state_data
+ * @property {() => number} _vtx3_web_state_capacity
+ * @property {(size: number) => number} _vtx3_web_load_state
+ * @property {() => number} _vtx3_web_save_state
+ * @property {(ptr: number, len: number) => void} _vtx3_web_ui_message
+ * @property {() => number} _vtx3_web_tick
+ * @property {(audioRunning: number) => void} _vtx3_web_release_midi_keys
+ * @property {(kind: number, active: number) => void} _vtx3_web_set_status
+ * @property {(ptr: number, len: number) => void} _vtx3_web_save_failed
+ * @property {() => number} _vtx3_web_midi_data
+ * @property {() => number} _vtx3_web_midi_capacity
+ * @property {(frame: number, len: number) => number} _vtx3_web_midi
+ * @property {(context: number) => void} _vtx3_web_start_audio
  */
 
 /**
@@ -103,22 +103,22 @@ export async function loadEngine() {
   /** @type {(node: number) => void} */
   let audioReady = () => {};
   const core = /** @type {Core} */ (
-    await createVcx3Core({
-      vcx3Send: (/** @type {string} */ json) => outbox.push(json),
-      vcx3AudioReady: (/** @type {number} */ node) => audioReady(node),
+    await createVtx3Core({
+      vtx3Send: (/** @type {string} */ json) => outbox.push(json),
+      vtx3AudioReady: (/** @type {number} */ node) => audioReady(node),
     })
   );
 
   let gesture = false; // the start gesture (§5.6) has happened
   const ctx = createContext(() => gesture);
   const stored = await openStore();
-  if (!core._vcx3_web_init(ctx ? ctx.sampleRate : NO_CONTEXT_RATE)) throw new Error('VCX3 core initialisation failed');
+  if (!core._vtx3_web_init(ctx ? ctx.sampleRate : NO_CONTEXT_RATE)) throw new Error('VTX-3 core initialisation failed');
 
   // F-1: the saved state (R-D3), before the UI connects. No stored blob: first-run state.
-  const statePtr = core._vcx3_web_state_data();
-  const stateCap = core._vcx3_web_state_capacity();
+  const statePtr = core._vtx3_web_state_data();
+  const stateCap = core._vtx3_web_state_capacity();
   if (stored.state) core.HEAPU8.set(stored.state.subarray(0, stateCap), statePtr);
-  core._vcx3_web_load_state(stored.state ? stored.state.length : 0);
+  core._vtx3_web_load_state(stored.state ? stored.state.length : 0);
 
   const channel = new MessageChannel();
   const port = channel.port2;
@@ -138,20 +138,20 @@ export async function loadEngine() {
   let saveFailing = false;
   const save = () => {
     if (!db) return;
-    const n = core._vcx3_web_save_state();
+    const n = core._vtx3_web_save_state();
     const bytes = core.HEAPU8.slice(statePtr, statePtr + n); // a copy outside the shared memory
     write(db, KEY_STATE, bytes).then(
       () => {
         if (saveFailing) {
           saveFailing = false;
-          core._vcx3_web_set_status(STATUS_NOT_SAVED, 0);
+          core._vtx3_web_set_status(STATUS_NOT_SAVED, 0);
         }
       },
       (e) => {
         if (!saveFailing) {
           saveFailing = true;
-          withUtf8(core, reasonOf(e), (p, len) => core._vcx3_web_save_failed(p, len));
-          core._vcx3_web_set_status(STATUS_NOT_SAVED, 1);
+          withUtf8(core, reasonOf(e), (p, len) => core._vtx3_web_save_failed(p, len));
+          core._vtx3_web_set_status(STATUS_NOT_SAVED, 1);
         }
         // Retried with the next change, or by the final save.
         schedule.first ??= performance.now();
@@ -159,10 +159,10 @@ export async function loadEngine() {
     );
   };
   const schedule = new SaveSchedule(save);
-  if (!db) core._vcx3_web_set_status(STATUS_NOT_SAVED, 1);
+  if (!db) core._vtx3_web_set_status(STATUS_NOT_SAVED, 1);
 
   const pump = () => {
-    if (core._vcx3_web_tick() & 1) schedule.changed();
+    if (core._vtx3_web_tick() & 1) schedule.changed();
     flush();
   };
   setInterval(pump, TICK_MS);
@@ -188,7 +188,7 @@ export async function loadEngine() {
     const show = audioFailed || (!running && startTimedOut);
     if (show !== noAudioShown) {
       noAudioShown = show;
-      core._vcx3_web_set_status(STATUS_NO_AUDIO, show ? 1 : 0);
+      core._vtx3_web_set_status(STATUS_NO_AUDIO, show ? 1 : 0);
     }
   };
   if (ctx) {
@@ -199,7 +199,7 @@ export async function loadEngine() {
       }
     };
     ctx.addEventListener('statechange', updateAudioStatus);
-    core._vcx3_web_start_audio(core.emscriptenRegisterAudioObject(ctx));
+    core._vtx3_web_start_audio(core.emscriptenRegisterAudioObject(ctx));
   }
   const audioRunning = () => !audioFailed && ctx !== null && ctx.state === 'running';
   const startAudio = () => {
@@ -222,8 +222,8 @@ export async function loadEngine() {
   };
 
   // --- Web MIDI ------------------------------------------------------------------------------------------------
-  const midiPtr = core._vcx3_web_midi_data();
-  const midiCap = core._vcx3_web_midi_capacity();
+  const midiPtr = core._vtx3_web_midi_data();
+  const midiCap = core._vtx3_web_midi_capacity();
   const midi = new WebMidi(stored.devices, {
     report: (available, inputs) => sendPage({ t: 'midi_inputs', available, inputs }),
     message: (bytes, timeStamp) => {
@@ -235,9 +235,9 @@ export async function loadEngine() {
       const frame = Math.round(ctx.currentTime * rate) + MIDI_LATENCY_FRAMES - Math.round((age * rate) / 1000);
       const len = Math.min(bytes.length, midiCap);
       core.HEAPU8.set(bytes.subarray(0, len), midiPtr);
-      core._vcx3_web_midi(frame, len);
+      core._vtx3_web_midi(frame, len);
     },
-    releaseKeys: () => core._vcx3_web_release_midi_keys(audioRunning() ? 1 : 0),
+    releaseKeys: () => core._vtx3_web_release_midi_keys(audioRunning() ? 1 : 0),
     saveUnchecked: (ids) => {
       if (db) write(db, KEY_DEVICES, ids).catch(() => {});
     },
@@ -259,7 +259,7 @@ export async function loadEngine() {
       if (typeof m.id === 'string' && typeof m.enabled === 'boolean') midi.setEnabled(m.id, m.enabled);
       return;
     }
-    withUtf8(core, json, (p, len) => core._vcx3_web_ui_message(p, len));
+    withUtf8(core, json, (p, len) => core._vtx3_web_ui_message(p, len));
   };
 
   let started = false;

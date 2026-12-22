@@ -23,17 +23,17 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 
 #include "HostParams.h"
-#include "vcx3/bridge.h"
-#include "vcx3/instrument.h"
+#include "vtx3/bridge.h"
+#include "vtx3/instrument.h"
 
-namespace vcx3plug {
+namespace vtx3plug {
 
 class Editor;
 
 class Processor final : public juce::AudioProcessor,
                         private juce::Timer,
                         private juce::AudioProcessorParameter::Listener,
-                        private vcx3::BridgeHost {
+                        private vtx3::BridgeHost {
 public:
   enum class Kind { FromWrapper, Plugin, Standalone };
 
@@ -41,7 +41,7 @@ public:
   ~Processor() override;
 
   // juce::AudioProcessor ------------------------------------------------------------------------------
-  const juce::String getName() const override { return "VCX3"; }
+  const juce::String getName() const override { return "VTX-3"; }
   bool acceptsMidi() const override { return true; }
   bool producesMidi() const override { return false; }
   bool isMidiEffect() const override { return false; }
@@ -53,7 +53,7 @@ public:
   using juce::AudioProcessor::processBlock;
   bool hasEditor() const override { return true; }
   juce::AudioProcessorEditor* createEditor() override;
-  int getNumPrograms() override { return vcx3::kNumSlots; }
+  int getNumPrograms() override { return vtx3::kNumSlots; }
   int getCurrentProgram() override;
   void setCurrentProgram(int index) override;
   const juce::String getProgramName(int index) override;
@@ -68,13 +68,13 @@ public:
   // A message from the UI (JSON string, docs/ARCHITECTURE.md §12).
   void handleUiMessage(const juce::String& json);
   // Posts a command from the platform layer (retried on the next tick if the queue is full).
-  void postCommand(const vcx3::Command& c);
+  void postCommand(const vtx3::Command& c);
   void editorOpened(Editor& e);
   void editorClosed(Editor& e);
   // A param's value as last reported by the core.
-  int coreValue(vcx3::Param p) const { return known_[static_cast<std::size_t>(vcx3::index(p))]; }
-  vcx3::Bridge& bridge() { return *bridge_; }
-  vcx3::Instrument& instrument() { return *inst_; }
+  int coreValue(vtx3::Param p) const { return known_[static_cast<std::size_t>(vtx3::index(p))]; }
+  vtx3::Bridge& bridge() { return *bridge_; }
+  vtx3::Instrument& instrument() { return *inst_; }
   HostParams& hostParams() { return hostParams_; }
 
   // State bytes (§4.7). loadStateBytes returns false when they fail §4.7 (the core then starts from the
@@ -89,7 +89,7 @@ public:
   std::function<void()> onPump;                // end of every pump (save timer)
   std::function<void()> onOpenDeviceSettings;  // Settings "Audio/MIDI devices…"
   // Observers (message thread): every core event as it is handled, every message sent to the UI.
-  std::function<void(const vcx3::Event&)> onCoreEvent;
+  std::function<void(const vtx3::Event&)> onCoreEvent;
   std::function<void(const std::string&)> onUiMessage;
 
   // Probes (tests, the standalone's launch check).
@@ -102,30 +102,30 @@ private:
   // juce::AudioProcessorParameter::Listener (any thread): host writes.
   void parameterValueChanged(int parameterIndex, float newValue) override;
   void parameterGestureChanged(int, bool) override {}
-  // vcx3::BridgeHost
+  // vtx3::BridgeHost
   void sendToUi(std::string_view json) override;
   void saveFile(const std::string& proposedName, const std::string& content) override;
   void openFileDialog() override;
   void openDeviceSettings() override;
 
-  void handleEvent(const vcx3::Event& e);
-  void syncHostParam(int index, int value, vcx3::Source source);
+  void handleEvent(const vtx3::Event& e);
+  void syncHostParam(int index, int value, vtx3::Source source);
   void notifyHost(int index, int value);
   void forwardHostWrites(bool fromAudio);
   bool audioRunning() const;
-  void adoptState(const vcx3::CoreState& s, bool updateKnown);
+  void adoptState(const vtx3::CoreState& s, bool updateKnown);
   void importFromDisk(const juce::File& f);
   void renderInto(float* l, float* r, int n);
 
   const bool standalone_;
   HostParams hostParams_;
-  std::unique_ptr<vcx3::Instrument> inst_;
-  std::unique_ptr<vcx3::Bridge> bridge_;
+  std::unique_ptr<vtx3::Instrument> inst_;
+  std::unique_ptr<vtx3::Bridge> bridge_;
 
   // Host parameter sync (R-S3).
-  std::array<std::atomic<int>, vcx3::kNumHostParams> pendingHost_;  // -1 = none
-  std::array<std::atomic<int>, vcx3::kNumHostParams> lastValue_;    // last value both sides agreed on
-  std::array<bool, vcx3::kNumHostParams> gestureOpen_{};
+  std::array<std::atomic<int>, vtx3::kNumHostParams> pendingHost_;  // -1 = none
+  std::array<std::atomic<int>, vtx3::kNumHostParams> lastValue_;    // last value both sides agreed on
+  std::array<bool, vtx3::kNumHostParams> gestureOpen_{};
   std::atomic<int> hostWritesForwarded_{0};
 
   // Host programs (§4.6).
@@ -133,10 +133,10 @@ private:
   std::atomic<int> currentProgram_{0};
   std::atomic<bool> programsDirty_{false};
   juce::CriticalSection namesLock_;
-  std::array<juce::String, vcx3::kNumSlots> programNames_;
+  std::array<juce::String, vtx3::kNumSlots> programNames_;
 
   // Message-thread view of the core's params.
-  std::array<int, vcx3::kNumParams> known_{};
+  std::array<int, vtx3::kNumParams> known_{};
 
   // Audio thread.
   std::vector<float> scratchL_, scratchR_;
@@ -149,9 +149,9 @@ private:
   std::mutex stateMutex_;   // saveState/loadState are never concurrent (host role)
   Editor* editor_ = nullptr;
   std::unique_ptr<juce::FileChooser> chooser_;
-  std::deque<vcx3::Command> retry_;
+  std::deque<vtx3::Command> retry_;
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Processor)
 };
 
-}  // namespace vcx3plug
+}  // namespace vtx3plug

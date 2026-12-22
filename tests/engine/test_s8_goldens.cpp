@@ -14,18 +14,18 @@
 
 #include "common/dsp.h"
 #include "common/harness.h"
-#include "vcx3/command.h"
-#include "vcx3/instrument.h"
+#include "vtx3/command.h"
+#include "vtx3/instrument.h"
 
 #if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
 #include <xmmintrin.h>
-#define VCX3_TEST_FTZ_X86 1
+#define VTX3_TEST_FTZ_X86 1
 #elif defined(__aarch64__) && (defined(__GNUC__) || defined(__clang__))
-#define VCX3_TEST_FTZ_ARM64 1
+#define VTX3_TEST_FTZ_ARM64 1
 #endif
 
-using namespace vcx3;
-using namespace vcx3test;
+using namespace vtx3;
+using namespace vtx3test;
 
 namespace {
 
@@ -90,13 +90,13 @@ bool finite(const std::vector<float>& v) {
   return true;
 }
 
-#if VCX3_TEST_FTZ_X86 || VCX3_TEST_FTZ_ARM64
+#if VTX3_TEST_FTZ_X86 || VTX3_TEST_FTZ_ARM64
 // Sets flush-to-zero (and, on x86, denormals-are-zero) for the calling thread while in scope, as hosts and
 // JUCE's ScopedNoDenormals do on an audio thread.
 class ScopedFlushToZero {
 public:
   ScopedFlushToZero() {
-#if VCX3_TEST_FTZ_X86
+#if VTX3_TEST_FTZ_X86
     saved_ = _mm_getcsr();
     _mm_setcsr(saved_ | 0x8040u);   // FTZ (bit 15) | DAZ (bit 6)
 #else
@@ -108,7 +108,7 @@ public:
 #endif
   }
   ~ScopedFlushToZero() {
-#if VCX3_TEST_FTZ_X86
+#if VTX3_TEST_FTZ_X86
     _mm_setcsr(static_cast<unsigned>(saved_));
 #else
     __asm__ __volatile__("msr fpcr, %0" : : "r"(saved_) : "memory");
@@ -138,7 +138,7 @@ TEST_CASE("AC-E1.3 goldens: default-bank slots 2-9 x rotary as stored / RO on wi
   }
 }
 
-#if VCX3_TEST_FTZ_X86 || VCX3_TEST_FTZ_ARM64
+#if VTX3_TEST_FTZ_X86 || VTX3_TEST_FTZ_ARM64
 TEST_CASE("AC-E1.3 goldens do not depend on the host's flush-to-zero / denormals-are-zero mode (R-E14)",
           "[engine][golden][native]") {
   for (const GoldenCase& g : goldenCases()) {

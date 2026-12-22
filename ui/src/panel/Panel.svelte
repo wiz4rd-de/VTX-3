@@ -52,7 +52,7 @@
         style:width={`${BOXES.lower.w}px`}
         style:height={`${BOXES.lower.h}px`}
       >
-        VCX3
+        VTX-3
       </div>
     {/if}
   </div>

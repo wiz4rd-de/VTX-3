@@ -3,7 +3,7 @@
 #include <cmath>
 
 #include "common/harness.h"
-#include "vcx3/test_access.h"
+#include "vtx3/test_access.h"
 
 namespace atest {
 
@@ -164,10 +164,10 @@ std::complex<double> windowedDft(const std::vector<double>& x, double fs, double
   return acc * (2.0 / wsum);
 }
 
-void alignToFrame(vcx3::Instrument& inst) {
-  vcx3::test::TestAccess ta(inst);
+void alignToFrame(vtx3::Instrument& inst) {
+  vtx3::test::TestAccess ta(inst);
   const int64_t next = ta.frameBoundary(ta.framesApplied());
-  if (next > ta.hostPosition()) vcx3test::render(inst, next - ta.hostPosition(), 512);
+  if (next > ta.hostPosition()) vtx3test::render(inst, next - ta.hostPosition(), 512);
 }
 
 int risingEdges(const std::vector<double>& gate) {

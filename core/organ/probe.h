@@ -1,18 +1,18 @@
 // Capture and injection points of the test-only interface (§9.4), used inside the signal chain.
-//   VCX3_SIGNAL(probe, Point::X, idx, data, n)  organ glue, after a stage wrote `data`: injection replaces
+//   VTX3_SIGNAL(probe, Point::X, idx, data, n)  organ glue, after a stage wrote `data`: injection replaces
 //                                               the n samples (if armed), then capture records them.
-//   VCX3_TRACE(probe, Point::X, idx, value)     inside a stage, once per sample, for state points
+//   VTX3_TRACE(probe, Point::X, idx, value)     inside a stage, once per sample, for state points
 //                                               (smoothed gains, envelope, gate, rotor rate/phase, delay).
-// Both compile to nothing unless VCX3_TEST_BUILD. Every stage derives from StageBase to receive the probe.
+// Both compile to nothing unless VTX3_TEST_BUILD. Every stage derives from StageBase to receive the probe.
 #pragma once
 
 #include <array>
 #include <cstddef>
 #include <vector>
 
-#include "vcx3/test_access.h"
+#include "vtx3/test_access.h"
 
-namespace vcx3::organ {
+namespace vtx3::organ {
 
 class Probe;
 
@@ -21,7 +21,7 @@ struct StageBase {
   void attachProbe(Probe* p) { probe_ = p; }
 };
 
-#if VCX3_TEST_BUILD
+#if VTX3_TEST_BUILD
 
 class Probe {
 public:
@@ -68,16 +68,16 @@ private:
   std::vector<Slot> slots_;
 };
 
-#define VCX3_SIGNAL(probe, point, idx, data, n) \
+#define VTX3_SIGNAL(probe, point, idx, data, n) \
   do { if (probe) (probe)->signal((point), (idx), (data), (n)); } while (0)
-#define VCX3_TRACE(probe, point, idx, value) \
+#define VTX3_TRACE(probe, point, idx, value) \
   do { if (probe) (probe)->trace((point), (idx), (value)); } while (0)
 
 #else
 
-#define VCX3_SIGNAL(probe, point, idx, data, n) do { } while (0)
-#define VCX3_TRACE(probe, point, idx, value) do { } while (0)
+#define VTX3_SIGNAL(probe, point, idx, data, n) do { } while (0)
+#define VTX3_TRACE(probe, point, idx, value) do { } while (0)
 
 #endif
 
-}  // namespace vcx3::organ
+}  // namespace vtx3::organ

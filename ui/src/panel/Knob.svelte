@@ -77,9 +77,9 @@
     {#if ctl.centreMark}
       <polygon class="centre" points="0,-25.5 -3,-31.5 3,-31.5" transform={`rotate(${centreAngle})`} />
     {/if}
-    <circle r="24" fill="url(#vcx3-chrome)" />
+    <circle r="24" fill="url(#vtx3-chrome)" />
     <circle r="24" fill="none" class="rim-edge" />
-    <circle r="19.5" fill="url(#vcx3-knob-face)" class="face" />
+    <circle r="19.5" fill="url(#vtx3-knob-face)" class="face" />
     <g transform={`rotate(${angle})`}>
       <line class="pointer" x1="0" y1="-6" x2="0" y2="-17.5" />
     </g>

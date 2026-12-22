@@ -6,14 +6,14 @@
 #include <thread>
 
 #include "plugin_support.h"
-#include "vcx3/state_codec.h"
+#include "vtx3/state_codec.h"
 
-using vcx3::Command;
-using vcx3::CommandType;
-using vcx3::Param;
-using vcx3::Source;
-using vcx3plug::Processor;
-using namespace vcx3plugtest;
+using vtx3::Command;
+using vtx3::CommandType;
+using vtx3::Param;
+using vtx3::Source;
+using vtx3plug::Processor;
+using namespace vtx3plugtest;
 
 namespace {
 
@@ -65,7 +65,7 @@ TEST_CASE("AC-PL3 getStateInformation during playback restores into a new instan
   CHECK(b.getCurrentProgram() == 6);
   CHECK(b.coreValue(Param::U4) == 6);
   CHECK(b.coreValue(Param::OD) == 90);
-  CHECK(b.hostParams().currentInt(vcx3::index(Param::OD)) == 90);  // host parameters follow the loaded state
+  CHECK(b.hostParams().currentInt(vtx3::index(Param::OD)) == 90);  // host parameters follow the loaded state
 
   // The host selects the program that equals the current slot: nothing happens, EDITED is kept (§4.6).
   b.setCurrentProgram(b.getCurrentProgram());
@@ -86,13 +86,13 @@ TEST_CASE("AC-PL3 an empty or corrupt host state gives the first-run state", "[p
   p.setStateInformation(nullptr, 0);
   pumpIdle(p);
   CHECK(p.coreValue(Param::U4) == 0);
-  const char junk[] = "not a VCX3 state";
+  const char junk[] = "not a VTX-3 state";
   p.postCommand(Command::setParam(Param::U4, 5, Source::Panel));
   pumpIdle(p);
   p.setStateInformation(junk, sizeof junk);
   pumpIdle(p);
   CHECK(p.coreValue(Param::U4) == 0);
-  CHECK(p.hostParams().currentInt(vcx3::index(Param::U4)) == 0);
+  CHECK(p.hostParams().currentInt(vtx3::index(Param::U4)) == 0);
 }
 
 TEST_CASE("AC-K2.2 the plugin build reports keyboard play off on first open; the standalone reports it on", "[plugin]") {
@@ -137,7 +137,7 @@ TEST_CASE("AC-S3.1 a UI that connects first receives the complete state, then ch
   p.processBlock(buf, midi);
   p.pump();
   CHECK(contains(ui, R"("field":"u_8","value":4)"));
-  CHECK(p.hostParams().currentInt(vcx3::index(Param::U3)) == 4);  // and to the host (R-S3)
+  CHECK(p.hostParams().currentInt(vtx3::index(Param::U3)) == 4);  // and to the host (R-S3)
 }
 
 TEST_CASE("AC-F1.1 a notice raised while no UI is connected is shown when the UI connects", "[plugin]") {
