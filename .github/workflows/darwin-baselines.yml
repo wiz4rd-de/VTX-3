@@ -1,0 +1,43 @@
+# TEMPORARY, removed before the merge: regenerates the AC-SC1 baselines of tests/e2e/__screenshots__/chromium-darwin/
+# on a macOS runner and uploads them. Nothing is pushed.
+name: macOS screenshot baselines (temporary)
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  darwin-baselines:
+    name: Regenerate chromium-darwin
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: brew install ninja
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.23.4
+          cache: npm
+      - uses: ./.github/actions/emsdk
+        with:
+          version: 6.0.13
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install chromium
+      - run: web/build.sh
+      - run: npm run build
+      - name: Regenerate
+        run: npx playwright test -c tests/e2e/playwright.config.ts --project chromium -g AC-SC1 --update-snapshots
+      - name: Compare a second run with the new baselines
+        run: npx playwright test -c tests/e2e/playwright.config.ts --project chromium -g AC-SC1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chromium-darwin
+          path: tests/e2e/__screenshots__/chromium-darwin
+          if-no-files-found: error
+          retention-days: 7
