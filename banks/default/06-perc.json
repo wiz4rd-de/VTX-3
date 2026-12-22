@@ -1,0 +1,18 @@
+{
+  "vtx3": 1,
+  "name": "PERC",
+  "upper": [0, 0, 8, 0, 0, 0, 0, 0, 0],
+  "upper_sel": 0,
+  "lower": [0, 0, 8, 4, 0, 0, 0, 0, 0],
+  "lower_sel": 0,
+  "perc_4": 1,
+  "perc_223": 1,
+  "perc_vol": 120,
+  "perc_decay": 24,
+  "click": 30,
+  "overdrive": 0,
+  "bass": 64,
+  "treble": 70,
+  "rotary_on": 0,
+  "rotary_fast": 0
+}

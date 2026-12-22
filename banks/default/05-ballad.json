@@ -1,0 +1,18 @@
+{
+  "vtx3": 1,
+  "name": "BALLAD",
+  "upper": [0, 0, 8, 7, 4, 0, 0, 0, 0],
+  "upper_sel": 0,
+  "lower": [0, 0, 6, 6, 0, 0, 0, 0, 0],
+  "lower_sel": 0,
+  "perc_4": 0,
+  "perc_223": 0,
+  "perc_vol": 90,
+  "perc_decay": 60,
+  "click": 15,
+  "overdrive": 0,
+  "bass": 66,
+  "treble": 54,
+  "rotary_on": 1,
+  "rotary_fast": 0
+}

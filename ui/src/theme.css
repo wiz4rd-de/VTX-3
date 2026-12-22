@@ -1,0 +1,8 @@
+:root {
+  --body: #141110;  --panel: #2F2B29;  --wood: #5E3220;
+  --overlay: #262220;  --tooltip: #0E0D0D;
+  --legend: #ECE9E1;  --legend-dim: #ABA69E;
+  --cap-grey: #64605E;  --cap-ivory: #E4E1D4;  --shaft: #1D1C20;
+  --knob: #151416;  --pointer: #F2EFE8;
+  --led-on: #FF2A3F;  --led-off: #35100F;
+}

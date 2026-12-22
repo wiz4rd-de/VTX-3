@@ -1,0 +1,18 @@
+{
+  "vtx3": 1,
+  "name": "FLUTES",
+  "upper": [0, 0, 8, 6, 0, 4, 0, 0, 0],
+  "upper_sel": 0,
+  "lower": [0, 0, 6, 0, 4, 0, 0, 0, 0],
+  "lower_sel": 0,
+  "perc_4": 0,
+  "perc_223": 0,
+  "perc_vol": 100,
+  "perc_decay": 40,
+  "click": 10,
+  "overdrive": 0,
+  "bass": 64,
+  "treble": 50,
+  "rotary_on": 1,
+  "rotary_fast": 0
+}

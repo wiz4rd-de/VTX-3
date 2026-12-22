@@ -1,0 +1,33 @@
+# Installs and activates the pinned emsdk in ~/emsdk, where tests/run_wasm_tests.sh, web/build.sh and
+# tools/bench/run_bench.sh find it (EMSDK defaults to ~/emsdk). The emsdk checkout is the release tag of the
+# same version. ~/emsdk is cached per version, including the system libraries emcc builds on first use.
+name: emsdk
+description: Install and activate the pinned emsdk (cached)
+inputs:
+  version:
+    description: emsdk / emcc version (DECISIONS.md pin)
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Restore emsdk ${{ inputs.version }}
+      id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/emsdk
+        key: emsdk-${{ runner.os }}-${{ inputs.version }}
+    - name: Install emsdk ${{ inputs.version }}
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        EMSDK_VERSION: ${{ inputs.version }}
+      run: |
+        rm -rf ~/emsdk
+        git clone --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git ~/emsdk
+        ~/emsdk/emsdk install "$EMSDK_VERSION"
+        ~/emsdk/emsdk activate "$EMSDK_VERSION"
+    - name: emcc version
+      shell: bash
+      run: |
+        source ~/emsdk/emsdk_env.sh > /dev/null 2>&1
+        emcc --version | head -n 1

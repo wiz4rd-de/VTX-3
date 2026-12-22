@@ -1,8 +1,8 @@
-# VCX3 — Product Spec
+# VTX-3 — Product Spec
 
-Nov 11, 2026 · Marco Funk · v1.2 (ambiguity-reviewed; every change from v1.1 is listed in `VCX3-REVIEW.md`)
+Nov 11, 2026 · Marco Funk · v1.2 (ambiguity-reviewed; every change from v1.1 is listed in `VTX3-REVIEW.md`) · v1.3 Nov 30, 2026: R-E10 overdrive pot law, OD 0 is linear · v1.4 Nov 30, 2026: soft op-amp rails (R-E10) and output knee (R-E12) (`DECISIONS.md`, "Owner changes") · v1.5 Dec 22, 2026: product renamed to VTX-3 (`DECISIONS.md`, "Owner changes") · v1.6 Dec 22, 2026: panel layout and look after the owner's photo of the hardware, and a canvas width that depends on the mode (§4.4, §5.1, §5.2, §7.7, §11, F-6; `DECISIONS.md`, "Owner changes") · v1.7 Dec 22, 2026: build on AudioPluginsCore, whole-band aliasing limit (R-E1, R-L2, AC-E1.5; `DECISIONS.md`, "Owner changes")
 
-This is the single source of truth for building VCX3. Sections 1–13 and 15 are decided. §14 lists what is deliberately left to the implementer. Anything this spec does not cover is handled by the rule in KICKOFF.md: choose the simplest behaviour consistent with the overview, glossary and existing rules — the one that adds no new state, setting or UI — record it in `DECISIONS.md`, and continue.
+This is the single source of truth for building VTX-3. Sections 1–13 and 15 are decided. §14 lists what is deliberately left to the implementer. Anything this spec does not cover is handled by the rule in KICKOFF.md: choose the simplest behaviour consistent with the overview, glossary and existing rules — the one that adds no new state, setting or UI — record it in `DECISIONS.md`, and continue.
 
 ## Preface: what the documents give, and what is decided here
 
@@ -37,9 +37,9 @@ The target is the 1979 instrument itself, not a tonewheel organ: phase-locked sq
 
 ## 1. Overview
 
-VCX3 is a fully polyphonic virtual divide-down organ that reproduces the sound and the front-panel workflow of the Korg CX-3 (1979) and, as a second instrument mode, its two-manual sibling. (The names appear only in this spec; R-L5 keeps them out of the product.) One signal path (tone generator → 45 fixed filters → drawbars or presets, percussion, key click → overdrive → bass/treble → rotary effect → volume) is modelled from the service-manual schematics.
+VTX-3 is a fully polyphonic virtual divide-down organ that reproduces the sound and the front-panel workflow of the Korg CX-3 (1979) and, as a second instrument mode, its two-manual sibling. (The names appear only in this spec; R-L5 keeps them out of the product.) One signal path (tone generator → 45 fixed filters → drawbars or presets, percussion, key click → overdrive → bass/treble → rotary effect → volume) is modelled from the service-manual schematics.
 
-VCX3 runs in three builds, from one engine and one UI:
+VTX-3 runs in three builds, from one engine and one UI:
 
 - a standalone desktop app;
 - a VST3/AU instrument plugin;
@@ -71,7 +71,7 @@ Every term below is used with exactly this meaning in the rest of the spec.
 | **Panel state** | The registration currently sounding and being edited, plus its name. |
 | **Slot** | One of the 64 memory positions, numbered 1–64. |
 | **Current slot** | The slot the panel state was last selected from or stored to. |
-| **EDITED / CLEAN** | EDITED: a registration field changed, or a `.vcx3` file was loaded, since the last slot selection or store. Otherwise CLEAN (R-P2). |
+| **EDITED / CLEAN** | EDITED: a registration field changed, or a `.vtx3` file was loaded, since the last slot selection or store. Otherwise CLEAN (R-P2). |
 | **Bank** | All 64 registrations with names. |
 | **Free slot** | A slot whose registration equals the INIT registration (R-P4) and whose name is `INIT`. |
 | **Performance setting** | A value that is not part of a registration (§4.2). |
@@ -84,8 +84,8 @@ Every term below is used with exactly this meaning in the rest of the spec.
 | **Overlay** | The registration manager, Settings or Service modal. At most one overlay is open at a time. |
 | **Notice** | A one-line message shown for 4 s (§5.3). |
 | **Status message** | A one-line message that stays while its condition lasts (§5.3). |
-| **Legend** | For a knob or drawbar: its host display name of §4.6 (`Upper 8'`, `Percussion volume`, `Volume`). For a button: the text printed on it. |
-| **Core** | The C++ library `vcx3_core` that owns all organ and panel state (§9.4). |
+| **Legend** | For a knob or drawbar: its host display name of §4.6 (`Upper 8'`, `Percussion volume`, `Volume`). For a button: its name `4′`, `2⅔′`, `ROTARY ON`, `SLOW/FAST`, `DRAWBAR`, `I`, `II` or `III` (the panel prints it with a group legend, §5.2). |
+| **Core** | The C++ library `vtx3_core` that owns all organ and panel state (§9.4). |
 | **Host** | The DAW running the plugin. |
 | **Volt** | The engine's signal unit. All levels in §7 are volts at the named circuit node. |
 | **Character** | One Unicode code point. No Unicode normalisation is applied. |
@@ -93,9 +93,9 @@ Every term below is used with exactly this meaning in the rest of the spec.
 
 ## 3. Actors & access
 
-- **One local user.** No accounts, no sign-in, no network features; VCX3 never makes a network request at runtime. The web build loads its files from localhost only; the desktop builds load the UI from resources embedded in the binary (§9.4).
+- **One local user.** No accounts, no sign-in, no network features; VTX-3 never makes a network request at runtime. The web build loads its files from localhost only; the desktop builds load the UI from resources embedded in the binary (§9.4).
 - **Host (plugin build).** Automates the host parameters (§4.6), saves and restores state per instance, and sends MIDI.
-- **External MIDI devices.** Send notes, controllers and program changes. VCX3 never transmits MIDI.
+- **External MIDI devices.** Send notes, controllers and program changes. VTX-3 never transmits MIDI.
 - **Several instances.** Plugin instances are independent. Two standalone processes or two browser tabs run independently and share saved state; the last writer wins.
 
 ## 4. Data model
@@ -137,8 +137,8 @@ Volume, Tune and the two channels are saved in state. Expression is not saved an
 
 - One bank of 64 slots always exists. On first run it holds the default bank (§15.3).
 - On first run the panel state is slot 1, CLEAN.
-- **Names.** Each slot and the panel state carry a registration name of 0–12 characters (ASCII 0x20–0x7E), stored without trailing spaces. Every name entering VCX3 (typing, pasting, files) is normalised in this order: decode UTF-8 (each byte of an invalid sequence counts as one character); each character outside 0x20–0x7E becomes one `?`; truncate to 12 characters; remove trailing spaces. An empty name is allowed and shown blank. Normalisation is one function in the core; the UI sends raw text and shows the result.
-- Selecting a slot copies the slot's name to the panel state. Storing copies the panel-state name to the slot. Loading a `.vcx3` file sets the panel-state name from the file.
+- **Names.** Each slot and the panel state carry a registration name of 0–12 characters (ASCII 0x20–0x7E), stored without trailing spaces. Every name entering VTX-3 (typing, pasting, files) is normalised in this order: decode UTF-8 (each byte of an invalid sequence counts as one character); each character outside 0x20–0x7E becomes one `?`; truncate to 12 characters; remove trailing spaces. An empty name is allowed and shown blank. Normalisation is one function in the core; the UI sends raw text and shows the result.
+- Selecting a slot copies the slot's name to the panel state. Storing copies the panel-state name to the slot. Loading a `.vtx3` file sets the panel-state name from the file.
 - Renaming a row in the registration manager changes that slot's name; if that slot is the current slot, the panel-state name changes too. Renaming never sets EDITED. There is no other way to change the panel-state name.
 
 ### 4.4 Settings and service trims
@@ -164,24 +164,24 @@ Volume, Tune and the two channels are saved in state. Expression is not saved an
 
 Each trim has a "Reset" control that restores its default, and the overlay has "Reset all". A trim change takes effect at the next frame boundary. Trims are stored as integer multiples of their step.
 
-**Zoom.** Desktop (plugin and standalone): a percentage sets the window size (percentage × 1400 × 480) immediately. Fit: on the first open, the window opens at 100 % if that fits the screen, otherwise at the largest 10 % step that fits; resizing the window by hand sets the scale directly and selects Fit. The window always reopens at its last scale, which is saved in state. Web: a percentage caps the scale and the canvas fits the viewport up to that cap; Fit fits the viewport.
+**Zoom.** Desktop (plugin and standalone): a percentage sets the window size (percentage × the canvas of the mode, §5.1) immediately. Fit: on the first open, the window opens at 100 % if that fits the screen, otherwise at the largest 10 % step that fits; resizing the window by hand sets the scale directly and selects Fit. The window always reopens at its last scale, which is saved in state. A mode change keeps the scale and changes the width (F-6). Web: a percentage caps the scale and the canvas fits the viewport up to that cap; Fit fits the viewport. On the web Single is scaled as if it were as wide as Dual, so its controls keep their size and the panel gets narrower; only below 100 % does it use the width it saves.
 
 ### 4.5 Files
 
 | File | Content |
 | --- | --- |
-| `.vcx3` registration | JSON: `{"vcx3":1, "name", "upper":[9], "upper_sel", "lower":[9], "lower_sel", "perc_4", "perc_223", "perc_vol", "perc_decay", "click", "overdrive", "bass", "treble", "rotary_on", "rotary_fast"}`, integer values as §4.1. |
-| `.vcx3bank` | JSON: `{"vcx3":1, "registrations":[64 × registration]}`, each as in a `.vcx3` file without the `"vcx3"` key (so each includes `"name"`). |
+| `.vtx3` registration | JSON: `{"vtx3":1, "name", "upper":[9], "upper_sel", "lower":[9], "lower_sel", "perc_4", "perc_223", "perc_vol", "perc_decay", "click", "overdrive", "bass", "treble", "rotary_on", "rotary_fast"}`, integer values as §4.1. |
+| `.vtx3bank` | JSON: `{"vtx3":1, "registrations":[64 × registration]}`, each as in a `.vtx3` file without the `"vtx3"` key (so each includes `"name"`). |
 
-**File type** is decided by the extension, case-insensitive: `.vcx3` must hold a registration, `.vcx3bank` a bank. Any other extension is malformed.
+**File type** is decided by the extension, case-insensitive: `.vtx3` must hold a registration, `.vtx3bank` a bank. Any other extension is malformed.
 
-**Reading.** Accepted only if: the file is at most 1 MiB; it is UTF-8 (an initial byte-order mark is ignored); the top level is an object; `"vcx3"` is the integer 1; all keys are present and none appears twice in one object; `"name"` is a string; the arrays have exactly the stated length; every other value is an integer inside its §4.1 range. An integer is a JSON number token without `.`, `e` or `E`; `true`, `false`, `null`, strings and fractions are not integers. Names are normalised (§4.3). Unknown keys are ignored at every level. Anything else is malformed and is rejected with the notice "Not a VCX3 file: ‹file name›". A file that cannot be opened or read is "Could not read ‹file name›".
+**Reading.** Accepted only if: the file is at most 1 MiB; it is UTF-8 (an initial byte-order mark is ignored); the top level is an object; `"vtx3"` is the integer 1; all keys are present and none appears twice in one object; `"name"` is a string; the arrays have exactly the stated length; every other value is an integer inside its §4.1 range. An integer is a JSON number token without `.`, `e` or `E`; `true`, `false`, `null`, strings and fractions are not integers. Names are normalised (§4.3). Unknown keys are ignored at every level. Anything else is malformed and is rejected with the notice "Not a VTX-3 file: ‹file name›". A file that cannot be opened or read is "Could not read ‹file name›".
 
-**Canonical form** (what VCX3 writes): UTF-8 without byte-order mark, keys in the order above, LF line ends, a final newline, `"` and `\` in names escaped as `\"` and `\\` (no other escapes occur), names without trailing spaces. Layout, exactly:
+**Canonical form** (what VTX-3 writes): UTF-8 without byte-order mark, keys in the order above, LF line ends, a final newline, `"` and `\` in names escaped as `\"` and `\\` (no other escapes occur), names without trailing spaces. Layout, exactly:
 
 ```json
 {
-  "vcx3": 1,
+  "vtx3": 1,
   "name": "GOSPEL",
   "upper": [8, 8, 8, 0, 0, 0, 0, 0, 0],
   "upper_sel": 0,
@@ -200,9 +200,9 @@ Each trim has a "Reset" control that restores its default, and the overlay has "
 }
 ```
 
-A bank is `{`, `  "vcx3": 1,`, `  "registrations": [`, then the 64 registrations in the layout above indented by 4 more spaces and separated by `,` after their closing brace, then `  ]`, `}`. A file VCX3 wrote, imported then exported, is byte-identical.
+A bank is `{`, `  "vtx3": 1,`, `  "registrations": [`, then the 64 registrations in the layout above indented by 4 more spaces and separated by `,` after their closing brace, then `  ]`, `}`. A file VTX-3 wrote, imported then exported, is byte-identical.
 
-**Export names.** Bank: `VCX3 bank.vcx3bank`. Registration: the panel-state name with characters outside `A–Z a–z 0–9 - _ space` replaced by `_`; empty or only `_` → `registration`; a Windows reserved name (CON, PRN, AUX, NUL, COM1–9, LPT1–9, any case) gets `_` appended; then `.vcx3`. The same rule applies on every platform.
+**Export names.** Bank: `VTX-3 bank.vtx3bank`. Registration: the panel-state name with characters outside `A–Z a–z 0–9 - _ space` replaced by `_`; empty or only `_` → `registration`; a Windows reserved name (CON, PRN, AUX, NUL, COM1–9, LPT1–9, any case) gets `_` appended; then `.vtx3`. The same rule applies on every platform.
 
 ### 4.6 Host parameters (plugin)
 
@@ -227,32 +227,36 @@ The 32 are the processor's own parameters. Parameters the JUCE VST3 wrapper adds
 
 State contains the bank with names, the panel state with its name and EDITED flag, the current slot, the saved performance settings (§4.2), the §4.4 settings marked "state" (including the last desktop window scale) and the six service trims. Notices, status messages, held keys and UI-only state (which overlay is open, the manager's selected row and scroll position, hover, typed text not yet committed) are not saved; the UI always starts with no overlay open.
 
-The blob is little-endian. It begins with the ASCII magic `VCX3` and a u16 version (1), and ends with a CRC32 (IEEE 802.3, little-endian) of everything before it. The field layout is latitude (§14) and documented in `docs/STATE.md`; it must let a reader find the end of the version-1 fields without knowing later versions. The version-1 fields form a prefix that later versions only append to. The CRC is checked over the whole blob first. Newer version: load the version-1 prefix, ignore the rest, no notice. Bad magic, CRC, truncation or version 0: discard, first-run state, notice "State was reset." Zero-length blob (a new plugin instance): first-run state, no notice.
+The blob is little-endian. It begins with the ASCII magic `VTX3` and a u16 version (1), and ends with a CRC32 (IEEE 802.3, little-endian) of everything before it. The field layout is latitude (§14) and documented in `docs/STATE.md`; it must let a reader find the end of the version-1 fields without knowing later versions. The version-1 fields form a prefix that later versions only append to. The CRC is checked over the whole blob first. Newer version: load the version-1 prefix, ignore the rest, no notice. Bad magic, CRC, truncation or version 0: discard, first-run state, notice "State was reset." Zero-length blob (a new plugin instance): first-run state, no notice.
 
 ## 5. Screens
 
 ### 5.1 Canvas and scaling
 
-One fixed layout of **1400 × 480 logical px**, drawn entirely as SVG/HTML vectors; no raster images. The layout is scaled uniformly to fit the window, keeping its aspect ratio and letterboxing the remainder in `--body`; the scale is clamped to 50–200 %, and the layout never reflows. Desktop windows have a fixed-aspect constrainer, minimum 700 × 240, maximum 2800 × 960; on the web the scale stops at 50 % and the page scrolls. Overlays are **900 × 420 logical px**, scaled with the canvas and centred, over a dimmed panel. All pointer distances in R-U1 are logical px.
+One fixed layout per mode, **852 × 480 logical px** in Single and **1400 × 480** in Dual, drawn entirely as SVG/HTML vectors; no raster images. The layout is scaled uniformly to fit the window, keeping its aspect ratio and letterboxing the remainder in `--body`; the scale is clamped to 50–200 %, and the layout never reflows. Desktop windows have a fixed-aspect constrainer, minimum 50 %, maximum 200 % of the mode's canvas; on the web the scale stops at 50 % and the page scrolls. Overlays are **900 × 420 logical px** (820 × 420 in Single), scaled with the canvas and centred, over a dimmed panel. All pointer distances in R-U1 are logical px.
 
 ### 5.2 Panel layout
 
-Boxes (x, y, w, h); inside each box the controls appear in the order listed.
+The panel follows the hardware: a walnut body with a lid above, end cheeks left and right and a rail below, around two charcoal plates. The **upper plate** (y 66–326) carries the small knobs and the drawbars, the **lower plate** (y 326–466) the large knobs and the switches. The plates reach from cheek to cheek: x 40–812 in Single, x 40–1360 in Dual. The wordmark `VTX-3` stands small in the lower right corner of the upper plate.
+
+Boxes (x, y, w, h); inside each box the controls appear in the order listed. "+548" is the offset of the lower manual.
 
 | Section | Box | Contents |
 | --- | --- | --- |
-| Registration bar | 20, 12, 1360, 40 | ◀ and ▶ buttons; slot number and name (`12 GOSPEL`; an empty name shows `12`), followed by a dot while EDITED; STORE button; MANAGER button; SETTINGS button; notice area (right-aligned) |
-| Master | 20, 64, 150, 396 | TUNE knob; VOLUME knob |
-| Tone | 186, 64, 150, 396 | BASS, TREBLE, OVERDRIVE, KEY CLICK knobs (2 × 2, in that reading order) |
-| Percussion | 352, 64, 170, 396 | 4′ and 2⅔′ buttons; VOLUME and DECAY knobs |
-| Upper | 538, 64, 330, 396 | nine drawbars; below them the selector buttons DRAWBAR, I, II, III |
-| Lower | 884, 64, 330, 396 | Dual: nine drawbars and selector buttons as Upper. Single: no controls; the box shows the wordmark `VCX3` |
-| Rotary | 1230, 64, 150, 396 | ROTARY ON button; SLOW/FAST button |
+| Registration bar (on the lid) | 52, 10, 748 (Dual 1296), 40 | ◀ and ▶ buttons; slot number and name (`12 GOSPEL`; an empty name shows `12`), followed by a dot while EDITED; STORE button; MANAGER button; SETTINGS button; notice area (right-aligned) |
+| Tone (upper plate) | 48, 66, 218, 256 | Small knobs in three rows of two: TUNE, OVERDRIVE; BASS, TREBLE; PERCUS VOL, PERCUS DECAY |
+| Upper (upper plate) | 272, 66, 476, 256 | nine drawbars |
+| Lower (upper plate) | 820, 66, 476, 256 | Dual only: nine drawbars |
+| Master (lower plate) | 48, 330, 218, 130 | Large knobs VOLUME, KEY CLICK |
+| Percussion (lower plate) | 290, 330, 110, 130 | Ivory buttons `4′`, `2⅔′`; group legend PERCUSSION |
+| Upper selector (lower plate) | 424, 330, 228, 130 | Grey buttons `I`, `II`, `III` under a bracket PRESET, then DRAWBARS |
+| Lower selector (lower plate) | 972, 330, 228, 130 | Dual only: as Upper selector |
+| Rotary (lower plate) | 660 (Dual +548), 330, 114, 130 | Ivory buttons `ON` (ROTARY ON) and `FAST` (SLOW/FAST); group legend ROTARY EFFECT |
 
-- **Drawbars** are 28 px wide with a 240 px travel, pulled downwards: position 0 is fully up, 8 fully down. The shaft shows the numbers 1–8 as it is pulled out, and the footage is printed on the cap. Cap colours: `--cap-brown` for 16′, 5⅓′, 2⅔′, 1⅗′, 1⅓′; `--cap-ivory` for 8′, 4′, 2′, 1′.
-- **Knobs** are 48 px rotary with a pointer, 300° of travel, scale 0–10; BASS and TREBLE have a centre mark. Position = value/127.
-- **Buttons** are 30 × 30 with an LED. 4′, 2⅔′ and ROTARY ON are toggles, LED lit while on. SLOW/FAST is a toggle, LED lit while FAST. Selector buttons are radio buttons, LED on the selected one; clicking the selected one changes nothing.
-- In Dual mode the Upper and Lower boxes carry the headers `UPPER` and `LOWER`; in Single mode the Upper box carries no header.
+- **Drawbars** are 45 px wide with a 160 px travel (20 px per position), pulled downwards from under the lid: position 0 is fully up, 8 fully down. The black shaft shows white numbers as it is pulled out, 1 next to the cap; the footage is printed on the cap's front face. Cap colours: `--cap-grey` for 16′, 5⅓′, 2⅔′, 1⅗′, 1⅓′; `--cap-ivory` for 8′, 4′, 2′, 1′.
+- **Knobs** are black rotaries with a white pointer line, 44 px (small, fluted) or 62 px (large, smooth) wide, 300° of travel, with eleven scale ticks and no numbers. Position = value/127.
+- **Buttons** are 38 × 64 rocker-style switches with a round red LED at the top. 4′, 2⅔′ and ROTARY ON are toggles, LED lit while on. SLOW/FAST is a toggle, LED lit while FAST. Selector buttons are radio buttons, LED on the selected one; clicking the selected one changes nothing.
+- In Dual mode a bracket with the legend `UPPER` or `LOWER` stands below each set of drawbars; in Single mode there is none.
 - Every knob and drawbar shows its value on hover and accepts typed entry (R-U1, R-P3).
 
 ### 5.3 Registration bar, notices and status messages
@@ -267,10 +271,10 @@ Boxes (x, y, w, h); inside each box the controls appear in the order listed.
 ### 5.4 Registration manager (overlay)
 
 - **List:** 64 rows: slot number, registration name. The current slot's row is highlighted; one row is the **selected row** (initially the current slot; a single click selects). The list scrolls; on opening it is scrolled so the selected row is visible. With the list focused, Up / Down move the selected row, Home / End select row 1 / 64, Enter is "Load selected".
-- **Buttons:** Load selected (same as a double-click on the slot-number cell); Store here (stores the panel state to the selected row, F-4); Rename (edits the selected row's name); Load file… (`.vcx3`, `.vcx3bank`); Export bank; Export registration; Close.
+- **Buttons:** Load selected (same as a double-click on the slot-number cell); Store here (stores the panel state to the selected row, F-4); Rename (edits the selected row's name); Load file… (`.vtx3`, `.vtx3bank`); Export bank; Export registration; Close.
 - **Renaming:** Rename or a double-click on the name cell edits it; Enter or leaving the cell commits (normalised, §4.3); Esc reverts; closing the overlay commits.
 - **Rows:** a double-click on the slot-number cell selects the slot (F-3). Dragging a row onto another row copies registration and name over the target without confirmation; the panel state and current slot are unchanged; the target becomes the selected row. Dropping a row onto itself does nothing.
-- **Notices** (inline, 4 s; file names longer than 40 characters are shortened in the middle with `…`): "Not a VCX3 file: ‹file name›"; "Could not read ‹file name›"; "Loaded ‹file name›"; "Bank loaded from ‹file name›"; "Stored to ‹slot›"; "Could not write ‹path›" (standalone export failure). ‹file name› is the name without its directory.
+- **Notices** (inline, 4 s; file names longer than 40 characters are shortened in the middle with `…`): "Not a VTX-3 file: ‹file name›"; "Could not read ‹file name›"; "Loaded ‹file name›"; "Bank loaded from ‹file name›"; "Stored to ‹slot›"; "Could not write ‹path›" (standalone export failure). ‹file name› is the name without its directory.
 - **File dialogs:** the OS open/save dialog, opened by the native side on desktop (web: the browser's file picker; exports are downloads). The save dialog proposes the export name of §4.5. Cancel changes nothing. Esc, Close, or a click outside the overlay closes it.
 
 ### 5.5 Settings and Service (overlays)
@@ -287,10 +291,10 @@ Boxes (x, y, w, h); inside each box the controls appear in the order listed.
 
 | State | What is shown |
 | --- | --- |
-| Before the first user gesture | The full panel showing the saved state, with all LEDs off. A centred card reads "Click or press any key to start VCX3". The click or key that dismisses the card is not passed on to any control or to the keyboard. Files dropped before the gesture are ignored. Then audio starts, Web MIDI is requested, and the panel lights. |
-| Not cross-origin isolated, no AudioWorklet, or WASM failed to load | The UI is replaced by a centred message naming the problem and how to fix it, for example: "VCX3 needs to be opened from http://localhost:5173 (cross-origin isolation is off)." |
+| Before the first user gesture | The full panel showing the saved state, with all LEDs off. A centred card reads "Click or press any key to start VTX-3". The click or key that dismisses the card is not passed on to any control or to the keyboard. Files dropped before the gesture are ignored. Then audio starts, Web MIDI is requested, and the panel lights. |
+| Not cross-origin isolated, no AudioWorklet, or WASM failed to load | The UI is replaced by a centred message naming the problem and how to fix it, for example: "VTX-3 needs to be opened from http://localhost:5173 (cross-origin isolation is off)." |
 | No audio output possible (the context fails to start) | The status message "No audio output available." Everything else stays usable. |
-| Desktop without WebView2 / WebKitGTK | The editor shows a plain JUCE label: "VCX3 needs Microsoft Edge WebView2 / WebKitGTK to show its panel." The engine, MIDI, automation and state keep working. |
+| Desktop without WebView2 / WebKitGTK | The editor shows a plain JUCE label: "VTX-3 needs Microsoft Edge WebView2 / WebKitGTK to show its panel." The engine, MIDI, automation and state keep working. |
 
 ## 6. Flows
 
@@ -325,21 +329,21 @@ There is no confirmation and no undo.
 
 ### F-5 Registration manager
 
-- **Load file…** (or a file dropped anywhere on the window: only the first file of a drop is used; the manager opens, replacing any other overlay, to show the result): `.vcx3` → panel state with its name, EDITED, current slot unchanged, notice "Loaded ‹file›". `.vcx3bank` → replaces all 64 slots and names, notice "Bank loaded from ‹file›"; the panel state, current slot and EDITED flag are unchanged.
+- **Load file…** (or a file dropped anywhere on the window: only the first file of a drop is used; the manager opens, replacing any other overlay, to show the result): `.vtx3` → panel state with its name, EDITED, current slot unchanged, notice "Loaded ‹file›". `.vtx3bank` → replaces all 64 slots and names, notice "Bank loaded from ‹file›"; the panel state, current slot and EDITED flag are unchanged.
 - **Export bank** writes the 64 slots; **Export registration** writes the panel state.
 - A bank load or row drop that overwrites the current slot does not change the panel state.
 
 ### F-6 Changing mode
 
 1. At the next frame boundary the engine switches. Single → Dual: the lower manual starts with no keys down. Dual → Single: all lower-manual keys are released at once.
-2. The panel redraws. The panel state, bank, current slot, EDITED flag and performance settings are unchanged.
+2. The panel redraws, wider in Dual and narrower in Single, at the same scale. Desktop windows change their width with it; if the Dual window does not fit on the screen, it opens at the largest 10 % step below the current scale that fits, which becomes the saved scale, with Zoom Fit. The standalone window moves as far as needed to stay on its screen. If a plugin host does not grant the new size, the whole panel is scaled into the area the host gives, and the saved scale is unchanged. The panel state, bank, current slot, EDITED flag and performance settings are unchanged.
 3. Upper-manual keys that are down keep sounding.
 
 ### F-7 Close, reload, relaunch
 
-- **Standalone:** state is saved 1 s after the last change, at least every 5 s during continuous changes, and on quit, by writing a temporary file and renaming it over `state.bin`. A "change" is any change to a value saved in state (§4.7). If the directory cannot be created or written, the notice "Could not save state: ‹reason›" shows once when saving starts failing, the status message and the Settings status line show while it keeps failing, saving is retried on the same schedule, and VCX3 keeps running.
+- **Standalone:** state is saved 1 s after the last change, at least every 5 s during continuous changes, and on quit, by writing a temporary file and renaming it over `state.bin`. A "change" is any change to a value saved in state (§4.7). If the directory cannot be created or written, the notice "Could not save state: ‹reason›" shows once when saving starts failing, the status message and the Settings status line show while it keeps failing, saving is retried on the same schedule, and VTX-3 keeps running.
 - **Plugin:** state is saved whenever the host asks. Closing the editor releases computer-keyboard notes and leaves the engine running.
-- **Web:** the same timing as the standalone, plus a final save on `visibilitychange` (hidden) and `pagehide`, into IndexedDB (R-D3). Without IndexedDB, or when a write fails, VCX3 keeps running in memory and shows the status message "Changes will not be saved in this browser."
+- **Web:** the same timing as the standalone, plus a final save on `visibilitychange` (hidden) and `pagehide`, into IndexedDB (R-D3). Without IndexedDB, or when a write fails, VTX-3 keeps running in memory and shows the status message "Changes will not be saved in this browser."
 - An action interrupted by a close or reload is lost, with any edits after the last save.
 
 ### F-8 Service trims
@@ -348,19 +352,19 @@ Open Settings → Service…, change a trim (typed or with Up/Down in steps of t
 
 ## 7. Rules
 
-The engine rules define what VCX3 sounds like; the tests in §13.1 check them numerically. All levels are volts at the named node. All (D) constants live in `core/organ/constants.h`, one named value each, with the tag in a comment.
+The engine rules define what VTX-3 sounds like; the tests in §13.1 check them numerically. All levels are volts at the named node. All (D) constants live in `core/organ/constants.h`, one named value each, with the tag in a comment.
 
 ### 7.1 Sound engine
 
 **R-E1 Rates, timing, smoothing.**
 
-- The engine runs at the host sample rate f_s, rounded to an integer number of Hz; supported and tested host rates are 44.1–192 kHz. The voice path runs at **4 f_s** (D) and is decimated to f_s by a filter that is flat within ± 0.1 dB from 0 to f_pass = min(20 kHz, 0.4535 f_s) and attenuates ≥ 90 dB from f_s − f_pass upwards; the rotary effect, volume and output run at f_s.
+- The engine runs at the host sample rate f_s, rounded to an integer number of Hz; supported and tested host rates are 44.1–192 kHz. The voice path runs at **4 f_s** (D) and is decimated to f_s by a filter that is flat within ± 0.1 dB from 0 to f_pass = min(20 kHz, 0.4535 f_s) and attenuates ≥ 90 dB from f_s / 2 upwards; the rotary effect, volume and output run at f_s.
 - An absolute host-sample counter starts at 0 at `prepare()`. **Frame boundary** j (j = 0, 1, 2, …) is host sample `B_j = ceil(j × 13 × f_s / 5000)`, computed in 64-bit integer arithmetic (2.6 ms = 13/5000 s); the voice path applies it at voice-path sample 4 B_j. Frames are independent of host block boundaries.
 - All incoming events take effect at the first frame boundary at or after their absolute sample position, so results do not depend on host block size. The position of a MIDI event is its block's start plus its sample offset. Commands and host parameter changes are stamped with the start of the block in which the audio thread first reads them; test builds may stamp commands with an explicit absolute position.
 - Knob-driven gains (PV, KC, BA, TR, volume, expression) and drawbar gains move from their current value to a new target linearly over **5 ms** (D): round(0.005 × rate) samples at the rate of the stage that applies them, starting at the frame boundary, ending exactly on the target. A new target during a ramp starts a new ramp from the current value. For BA and TR the shelf gain in dB ramps. OD moves its pot resistance R_p the same way. Selector and ROTARY ON changes use the 1 ms laws of R-E7 and R-E11. PD, the percussion switches, RF, tune and the trims step at the frame boundary.
 - **Snapping.** Every 1-pole smoother (selector gates, ROTARY ON mix r, rotor rates v) is set exactly to its target once it is within 1e−6 of it (relative to 1 for gates and r; in Hz for v).
 - Latency is the decimator's group delay in host samples, rounded; `latencySamples()` reports it and the plugin calls `setLatencySamples`.
-- Web: an AudioWorklet runs the same `vcx3_core` compiled to WASM at the context's rate; no resampler in VCX3. If the browser's default context rate is outside 44.1–192 kHz, the context is created at 48 kHz.
+- Web: an AudioWorklet runs the same `vtx3_core` compiled to WASM at the context's rate; no resampler in VTX-3. If the browser's default context rate is outside 44.1–192 kHz, the context is created at 48 kHz.
 
 **R-E2 Tone generator.** One per instrument, shared by both manuals in Dual mode (D: both boards are driven from one master oscillator).
 
@@ -462,12 +466,13 @@ The 10 µF output capacitors into the 10 kΩ drawbars (1.6 Hz) are not modelled 
 
 **R-E10 Overdrive and tone control.**
 
-- **Overdrive stage** (S: parts; D: topology): an inverting stage with input resistor R_i = 500 kΩ and a feedback network of 1 MΩ in parallel with a branch made of the pot resistance R_p in series with two anti-parallel diodes. `R_p = 1 MΩ × (1 − OD/127)`. For input X the output Y solves
+- **Overdrive stage** (S: parts; D: topology): an inverting stage with input resistor R_i = 500 kΩ and a feedback network of 1 MΩ in parallel with two anti-parallel diodes. The diodes are fed from the wiper of the 1 MΩ B pot, which is wired as a voltage divider from the stage output Y to ground. `R_p = 1 MΩ × (1 − OD/127)` is the resistance between Y and the wiper and `α = 1 − R_p / 1 MΩ` (= OD/127) the wiper position, so the wiper is a source α Y behind α R_p. For input X the output Y solves
 
-  `X / R_i = −( Y / 1 MΩ + i_d )`, `Y = i_d × R_p + v_d`, `i_d = 2 × I_s × sinh( v_d / (n × V_T) )`
+  `X / R_i = −( Y / 1 MΩ + i_d )`, `α Y = i_d × α R_p + v_d`, `i_d = 2 × I_s × sinh( v_d / (n × V_T) )`
 
-  with I_s = 2.52 nA, n = 1.752, V_T = 25.85 mV (D). The stage is memoryless. Its output is then hard-clipped to ± 4.5 V (D: op-amp swing on the 12 V supply).
-- **Small-signal gain** (C from D): as X → 0 the diodes act as r_d = n V_T / (2 I_s) ≈ 8.99 MΩ, so the gain is `−(1 MΩ ∥ (R_p + r_d)) / R_i`: −1.818 at OD 0, −1.809 at OD 64, −1.800 at OD 127. The stage never has a gain of exactly −2.
+  with I_s = 2.52 nA, n = 1.752, V_T = 25.85 mV (D). At OD 0 (α = 0) no current flows through the diodes: Y = −2 X exactly, a clean stage. At OD 127 (R_p = 0) the diodes sit directly across the 1 MΩ. The stage is memoryless. Its output then passes the op-amp rail (below).
+- **Small-signal gain** (C from D): as X → 0 the diodes act as r_d = n V_T / (2 I_s) ≈ 8.99 MΩ and the diode branch draws α Y / (α R_p + r_d), so the gain is `−(1 MΩ ∥ ((α R_p + r_d) / α)) / R_i`: −2.000 at OD 0, −1.897 at OD 64, −1.800 at OD 127.
+- **Op-amp rail** (D, v1.4): the overdrive output and the tone-control output each pass `S(v)`: `v` for |v| ≤ 3.5 V; `sign(v) × (|v| − (|v| − 3.5 V)² / 4 V)` for 3.5 V < |v| < 5.5 V; ± 4.5 V beyond. The op-amps' swing on the 12 V supply is ± 4.5 V and they approach it softly over the last volt: S has a continuous slope, falling from 1 at 3.5 V to 0 at 5.5 V. Both stages run on the same rails, so a signal already near 4.5 V is rounded again by the tone-control stage, as in two cascaded op-amps. S runs at the voice-path rate, before the decimator.
 - **Tone control** (R: flat at centre; D: the rest): a first-order low shelf and a first-order high shelf in series, each the bilinear transform (with pre-warping at its midpoint) of
 
   `H_bass(s) = (s + ω_b √k_b) / (s + ω_b / √k_b)`, `H_treble(s) = k_t (s + ω_t / √k_t) / (s + ω_t √k_t)`
@@ -493,7 +498,7 @@ The 10 µF output capacitors into the 10 kΩ drawbars (1.6 Hz) are not modelled 
 - **Stereo setting:** the left channel is the path above. The right channel is a second pair of delay lines fed from the same input filters, with `tri` replaced by `−tri` in the delay and AM formulas of both rotors (D). The right delay lines run at all times, whatever the setting. With the Mono setting both output channels carry the left-channel signal.
 - **ROTARY ON:** `out = (1 − r) × input + r × rot`, where r follows RO (0 or 1) with a 1-pole response of τ = 1 ms (D), snapping per R-E1. With RO off and r settled, both channels carry the input exactly.
 
-**R-E12 Volume and output.** Output node (the hardware's high-level output) = `out × (volume/127) × (expression/127)²` (S: linear volume pot; D: expression law). The engine output is the output node × **0.5 per volt** (D), hard-clipped to ±1.0. The hardware's low-level output, SEND/RETURN jacks and footswitch jack are not reproduced; CC64 stands in for the footswitch (R-M1).
+**R-E12 Volume and output.** Output node (the hardware's high-level output) = `out × (volume/127) × (expression/127)²` (S: linear volume pot; D: expression law). The engine output is the output node × **0.25 per volt** (D; v1.4, was 0.5) through the output knee (D, v1.4): with v = node × 0.25, `v` for |v| ≤ 0.85; `sign(v) × (|v| − (|v| − 0.85)² / 0.6)` for 0.85 < |v| < 1.15; ± 1.0 beyond (continuous slope, never above ± 1.0). At 0.25 per volt the rail-limited 4.5 V maps to 1.125, so with the rotary off the op-amp rails, not the digital ceiling, limit the level; the knee is a safety net for rotary peaks. The hardware's low-level output, SEND/RETURN jacks and footswitch jack are not reproduced; CC64 stands in for the footswitch (R-M1).
 
 **R-E13 Dual mode.** The lower manual is a second set of key states, harp table, 45 buses, fixed filters, footage summers, drawbars, presets and selector, identical in every constant to the upper, fed by the same 97 tones. It has no percussion. Its key-downs fire the key click. Its output joins the mixer (R-E7). In Single mode the lower manual is not rendered; on Single → Dual its filter and summer states start at zero.
 
@@ -506,7 +511,7 @@ The 10 µF output capacitors into the 10 kΩ drawbars (1.6 Hz) are not modelled 
 
 ### 7.2 MIDI
 
-**R-M1 Receive.** VCX3 transmits nothing.
+**R-M1 Receive.** VTX-3 transmits nothing.
 
 - **Routing.** In Dual mode a channel message on the lower receive channel goes to the lower manual (notes) or is handled as below (everything else). Any other channel message is accepted if the upper receive channel is ALL or equals its channel; its notes go to the upper manual. In Single mode only the upper rule applies. Messages on no accepted channel are ignored.
 - **Notes.** Notes 36–96 press and release keys 1–61; other notes are ignored, including their note-off. Velocity is ignored; note-on with velocity 0 is a note-off. A note-off releases its channel's hold of that key on whichever manual holds it (R-E3), regardless of the current routing.
@@ -537,7 +542,7 @@ A CC that changes a registration field (including RF by CC1 or CC64) is an exter
 
 **R-P1 Control map.** Every control is bound to its §4.1 field or §4.2 setting. There are no hidden pages.
 
-**R-P2 EDITED.** Set by any change to a registration field from any source (panel, host automation, CC, computer-keyboard footswitch) and by loading a `.vcx3` file. A write of an unchanged value is not a change. Cleared only by slot selection (F-3) and storing (F-4).
+**R-P2 EDITED.** Set by any change to a registration field from any source (panel, host automation, CC, computer-keyboard footswitch) and by loading a `.vtx3` file. A write of an unchanged value is not a change. Cleared only by slot selection (F-3) and storing (F-4).
 
 **R-P3 Display values.** Every knob and drawbar shows `<legend> <v> = <engine value>` in its tooltip, with the legend of §2; the same strings are the host value strings. Formatting and parsing are one set of functions in the core; the UI shows the strings it receives and never formats values itself. Numbers are rounded (§2) to the stated decimals; a value that rounds to zero is shown `0.0` without sign; other signed values carry `+` or `-`.
 
@@ -570,9 +575,9 @@ Examples: `Upper 8' 4 = -12.0 dB`, `Volume 7.9 = -2.1 dB`, `Tune +10.2 = +10.2 c
 
 **R-D1** State as §4.7; one plugin instance = one blob.
 
-**R-D2** Standalone files live in `~/Library/Application Support/VCX3/` (macOS), `%APPDATA%\VCX3\` (Windows) or `~/.config/VCX3/` (Linux), created if missing: `state.bin` and `state.bad` (if any). Test builds read the directory from the environment variable `VCX3_STATE_DIR` when it is set; release builds ignore it.
+**R-D2** Standalone files live in `~/Library/Application Support/VTX-3/` (macOS), `%APPDATA%\VTX-3\` (Windows) or `~/.config/VTX-3/` (Linux), created if missing: `state.bin` and `state.bad` (if any). Test builds read the directory from the environment variable `VTX3_STATE_DIR` when it is set; release builds ignore it.
 
-**R-D3** Web storage: IndexedDB database `vcx3`, store `state`, keys `current` (the state blob) and `devices` (§4.4). Two tabs each save on their own; the last write wins.
+**R-D3** Web storage: IndexedDB database `vtx3`, store `state`, keys `current` (the state blob) and `devices` (§4.4). Two tabs each save on their own; the last write wins.
 
 **R-D4** First run (and state reset): the default bank (§15.3), slot 1, CLEAN, the defaults of §4.2 and §4.4.
 
@@ -606,7 +611,7 @@ The base octave starts at 60 at every start and is not saved.
 **R-U1 Pointer.** Distances are logical px (§5.1). During a drag the value is `start value + trunc(distance / px per unit)`, clamped.
 
 - Knobs: drag vertically, upwards increases (1 unit per 2 px, Ctrl/Cmd 1 unit per 8 px); wheel: one notch up +1, down −1 (Shift ±10); a pixel-mode wheel or trackpad counts one notch per 100 px of accumulated delta. Double-click to type (R-P3 scale; Enter commits as round(v × 12.7), or for TUNE as round(cents × 64/50) + 64; Esc reverts; out-of-range clamps; non-numbers revert).
-- Drawbars: drag vertically, one position per 30 px, downwards increases; wheel: one notch down +1 position, up −1; double-click to type 0–8.
+- Drawbars: drag vertically, one position per 20 px (the drawn travel), downwards increases; wheel: one notch down +1 position, up −1; double-click to type 0–8.
 - Buttons: click. Hover shows the tooltip and never changes a value.
 - A wheel event over a knob or drawbar is consumed (`preventDefault`); elsewhere it scrolls the page as usual.
 
@@ -616,30 +621,31 @@ The base octave starts at 60 at every start and is not saved.
 
 **R-U3 Accessibility and contrast.**
 
-- Every control is reachable with Tab in visual order: registration bar, then the sections left to right, inside each section in the order of §5.2; overlays in reading order. Focus stays inside an open overlay.
+- Every control is reachable with Tab in visual order: registration bar, then the sections of the upper plate and those of the lower plate, each left to right, inside each section in the order of §5.2; overlays in reading order. Focus stays inside an open overlay.
 - Every control has an ARIA name equal to its legend (drawbars: `Upper 16'` …). The visible focus ring is 2 px `--legend`.
 - Overlay text (`--legend` on `--overlay`) and tooltip text (`--legend` on `--tooltip`) reach at least 4.5:1. Panel legends and drawbar numbers are exempt as a hardware replica and keep their ARIA names.
 
 ### 7.8 Licensing and branding
 
-**R-L1 JUCE licence.** JUCE 9 Starter applies only while the licensee's revenue or funding over the previous 12 months is at most $20,000. VCX3 is a personal project owned by Marco Funk. Nothing GPL or AGPL is ever linked or shipped.
+**R-L1 JUCE licence.** JUCE 9 Starter applies only while the licensee's revenue or funding over the previous 12 months is at most $20,000. VTX-3 is a personal project owned by Marco Funk. Nothing GPL or AGPL is ever linked or shipped.
 
 **R-L2 Sources.**
 
 | Source | Licence | Rule |
 | --- | --- | --- |
-| JUCE 9.x (latest release tag, pinned) | Starter EULA | Git submodule, unmodified; includes lunasvg (MIT), listed in `docs/LICENSES.md` |
+| JUCE 9.x (the release AudioPluginsCore pins) | Starter EULA | Fetched by the build, unmodified; includes lunasvg (MIT), listed in `docs/LICENSES.md` |
+| AudioPluginsCore (own shared build and test code, pinned release tag) | MIT | Build and test only, fetched by the build; pins JUCE, Catch2 and pluginval |
 | VST3 SDK | MIT | Via JUCE |
 | Microsoft WebView2 SDK | Microsoft's WebView2 SDK licence (BSD-style) | Windows only, fetched by the build, statically linked loader |
 | Svelte | MIT | Shipped in the UI bundle |
 | Vite, Vitest, Playwright, Catch2, axe-core | MIT / Apache-2.0 / BSL-1.0 / MPL-2.0 | Build and test only |
-| Barlow Condensed, Oswald | SIL OFL 1.1 | Bundled as woff2 |
+| Arimo, Oswald | SIL OFL 1.1 | Bundled as woff2 |
 | pluginval | GPL-3 | Downloaded by CI as a separate tool; never in the repo, never linked |
 | Service and owner's manuals | manufacturer's copyright | Numbers only; no scans, images or text in the repo |
 
 Other third-party components are allowed only under MIT, BSD, ISC, zlib, Apache-2.0, BSL-1.0 or OFL (MPL-2.0 for build and test tools only), each recorded in `docs/LICENSES.md` and `DECISIONS.md`.
 
-**R-L3 Licence check (CI).** The build fails if any git-tracked first-party file contains the full title of the GNU GPL or of the GNU AGPL. Excluded: the JUCE submodule and other submodules, `docs/`, `SPEC.md` and `KICKOFF.md`. The check script assembles the titles from fragments so it does not contain them itself.
+**R-L3 Licence check (CI).** The build fails if any git-tracked first-party file contains the full title of the GNU GPL or of the GNU AGPL. Excluded: submodules, `docs/`, `SPEC.md` and `KICKOFF.md`. The check script assembles the titles from fragments so it does not contain them itself.
 
 **R-L4 `docs/LICENSES.md`** lists every shipped component with its licence, and the build and test tools separately.
 
@@ -673,10 +679,10 @@ Other third-party components are allowed only under MIT, BSD, ISC, zlib, Apache-
 | Program change 64–127 | Ignored. |
 | Slot selected while EDITED | The edits are discarded without confirmation. |
 | Several files dropped at once | Only the first is used. |
-| `.vcx3bank` loaded while a rename is being typed | The rename commits afterwards on the new bank (last write wins). |
+| `.vtx3bank` loaded while a rename is being typed | The rename commits afterwards on the new bank (last write wins). |
 | Host calls `prepare` again | State kept, all keys released, signal path restarts (R-E14). |
 | Corrupt or foreign state | Reset with the notice; standalone keeps the old file as `state.bad`. |
-| Disk or IndexedDB unavailable | VCX3 keeps running with the F-7 notice and status message. |
+| Disk or IndexedDB unavailable | VTX-3 keeps running with the F-7 notice and status message. |
 | Long MIDI device names | One line, shortened in the middle with `…`, full name in a tooltip. |
 | Name with non-ASCII, emoji or RTL text | Each such code point becomes one `?` (§4.3). |
 | Service trim typed out of range or as text | Rounded to the step and clamped / reverted (§5.5). |
@@ -697,11 +703,11 @@ Other third-party components are allowed only under MIT, BSD, ISC, zlib, Apache-
 ### 9.3 Plugin identity
 
 ```cmake
-juce_add_plugin(VCX3
-    PRODUCT_NAME "VCX3"  PLUGIN_NAME "VCX3"  VERSION 0.1.0
+juce_add_plugin(VTX3
+    PRODUCT_NAME "VTX-3"  PLUGIN_NAME "VTX-3"  VERSION 0.1.0
     COMPANY_NAME "Marco Funk"  COMPANY_COPYRIGHT "© 2026 Marco Funk"
-    BUNDLE_ID com.marcofunk.vcx3
-    PLUGIN_MANUFACTURER_CODE Mfnk  PLUGIN_CODE Vcx3
+    BUNDLE_ID com.marcofunk.vtx3
+    PLUGIN_MANUFACTURER_CODE Mfnk  PLUGIN_CODE Vtx3
     DESCRIPTION "Virtual divide-down drawbar organ"
     FORMATS Standalone VST3 AU  IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE  NEEDS_MIDI_OUTPUT FALSE  IS_MIDI_EFFECT FALSE
@@ -716,14 +722,14 @@ AU is built on macOS only. Never change the codes or bundle ID after the first s
 
 ### 9.4 Binding technical constraints
 
-- **Stack:** one C++17 static library `vcx3_core` with no JUCE dependency, used unchanged by the plugin and by the Emscripten web build; JUCE 9 `AudioProcessor` with a `WebBrowserComponent` editor; UI in Svelte 5 + TypeScript, one bundle for all builds.
+- **Stack:** one C++17 static library `vtx3_core` with no JUCE dependency, used unchanged by the plugin and by the Emscripten web build; JUCE 9 `AudioProcessor` with a `WebBrowserComponent` editor; UI in Svelte 5 + TypeScript, one bundle for all builds.
 - **Desktop UI loading:** the UI bundle is embedded in the binary and served to the `WebBrowserComponent` through JUCE's resource provider; no HTTP server, no file paths outside the binary.
-- **Standalone window:** a custom standalone app (`JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP`) whose window shows only the editor: no JUCE "Options" button or menu, and JUCE's own standalone state saving is off (VCX3 saves `state.bin` itself, F-7). JUCE's device settings are kept in its standalone properties file.
-- **Threading:** `vcx3_core` owns all state; only the audio thread touches it; other threads talk to it through fixed-size, lock-free, allocation-free queues (commands in, events out), applied in order.
+- **Standalone window:** a custom standalone app (`JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP`) whose window shows only the editor: no JUCE "Options" button or menu, and JUCE's own standalone state saving is off (VTX-3 saves `state.bin` itself, F-7). JUCE's device settings are kept in its standalone properties file.
+- **Threading:** `vtx3_core` owns all state; only the audio thread touches it; other threads talk to it through fixed-size, lock-free, allocation-free queues (commands in, events out), applied in order.
 - **Public API** (signatures binding; `Command`, `Event`, `StateBlob` contents are latitude; the computer keyboard's notes arrive as commands):
 
 ```cpp
-namespace vcx3 {
+namespace vtx3 {
 enum class Mode { Single, Dual };
 class Instrument {
 public:
@@ -749,7 +755,7 @@ English only; no network access or telemetry; no raster assets in the UI; fonts 
 
 ## 10. External services
 
-None. VCX3 uses no APIs, accounts or keys. Local platform services have defined fallbacks:
+None. VTX-3 uses no APIs, accounts or keys. Local platform services have defined fallbacks:
 
 | Service | Fallback |
 | --- | --- |
@@ -762,22 +768,22 @@ None. VCX3 uses no APIs, accounts or keys. Local platform services have defined 
 
 ## 11. Visual direction
 
-**Look.** A late-1970s portable organ: a flat black metal panel between dark wood end cheeks (flat vector texture), white condensed legends, chrome-rimmed black knobs, brown and ivory drawbar caps, square push buttons with red LEDs. The registration bar is visibly an addition: a thin dark strip above the panel in the overlay style.
+**Look.** The hardware panel in the owner's photo: satin charcoal plates in a walnut body (vector grain, no raster texture), white grotesque capitals with thin bracket lines, black knobs with a white pointer line, black drawbar shafts with white numbers, grey and ivory two-step caps, tall grey and ivory switches in black cut-outs with round red LEDs. The registration bar is visibly an addition: dark plates let into the walnut lid. No manufacturer's logo or model lettering (R-L5).
 
 **Tokens**, frozen in `ui/src/theme.css`:
 
 ```css
 :root {
-  --body: #1A1816;  --panel: #151515;  --wood: #5A3A22;
-  --overlay: #24221F;  --tooltip: #0E0E0E;
-  --legend: #ECE8DC;  --legend-dim: #A9A49A;
-  --cap-brown: #6B3F26;  --cap-ivory: #E9E2CE;  --shaft: #C9C9C6;
-  --knob: #101010;  --knob-rim: #B8B8B4;  --pointer: #ECE8DC;
-  --button: #2A2A2A;  --led-on: #FF3B2F;  --led-off: #3A1512;
+  --body: #141110;  --panel: #2F2B29;  --wood: #5E3220;
+  --overlay: #262220;  --tooltip: #0E0D0D;
+  --legend: #ECE9E1;  --legend-dim: #ABA69E;
+  --cap-grey: #64605E;  --cap-ivory: #E4E1D4;  --shaft: #1D1C20;
+  --knob: #151416;  --pointer: #F2EFE8;
+  --led-on: #FF2A3F;  --led-off: #35100F;
 }
 ```
 
-**Fonts.** Barlow Condensed 500/600 for legends and numbers (`font-variant-numeric: tabular-nums`); Oswald 500 for the wordmark. Both bundled as woff2.
+**Fonts.** Arimo 500/600 for legends and numbers (`font-variant-numeric: tabular-nums`); Oswald 500 for the wordmark. Both bundled as woff2.
 
 ## 12. Out of scope
 
@@ -795,7 +801,7 @@ None. VCX3 uses no APIs, accounts or keys. Local platform services have defined 
 
 ## 13. Acceptance criteria
 
-Every criterion is an automated test whose name contains its AC ID. Core criteria (Catch2) run natively and under WASM (Node 22, the same test binary compiled with emcc) with identical expectations, except AC-E14.1 and AC-E14.2, which run natively only. UI criteria run with Playwright against the web build in Chromium and WebKit on Linux; keyboard criteria run in Vitest. Standalone-specific parts of AC-F1.1 and AC-F7.1 run as native tests of the standalone's state-file logic with `VCX3_STATE_DIR`; the UI behaviour they share with the web build is tested there.
+Every criterion is an automated test whose name contains its AC ID. Core criteria (Catch2) run natively and under WASM (Node 22, the same test binary compiled with emcc) with identical expectations, except AC-E14.1 and AC-E14.2, which run natively only. UI criteria run with Playwright against the web build in Chromium and WebKit on Linux; keyboard criteria run in Vitest. Standalone-specific parts of AC-F1.1 and AC-F7.1 run as native tests of the standalone's state-file logic with `VTX3_STATE_DIR`; the UI behaviour they share with the web build is tested there.
 
 **Test registration.** Every §13.1 criterion starts from the test registration unless its Given says otherwise: Single mode, all drawbars 0, selectors DRAWBAR, percussion switches off, PV 127, PD 64, KC 0, OD 0, BA 64, TR 64, rotary off, volume 127, expression 127, tune 64, default trims, Mono, 48 kHz, set before `prepare()` so no ramp is running. Spectral measurements use a 2^16-point FFT of steady state after a 1 s pre-roll. "Analytic response" means the response computed in the test from the component values and formulas of §7, independently of the engine code.
 
@@ -807,6 +813,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E1.2 | The same MIDI stream (notes, CCs, program changes at fixed absolute positions) | Rendered with host block sizes 1, 7, 64, 513, 8192, 0 | Bit-identical to the block-64 render; 0 renders nothing |
 | AC-E1.3 (goldens) | 16 renders: default-bank slots 2–9 × rotary as stored / RO on with RF FAST, each set before `prepare()`, 48 kHz; note-ons for keys 13, 25, 29, 32 at sample 0, note-offs at 48 000, 72 000 samples rendered | Rendered on all three OSes and WASM | SHA-256 of the interleaved little-endian float32 output equals the committed golden hash |
 | AC-E1.4 | KC 0 → 127 and U3 0 → 8 written at one frame boundary | Gains observed | Each reaches its target linearly in 5 ms ± 1 sample |
+| AC-E1.5 | Plugin at 44.1 and 48 kHz; one drawbar at 8, percussion, click and rotary off, volume 127; OD 0, 64, 127, and OD, BA, TR 127 | Single notes on every footage, fundamentals from 100 Hz, output measured with AudioPluginsCore's aliasing meter | Everything from 0 Hz to f_s / 2 that is not DC or a harmonic of the note sums to < −90 dB relative to the fundamental (`TEMPLATE_ALIASING_THRESHOLD_DB`) |
 | AC-E2.1 | Tune 64 | Tones 85–96 captured | Frequencies 2 000 240 / N for the twelve N of R-E2 ± 0.01 cent; each within ± 2 cents of 4434.92 … 8372.02 Hz (R); deviations from equal temperament equal the R-E2 list ± 0.02 cent |
 | AC-E2.2 | Tune 64 | Tones 0, 12, 24, 48, 84 and tones 1–11 captured | Tone t − 12k = tone t / 2^k exactly; tone 0 = 32.69 Hz; no tone above tone 96 exists; every divided tone has duty 50 % ± 0.1 %; each edge of tone t − 12 coincides with a falling edge of tone t within one voice-path sample |
 | AC-E2.3 | Tune 0, 64, 127 | Tone 57 (A5 divider) measured | −50.0, 0, +49.2 cents ± 0.05 cent relative to tune 64; phases continuous across the change |
@@ -831,7 +838,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E9.1 | KC 127, drawbars 0 | Key-downs, one per 100 ms | The click gate, and the burst at X, last round(0.004 × 4 f_s) voice-path samples; at the output node the mean peak-to-peak over the first 200 bursts is 0.60 V ± 0.02 V (inside the printed 0.5–0.7 V) and the averaged spectrum is flat ± 3 dB from 500 Hz to 15 kHz |
 | AC-E9.2 | KC 127 | Three key-downs in one frame; a key-down 2 ms after another; one 6 ms after | One burst; no second burst; a second burst. Lower-manual key-downs (Dual) also fire |
 | AC-E9.3 | KC 64 | Level at X of the first burst after `prepare()` | 64/127 of the KC 127 level ± 1 % |
-| AC-E10.1 | OD 0, 64, 127; sine at the overdrive input, 20 amplitudes from 1 mV to 5 V | Static transfer curve | Matches an independent Newton solution of the R-E10 equations within 1 % of Y or 1 mV; small-signal gain (1 mV) equals −(1 MΩ ∥ (R_p + r_d)) / R_i ± 1 % (−1.818, −1.809, −1.800); output never exceeds ± 4.5 V |
+| AC-E10.1 | OD 0, 64, 127; sine at the overdrive input, 20 amplitudes from 1 mV to 5 V | Static transfer curve | Matches an independent Newton solution of the R-E10 equations within 1 % of Y or 1 mV; small-signal gain (1 mV) equals −(1 MΩ ∥ ((α R_p + r_d) / α)) / R_i ± 1 % (−2.000, −1.897, −1.800); output never exceeds ± 4.5 V |
 | AC-E10.2 | OD 127, 1 kHz sine at 0.5 V at the overdrive input | Spectrum after decimation | Alias components ≤ −60 dB relative to the fundamental |
 | AC-E10.3 | BA and TR at 0, 64, 127; white noise or swept sines at the tone-control input, 96 kHz host rate | Response | 64: flat ± 0.01 dB; 0 / 127: the analytic shelves of R-E10 ± 0.3 dB from 20 Hz to 16 kHz, so half the dB gain at 250 Hz / 3 kHz, −11.90 / +11.90 dB at 20 Hz (bass) and −11.47 / +11.47 dB at 16 kHz (treble) |
 | AC-E11.1 | RF SLOW ↔ FAST | Rotor rates read | FAST settles to 6.897 Hz and 7.692 Hz ± 0.1 % (periods 145 ms / 130 ms); SLOW to the trims; after a switch the low rotor covers 63.2 % of the change in 4.84 s ± 2 %, the high rotor in 1.0 s ± 2 % |
@@ -840,7 +847,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E11.4 | FAST, AM trim 35 and 0; 2 kHz sine at the rotary input | Envelope of `wet_high` | Modulated at 7.692 Hz between 1.0 and 0.65 of its maximum ± 0.01; unmodulated at 0 |
 | AC-E11.5 | 200 Hz sine at the rotary input, depth trims 0 | RO off vs on, measured at `out` (the volume input) | Off: `out` = input bit for bit after 20 ms; on: `0.5·in + 0.7·wet_low + 0.7·wet_high` ± 0.1 dB; the RO change follows a 1 ms time constant ± 5 % |
 | AC-E11.6 | Mono vs Stereo, FAST | L and R compared | Mono: L = R bit-identical; Stereo: L bit-identical to the Mono render, R delays and AM are those of `−tri` |
-| AC-E12.1 | Expression 127: volume 0, 64, 127; then volume 127, expression 64 | Gain from rotary output to engine output | 0; 64/127 × 0.5; 0.5 (± 0.01 dB); 0.5 × (64/127)²; engine output never exceeds ± 1.0 |
+| AC-E12.1 | Expression 127: volume 0, 64, 127; then volume 127, expression 64 | Gain from rotary output to engine output | 0; 64/127 × 0.25; 0.25 (± 0.01 dB); 0.25 × (64/127)²; engine output never exceeds ± 1.0 (a 10 V sine at volume 127 reaches exactly ± 1.0) |
 | AC-E13.1 | Dual; the same key and drawbars on upper and lower | (P) outputs captured | Lower equals upper bit for bit; M_lower joins the mixer; Single mode renders no lower signal even with lower fields set |
 | AC-E14.1 | Native build with subnormal checks | 60 s of silence after a chord, 44.1/48/96 kHz | No subnormal in any state variable |
 | AC-E14.2 | Native build; allocation hook (replaced `operator new`/`malloc`) and a test-build mutex/log wrapper used by all project code | 10 s of notes, CCs, commands, mode switches | Zero allocations, locks or logs in `render()`/`midi()` |
@@ -863,22 +870,23 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
-| AC-P1.1 | Every control, both modes | Moved | Its §4.1 / §4.2 value changes; the Lower section has controls only in Dual; Single shows the wordmark there |
+| AC-P1.1 | Every control, both modes | Moved | Its §4.1 / §4.2 value changes; the lower manual has controls only in Dual; the wordmark shows in both |
 | AC-P2.1 | CLEAN | Each edit source; an unchanged-value host write (tested first); TUNE and VOLUME; a rename of the current slot | EDITED; still CLEAN; still CLEAN; still CLEAN |
 | AC-P3.1 | Every knob at 0, 64, 127 and every drawbar at 0, 4, 8 | Tooltip and host strings | Identical and formatted per R-P3 (`Upper 8' 4 = -12.0 dB`; drawbar 0 = `off`) |
 | AC-P4.1 | — | A free slot of the default bank is read | Fields and name equal R-P4 |
 | AC-F1.1 | Standalone with saved state on slot 5; a corrupt `state.bin`; web | Start | Slot 5 shown; reset notice and `state.bad` exists; the start card shows first and its dismissing click activates nothing |
 | AC-F3.1 | EDITED on slot 3, a chord held with percussion on | ▶; ◀ on slot 1 | Slot 4 loads with its name, CLEAN, the chord keeps sounding with the new registration, no percussion trigger; slot 64 |
 | AC-F4.1 | EDITED on slot 3 | STORE; "Store here" on row 9 | Slot 3 written with name, CLEAN, notice "Stored to 3"; slot 9 written and current |
-| AC-F5.1 | Registration manager | Load `.vcx3`; load `.vcx3bank`; rename a row to `é😀abcdefghijklm`; drag row 2 → 9; export bank and registration; a `.wav`; two files dropped; Cancel in the file dialog | Each as F-5 / §4.3 / §5.4 with the stated notices; the name becomes `??abcdefghij`; Cancel changes nothing |
+| AC-F5.1 | Registration manager | Load `.vtx3`; load `.vtx3bank`; rename a row to `é😀abcdefghijklm`; drag row 2 → 9; export bank and registration; a `.wav`; two files dropped; Cancel in the file dialog | Each as F-5 / §4.3 / §5.4 with the stated notices; the name becomes `??abcdefghij`; Cancel changes nothing |
 | AC-F6.1 | Dual with keys held on both manuals | Mode → Single → Dual | Lower keys released, upper keep sounding; panel redraws; lower fields unchanged after the round trip |
-| AC-F7.1 | Standalone (`VCX3_STATE_DIR`) and web | A drawbar edit and a STORE, quit within 1 s / reload; a failed standalone write; IndexedDB disabled | The same state returns; the previous `state.bin` stays intact and the status line and status message show; the status message "Changes will not be saved in this browser." shows |
+| AC-F6.2 | Desktop editor and web page, Single, one scale | Mode → Dual → Single; the same in a host that keeps its window size | Width 852 → 1400 → 852 × scale, height and saved scale unchanged; in that host the editor stays inside the area it has, saved scale unchanged |
+| AC-F7.1 | Standalone (`VTX3_STATE_DIR`) and web | A drawbar edit and a STORE, quit within 1 s / reload; a failed standalone write; IndexedDB disabled | The same state returns; the previous `state.bin` stays intact and the status line and status message show; the status message "Changes will not be saved in this browser." shows |
 | AC-F8.1 | Service overlay | High rotor slow rate typed 1.50, 9, abc; Reset; a trim change while CLEAN | 1.50; 2.00; reverted; 0.83; still CLEAN; values survive a restart |
 | AC-D1.1 | Every §4.7 field set to non-default values | `saveState` → `loadState` | All fields equal; expression is 127 |
 | AC-D1.2 | Blobs with bad CRC, bad magic, truncated, version 0; a newer-version blob; a zero-length blob | Loaded | First-run state and the notice; version-1 prefix loaded, no notice; first-run state, no notice |
 | AC-D4.1 | Empty storage | Start | The R-D4 state including the §4.2 and §4.4 defaults and default trims |
-| AC-D5.1 | A `.vcx3` and a `.vcx3bank` written by VCX3; files with `"vcx3": 2`, a missing key, 8 drawbars, a float, a drawbar value 9, a 20-character name, an extra key; a file of 1 MiB + 1 | Import then export; import | Byte-identical and in the §4.5 layout; rejected ×5 with the notice, name truncated to 12, extra key ignored; rejected |
-| AC-D5.2 | Panel-state names `GOSPEL 1`, empty, `___`, `con` | Export registration | `GOSPEL 1.vcx3`, `registration.vcx3`, `registration.vcx3`, `con_.vcx3` |
+| AC-D5.1 | A `.vtx3` and a `.vtx3bank` written by VTX-3; files with `"vtx3": 2`, a missing key, 8 drawbars, a float, a drawbar value 9, a 20-character name, an extra key; a file of 1 MiB + 1 | Import then export; import | Byte-identical and in the §4.5 layout; rejected ×5 with the notice, name truncated to 12, extra key ignored; rejected |
+| AC-D5.2 | Panel-state names `GOSPEL 1`, empty, `___`, `con` | Export registration | `GOSPEL 1.vtx3`, `registration.vtx3`, `registration.vtx3`, `con_.vtx3` |
 | AC-D6.1 | The default bank | Slots 1–9 play key 25 | Peak > −60 dBFS; names as §15.3 |
 
 ### 13.4 Plugin, UI, keyboard, licensing, build, performance
@@ -896,7 +904,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-K1.1 | Play on | Each mapped key | The R-K1 note, octave or footswitch effect occurs on the upper manual |
 | AC-K2.1 | Play on | Key repeat; octave change while held; blur; text focus; play toggled off; Ctrl+A; `isComposing`; Tab | No repeat note-on; the original note is released; all released ×3; no note ×2; focus moves |
 | AC-K2.2 | The plugin build | First open | Play is off; M turns it on |
-| AC-U1.1 | Knobs, drawbars, TUNE | Knob drag 20 px up, Ctrl-drag 20 px up, one wheel notch up, Shift + one notch up, typing 12 / abc; TUNE typed 10; drawbar drag 60 px down, typed 5, typed 9; a focused drawbar with Down, End | +10, +2, +1, +10, clamp 127 / revert; tune 77 (+10.2 cents); +2 positions, 5, 8; +1, 8 |
+| AC-U1.1 | Knobs, drawbars, TUNE | Knob drag 20 px up, Ctrl-drag 20 px up, one wheel notch up, Shift + one notch up, typing 12 / abc; TUNE typed 10; drawbar drag 60 px down, typed 5, typed 9; a focused drawbar with Down, End | +10, +2, +1, +10, clamp 127 / revert; tune 77 (+10.2 cents); +3 positions, 5, 8; +1, 8 |
 | AC-U2.1 | — | Each R-U2 shortcut | Its action occurs and no note sounds |
 | AC-U3.1 | Both modes | Tab from the first control to the last; axe-core; contrast script over `theme.css` | Every control receives focus once in R-U3 order with a visible ring; no missing names; R-U3 pairs ≥ 4.5:1 |
 | AC-SC1 | Chromium on Linux | Screenshots at 50/100/200 % in both modes, the manager, Settings, Service | ≤ 0.1 % pixel difference from committed baselines (generated by the implementer) |
@@ -920,7 +928,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | R-K1, R-K2 | AC-K1.1, AC-K2.x |
 | R-U1 – R-U3 | AC-U1.1 – AC-U3.1 |
 | R-L1 – R-L5 | AC-L1.1, AC-L4.1, AC-L5.1 |
-| F-1 – F-8 | AC-F1.1, AC-P2.1 (F-2), AC-F3.1, AC-F4.1, AC-F5.1, AC-F6.1, AC-F7.1, AC-F8.1 |
+| F-1 – F-8 | AC-F1.1, AC-P2.1 (F-2), AC-F3.1, AC-F4.1, AC-F5.1, AC-F6.1, AC-F6.2, AC-F7.1, AC-F8.1 |
 | §4.6, §5, §9, §15 | AC-PL1–PL3, AC-SC1–SC3, AC-N1.1, AC-B1/B2, AC-D6.1 |
 
 ## 14. Implementer's latitude
@@ -940,14 +948,14 @@ These are yours to decide. Record every such choice in `DECISIONS.md`.
 - **Repository layout.** Recommended:
 
   ```
-  vcx3/
+  vtx3/
     SPEC.md  KICKOFF.md  CMakeLists.txt  package.json
-    core/include/vcx3/  core/organ/ (tonegen.cpp keyscan.cpp harp_table.h filters.cpp mixer.cpp
+    core/include/vtx3/  core/organ/ (tonegen.cpp keyscan.cpp harp_table.h filters.cpp mixer.cpp
                                      percussion.cpp click.cpp overdrive.cpp tone.cpp rotary.cpp constants.h)
-    core/panel/  third_party/JUCE (submodule)
+    core/panel/
     tests/ (engine/ panel/ golden/)  plugin/  web/ (worklet.cpp, build.sh)
     ui/src/ (panel/ manager/ settings/ bridge.ts keyboard.ts theme.css fonts/)
-    banks/ (vcx3-default.vcx3bank, default/*.json)  tools/ (make_default_bank.py, bench/, capture/)
+    banks/ (vtx3-default.vtx3bank, default/*.json)  tools/ (make_default_bank.py, bench/, capture/)
     docs/  .github/workflows/
   ```
 - **Order of work.** Recommended, with gates: 1 tone generator and key scan (AC-E2, E3) → 2 harp table, filters, summers, mixer (AC-E4–E7) → 3 percussion, click, overdrive, tone (AC-E8–E10) → 4 rotary (AC-E11) → 5 state, panel logic, files → 6 WASM goldens → 7 plugin (pluginval) → 8 UI → 9 web and performance.
@@ -960,17 +968,17 @@ These are yours to decide. Record every such choice in `DECISIONS.md`.
 
 ### 15.1 How it is run
 
-The README documents configure, build and test for desktop with CMake ≥ 3.25 (options `VCX3_BUILD_PLUGIN`, `VCX3_BUILD_WEB`, `VCX3_BUILD_TESTS`) and the system packages each OS needs, the WASM build (`web/build.sh`, on macOS and Linux) and `npm run web` (from the repository root). `npm run web` needs the WASM build in `ui/public/`; if it is missing, it stops with a message naming `web/build.sh`.
+The README documents configure, build and test for desktop with CMake ≥ 3.25 (options `VTX3_BUILD_PLUGIN`, `VTX3_BUILD_WEB`, `VTX3_BUILD_TESTS`) and the system packages each OS needs, the WASM build (`web/build.sh`, on macOS and Linux) and `npm run web` (from the repository root). `npm run web` needs the WASM build in `ui/public/`; if it is missing, it stops with a message naming `web/build.sh`.
 
 **CI** (GitHub Actions): the matrix covers macOS (universal), Windows (MSVC), Ubuntu 24.04 (webkit2gtk-4.1) and wasm (on Ubuntu); it runs every §13 criterion, the licence check and the benchmarks; signing steps are present but skipped unless their secrets exist.
 
 ### 15.2 Web (local hosting)
 
-`web/build.sh` compiles `vcx3_core` plus `web/worklet.cpp` with the pinned emcc (`-O3 -msimd128 -sAUDIO_WORKLET -sWASM_WORKERS`) into `ui/public/`. `npm run web` starts the Vite dev server on `http://localhost:5173` (strict port: if it is taken, it exits with a message) with `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, also for `vite preview`. The page title is `VCX3`. Page states as §5.6.
+`web/build.sh` compiles `vtx3_core` plus `web/worklet.cpp` with the pinned emcc (`-O3 -msimd128 -sAUDIO_WORKLET -sWASM_WORKERS`) into `ui/public/`. `npm run web` starts the Vite dev server on `http://localhost:5173` (strict port: if it is taken, it exits with a message) with `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, also for `vite preview`. The page title is `VTX-3`. Page states as §5.6.
 
 ### 15.3 Default bank
 
-`banks/vcx3-default.vcx3bank` is generated by `tools/make_default_bank.py` (Python 3.10+, standard library only) from readable JSON in `banks/default/*.json`, and is committed. The build embeds the committed file into the core; building needs no Python.
+`banks/vtx3-default.vtx3bank` is generated by `tools/make_default_bank.py` (Python 3.10+, standard library only) from readable JSON in `banks/default/*.json`, and is committed. The build embeds the committed file into the core; building needs no Python.
 
 | Slot | Content |
 | --- | --- |
@@ -988,15 +996,15 @@ Each row is a (D) value a document check or a hardware measurement can replace, 
 | Top-octave divisors and duty | N set, `TOS_DUTY` 0.50 | Divider data sheet (some listings give this part a 30 % duty) |
 | Bus summing law, edge phase | linear, falling-edge | Tone-LSI data sheet, or scope one bus with 1, 2, 3 keys |
 | Scan clock | 2.6 ms frame | Scope the scan clock; record single-key attacks with KEY CLICK at 0 |
-| Signal level | A_S 0.25 V, 0.5 per volt | Output voltage of one 8′ key at full volume |
+| Signal level | A_S 0.25 V, 0.25 per volt | Output voltage of one 8′ key at full volume |
 | Drawbar law | 3 dB per step | Nine level readings on one drawbar |
 | Percussion | decay law, 6:1 ratio, linear VCA | Scope the envelope at decay min / max |
 | Key click | uniform noise, not retriggerable, instant gate edges, `CLICK_AMP_V` (the one-shot parts 270 kΩ / 0.022 µF compute to 6.5 ms against the printed 4 ms; its output is smoothed by 1 MΩ / 1000 pF) | Record bursts for single keys and fast repeats |
-| Overdrive | topology, diode parameters, ± 4.5 V (the chosen diodes give a small-signal gain of −1.8, not −2) | Re-read the stage on a cleaner scan; sine sweep at three knob positions |
+| Overdrive | topology (v1.3: the pot divides Y to the diodes, so OD 0 is clean; the earlier series topology distorted 4–8 % at OD 0), diode parameters, ± 4.5 V and the soft rail's 1 V knee (v1.4) (the chosen diodes give a small-signal gain of −1.8 at OD 127) | Re-read the stage on a cleaner scan; sine sweep at three knob positions |
 | Tone control | ± 12 dB, 250 Hz, 3 kHz | Derive from the Baxandall values, or sweep at min / centre / max |
 | Rotary effect | f_c, m, slow rates, AM depth and phase, mix gains, 800 Hz high-pass, pre-filter of the high path, 1.0 s high-rotor time constant | Sine sweeps and impulses into RETURN, recorded at the output on slow, fast and during switching; frequency-count both BBD clocks |
 | Dual mode | shared master oscillator, percussion on upper only | Two-manual service manual |
-| Panel artwork, cap colours, control positions | §5.2, §11 | Owner's manual photos |
+| Panel artwork, cap colours, control positions | §5.2, §11 | The owner's photo of a hardware panel (left block of a one-manual instrument) |
 | Real devices and browsers | — | Play the standalone and plugin with a real MIDI keyboard on each OS, in at least one DAW per format; the web build in Chrome, Edge and Safari |
 | Distribution | — | Signed and notarised installers; public hosting; a name and trade-dress check before any release |
 

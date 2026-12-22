@@ -1,0 +1,18 @@
+{
+  "vtx3": 1,
+  "name": "ROCK",
+  "upper": [8, 8, 8, 8, 0, 0, 0, 0, 0],
+  "upper_sel": 0,
+  "lower": [0, 0, 8, 8, 8, 0, 0, 0, 0],
+  "lower_sel": 0,
+  "perc_4": 0,
+  "perc_223": 0,
+  "perc_vol": 100,
+  "perc_decay": 40,
+  "click": 60,
+  "overdrive": 90,
+  "bass": 72,
+  "treble": 72,
+  "rotary_on": 1,
+  "rotary_fast": 0
+}

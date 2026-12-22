@@ -1,0 +1,25 @@
+/* Latin subsets copied from @fontsource/arimo 5.3.1 and @fontsource/oswald 5.3.0 (SIL OFL 1.1,
+   licence texts alongside). Bundled; nothing is loaded from a network (SPEC §9.5). */
+@font-face {
+  font-family: 'Arimo';
+  font-style: normal;
+  font-weight: 500;
+  font-display: block;
+  src: url('./arimo-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Arimo';
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url('./arimo-latin-600-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Oswald';
+  font-style: normal;
+  font-weight: 500;
+  font-display: block;
+  src: url('./oswald-latin-500-normal.woff2') format('woff2');
+}
