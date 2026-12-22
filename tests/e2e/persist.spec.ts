@@ -119,5 +119,21 @@ test('R-D3 web: the state lives in IndexedDB vtx3 / state / current as a §4.7 b
   await expect.poll(() => h.storedState(page), { timeout: 4000 }).not.toBeNull();
   const blob = (await h.storedState(page))!;
   expect(String.fromCharCode(...blob.slice(0, 4))).toBe('VTX3');
-  expect(blob[4] | (blob[5] << 8)).toBe(1);
+  expect(blob[4] | (blob[5] << 8)).toBe(2);
+});
+
+test('AC-D1.1 web: Top filters starts on Original, applies at once and survives a reload', async ({ page }) => {
+  await h.open(page);
+  await h.openSettings(page);
+  const original = page.getByTestId('settings-top-original');
+  const gentle = page.getByTestId('settings-top-gentle');
+  await expect(original).toHaveAttribute('aria-checked', 'true');
+  await gentle.click();
+  await expect(gentle).toHaveAttribute('aria-checked', 'true');
+  await expect(original).toHaveAttribute('aria-checked', 'false');
+  await h.closeOverlay(page);
+  await expect(h.editedDot(page)).toHaveCount(0); // a setting, not part of the registration
+  await h.reload(page);
+  await h.openSettings(page);
+  await expect(gentle).toHaveAttribute('aria-checked', 'true');
 });

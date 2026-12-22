@@ -393,6 +393,9 @@ std::size_t settingDisplayTo(Param p, int v, char* out, std::size_t cap) {
     case Param::RotaryOutput:
       b.put(v ? "Stereo" : "Mono");
       break;
+    case Param::TopFilters:
+      b.put(v ? "Gentle" : "Original");
+      break;
     case Param::KeyboardPlay:
       b.put(v ? "on" : "off");
       break;

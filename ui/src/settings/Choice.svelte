@@ -1,5 +1,5 @@
 <script lang="ts" generics="T">
-  // A two-button choice (Settings: Mode, Rotary output, Computer keyboard play).
+  // A two-button choice (Settings: Mode, Rotary output, Top filters, Computer keyboard play).
   let {
     label,
     testid,
@@ -45,7 +45,8 @@
     display: flex;
   }
   .choice :global(button) {
-    min-width: 84px;
+    width: 84px;
+    padding: 0 8px;
     border-radius: 0 !important;
   }
   .choice :global(button:first-child) {

@@ -4,7 +4,7 @@
 export interface UiActions {
   /**
    * A param changed by the UI, by bridge key: a registration field, a performance setting, a setting (Mode,
-   * Rotary output, Computer keyboard play, Zoom, receive channels) or a service trim (in integer steps).
+   * Rotary output, Top filters, Computer keyboard play, Zoom, receive channels) or a service trim (in integer steps).
    */
   setParam(key: string, value: number): void;
   /**

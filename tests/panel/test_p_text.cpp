@@ -163,6 +163,8 @@ TEST_CASE("§4.4 trim and setting displays", "[panel][text]") {
   CHECK(text::shownValue(Param::RO, 1).empty());
   CHECK(text::settingDisplay(Param::Mode, 1) == "Dual");
   CHECK(text::settingDisplay(Param::RotaryOutput, 0) == "Mono");
+  CHECK(text::settingDisplay(Param::TopFilters, 0) == "Original");
+  CHECK(text::settingDisplay(Param::TopFilters, 1) == "Gentle");
   CHECK(text::settingDisplay(Param::KeyboardPlay, 1) == "on");
   CHECK(text::settingDisplay(Param::Zoom, 0) == "Fit");
   CHECK(text::settingDisplay(Param::Zoom, 120) == "120 %");

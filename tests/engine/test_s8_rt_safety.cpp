@@ -494,6 +494,7 @@ TEST_CASE("AC-E14.2 10 s of notes, CCs, commands, mode switches: zero allocation
     switch (b % 50) {
       case 0: postAll(*inst, Command::setParam(Param::Mode, (b / 375) % 2)); break;   // mode switch every ~1 s
       case 3: postAll(*inst, Command::setParam(Param::RotaryOutput, (b / 300) % 2)); break;
+      case 5: postAll(*inst, Command::setParam(Param::TopFilters, (b / 150) % 2)); break;
       case 6: postAll(*inst, Command::setParam(Param::RF, (b / 50) % 2)); break;
       case 9: postAll(*inst, Command::setParam(Param::RO, (b / 100) % 2)); break;
       case 12: postAll(*inst, Command::simple(CommandType::SelectSlot, 1 + static_cast<int>(rnd() % 64u))); break;

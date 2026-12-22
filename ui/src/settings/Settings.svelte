@@ -45,6 +45,16 @@
         onchange={(v) => actions.setParam(KEY.rotaryOutput, v)}
       />
       <Choice
+        label="Top filters 5⅓′ and 2⅔′"
+        testid="settings-top-filters"
+        options={[
+          { value: 0, label: 'Original', testid: 'settings-top-original' },
+          { value: 1, label: 'Gentle', testid: 'settings-top-gentle' },
+        ]}
+        value={store.values[KEY.topFilters]}
+        onchange={(v) => actions.setParam(KEY.topFilters, v)}
+      />
+      <Choice
         label="Computer keyboard play"
         testid="settings-keyboard-play"
         options={[

@@ -36,6 +36,7 @@ std::vector<ParamValue> testRegistration(std::initializer_list<ParamValue> overr
   for (int i = vtx3::index(Param::TrimSlowLow); i <= vtx3::index(Param::TrimDrawbarLaw); ++i)
     r.emplace_back(vtx3::paramAt(i), vtx3::paramInfo(vtx3::paramAt(i)).def);
   r.emplace_back(Param::RotaryOutput, 0);
+  r.emplace_back(Param::TopFilters, 0);
   for (const ParamValue& o : overrides) r.push_back(o);
   return r;
 }

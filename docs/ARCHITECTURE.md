@@ -17,7 +17,7 @@ CMakeLists.txt  cmake/                    build (options VTX3_BUILD_PLUGIN / _WE
 core/include/vtx3/                        public API of vtx3_core
   instrument.h   Instrument, Mode (§9.4) + idle(), postFromAudio()
   command.h      Command, CommandType, Source            event.h      Event, EventType, NoticeKind
-  params.h       Param (all 46 values), ParamInfo table   state.h      Registration, NamedRegistration, CoreState, StateBlob
+  params.h       Param (all 47 values), ParamInfo table   state.h      Registration, NamedRegistration, CoreState, StateBlob
   state_codec.h  decodeState / encodeState / firstRunState / initRegistration
   text.h         R-P3 formatting & parsing, §4.3 names, notice texts
   files.h        §4.5 file parsing, canonical writing, export names
@@ -213,7 +213,7 @@ plugin) and before the first `loadState`; post `ReleaseMidiKeys` when a MIDI inp
 | `LoadRegistration` | `payload.reg` | F-5 `.vtx3`: panel state + name, EDITED, current slot unchanged. | `ParamChanged` (source File), `PanelName`, `EditedChanged` |
 | `LoadBankBegin` / `LoadBankPart` / `LoadBankCommit` | Part: `value` = slot, `payload.reg` | F-5 `.vtx3bank`, staged: Begin clears the staging area, 64 Parts fill it, Commit replaces all 64 slots atomically if every part arrived (otherwise nothing). Panel state, current slot and EDITED unchanged. Post all 66 in sequence (retry a failed `post`). | `SlotName` per changed slot |
 | `ResetState` | `value` = 1 with notice | First-run state (R-D4). | changes, `Notice` StateReset |
-| `RequestSnapshot` | `value` = token (echoed in `SnapshotBegin` / `SnapshotEnd`; 0 = none) | Emits the complete state. | `SnapshotBegin`, `ParamChanged` ×46 (source Snapshot), `EditedChanged`, `CurrentSlot`, `PanelName`, `SlotName` ×64, `SnapshotEnd` |
+| `RequestSnapshot` | `value` = token (echoed in `SnapshotBegin` / `SnapshotEnd`; 0 = none) | Emits the complete state. | `SnapshotBegin`, `ParamChanged` ×47 (source Snapshot), `EditedChanged`, `CurrentSlot`, `PanelName`, `SlotName` ×64, `SnapshotEnd` |
 | `ConfigurePlatform` | `value` = KeyboardPlay first-run default | Sets the first-run default (§4.4); if the state is still the untouched first-run state, also sets KeyboardPlay. | `ParamChanged` |
 
 A bank load is a staged sequence of ordinary commands rather than a large command or a second mailbox: it
@@ -243,7 +243,7 @@ Sources: `Panel`, `Host`, `Midi` (CC), `Keyboard` (footswitch), `Slot` (slot sel
 
 ## 8. Parameters
 
-`vtx3::Param` enumerates all 46 values; `paramInfo(p)` gives key, legend, range, default, step, kind and
+`vtx3::Param` enumerates all 47 values; `paramInfo(p)` gives key, legend, range, default, step, kind and
 whether it is saved. The first 30 are the registration fields in §4.1 order, the first 32 the host parameters in
 §4.6 order (host parameter index = `index(param)`).
 
@@ -258,19 +258,23 @@ whether it is saved. The first 30 are the registration fields in §4.1 order, th
 | 33–34 | UpperChannel, LowerChannel | `ch_upper ch_lower` | 0 = ALL, 1–16 / 1–16 |
 | 35–39 | Mode, RotaryOutput, KeyboardPlay, Zoom, WindowScale | `mode rot_stereo kbd_play zoom window_scale` | 0 Single/1 Dual; 0 Mono/1 Stereo; 0/1; 0 Fit or 50–200 step 10; 0 unset or 500–2000 (window scale in per mille) |
 | 40–45 | trims | `trim_slow_low trim_slow_high trim_depth_low trim_depth_high trim_am trim_law` | 20–200 (0.01 Hz), 20–200, 0–200 (%), 0–200, 0–100 (%), 20–40 (0.1 dB/step) |
+| 46 | TopFilters (R-E4a) | `top_filters` | 0 Original / 1 Gentle |
 
 ## 9. Signal chain and stage contract
 
 `Organ` (organ.cpp, frozen) owns the stages and runs, per internal chunk of h ≤ 32 host / 4h voice samples:
 
 ```
-ToneGenerator ─ 97 tones ─┬─ upper: HarpBuses → FixedFilterBank → FootageSummers → ManualMixer → M_upper
-                          └─ lower (Dual only): the same four stages         → M_lower
+ToneGenerator ─ 97 tones ─┬─ upper: HarpBuses → FixedFilterBank → [TopSplit] → FootageSummers → ManualMixer → M_upper
+                          └─ lower (Dual only): the same stages              → M_lower
 Percussion(P_upper 4', P_upper 2 2/3') → PERC        KeyClick → CLICK
 X = ((M_upper + M_lower) + PERC) + CLICK   (glue, in this order; M_lower = 0 in Single mode)
 Overdrive(X) → Y → ToneControl(Y) → T → Decimator(T) → rotary input (host rate)
 Rotary → out[L,R], wet_low[L,R], wet_high[L,R] → OutputStage → output node[L,R] (V) and float L/R
 ```
+
+TopSplit replaces the filtered bus 5 of 5⅓′ and 2⅔′ while "Top filters" is on Gentle (R-E4a) and does nothing
+otherwise.
 
 Rates: voice path 4 f_s up to and including the tone-control output; decimator, rotary, output at f_s.
 Buffers: `ToneBlock t[97][128]`, `BusBlock b[45][128]` (index `footage*5 + bus-1`), `FootageBlock p[9][128]`,
@@ -443,7 +447,7 @@ changes).
 
 | Message | Meaning |
 | --- | --- |
-| `{"t":"snapshot","platform":"standalone"\|"plugin"\|"web","params":{"u_16":{...},... all 46},"edited":false,"slot":1,"panel_name":"INIT","slots":["INIT",... 64],"status":[...],"notice":"…"?}` | The complete state; sent after `hello`, after a resync and whenever the UI (re)connects. `notice` carries a notice raised while no UI was connected (shown for 4 s). |
+| `{"t":"snapshot","platform":"standalone"\|"plugin"\|"web","params":{"u_16":{...},... all 47},"edited":false,"slot":1,"panel_name":"INIT","slots":["INIT",... 64],"status":[...],"notice":"…"?}` | The complete state; sent after `hello`, after a resync and whenever the UI (re)connects. `notice` carries a notice raised while no UI was connected (shown for 4 s). |
 | `{"t":"param","field":"u_8","value":4,"display":"…","typed":"…","buttons":[...]?,"source":"panel"\|"host"\|"midi"\|"keyboard"\|"slot"\|"file"\|"state"\|"platform"\|"test"}` | One param changed. |
 | `{"t":"edited","value":true}` | EDITED dot. |
 | `{"t":"slot","slot":4}` | Current slot. |

@@ -75,6 +75,7 @@ export const PARAMS: readonly ParamInfo[] = [
 export const KEY = {
   mode: 'mode',
   rotaryOutput: 'rot_stereo',
+  topFilters: 'top_filters',
   keyboardPlay: 'kbd_play',
   zoom: 'zoom',
   upperChannel: 'ch_upper',

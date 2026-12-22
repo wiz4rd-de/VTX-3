@@ -12,8 +12,8 @@
 namespace vtx3 {
 
 enum class LoadResult {
-  Ok,               // version 1: loaded
-  OkNewerVersion,   // newer version: the version-1 prefix was loaded, no notice
+  Ok,               // version 1 or 2: loaded
+  OkNewerVersion,   // newer version: the fields known here were loaded, no notice
   Empty,            // zero-length blob: first-run state, no notice
   Corrupt,          // bad magic / CRC / truncation / version 0: first-run state + notice "State was reset."
 };
@@ -22,7 +22,7 @@ enum class LoadResult {
 // INIT / default value (§4.1); names are normalised (§4.3). Expression is 127 (not saved, §4.2).
 LoadResult decodeState(const StateBlob& blob, CoreState& out);
 
-// Encodes the saved part of `s` (everything except Expression) as a version-1 blob.
+// Encodes the saved part of `s` (everything except Expression) as a version-2 blob.
 void encodeState(const CoreState& s, StateBlob& blob);
 
 // R-D4 first-run state: the default bank (§15.3), slot 1 loaded, CLEAN, the §4.2/§4.4 defaults and default

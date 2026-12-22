@@ -92,6 +92,25 @@ constexpr BusHarp kBusHarp[kNumFootages][kBusesPerFootage] = {
      {85, 96, 50, 61, FilterId::F8, 200000, false, "S35"}},
 };
 
+// R-E4a (D, v1.8), setting "Top filters" on Gentle: bus 5 of 5 1/3' and 2 2/3' split into the two tone groups the
+// keyer chip joins (S21 + S23 = S21', S10 + S11 = S10'). Each band has one of the R-E5 filters and its own input
+// resistor; the R_in of bus 5 (above) keeps setting the coupling corner of the footage summer.
+struct SplitBandHarp {
+  int footage;
+  uint8_t toneLo, toneHi;
+  FilterId filter;
+  uint32_t rInOhm;
+  bool r2Star;
+};
+constexpr int kNumSplitBands = 4;
+constexpr SplitBandHarp kSplitBands[kNumSplitBands] = {
+    {1, 60, 72, FilterId::F6, 200000, true},     // 5 1/3', keys 42..54
+    {1, 73, 79, FilterId::F7, 200000, true},     // 5 1/3', keys 55..61
+    {4, 72, 84, FilterId::F7, 220000, false},    // 2 2/3', keys 42..54
+    {4, 85, 91, FilterId::F8p, 220000, false},   // 2 2/3', keys 55..61
+};
+constexpr int kSplitFootages[2] = {1, 4};
+
 struct FootageSummer {
   double rfOhm;      // R_f (S)
   double ccFarad;    // C_c (S)

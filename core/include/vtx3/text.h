@@ -46,7 +46,7 @@ std::string shownValue(Param p, int value);
 std::string hostValue(Param p, int value, int drawbarLawTenths);
 // Service trims (§4.4 "Shown as"): `0.70 Hz`, `100 %`, `3.0 dB/step`.
 std::string trimDisplay(Param trim, int value);
-// Settings values for the UI: Mode `Single`/`Dual`, RotaryOutput `Mono`/`Stereo`, KeyboardPlay `on`/`off`,
+// Settings values for the UI: Mode `Single`/`Dual`, RotaryOutput `Mono`/`Stereo`, TopFilters `Original`/`Gentle`, KeyboardPlay `on`/`off`,
 // Zoom `Fit`/`50 %`..`200 %`, channels `ALL`/`1`..`16`. Empty for params without a display.
 std::string settingDisplay(Param p, int value);
 

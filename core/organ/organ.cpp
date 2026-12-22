@@ -22,6 +22,7 @@ void Organ::prepare(int hostRate) {
   tonegen_.prepare(voiceRate_);
   for (int m = 0; m < kNumManuals; ++m) {
     filters_[m].prepare(voiceRate_);
+    topSplit_[m].prepare(voiceRate_);
     summers_[m].prepare(voiceRate_);
     mixers_[m].prepare(voiceRate_);
   }
@@ -41,6 +42,7 @@ void Organ::reset(const EngineParams& p) {
   for (int m = 0; m < kNumManuals; ++m) {
     buses_[m].reset();
     filters_[m].reset();
+    topSplit_[m].reset(p);
     summers_[m].reset();
     mixers_[m].reset(p, m);
   }
@@ -60,12 +62,18 @@ void Organ::frame(const EngineParams& p, const LatchResult& keys, const FrameCtx
     // R-E13: on Single -> Dual the lower manual's filter and summer states start at zero.
     buses_[1].reset();
     filters_[1].reset();
+    topSplit_[1].reset(p);
     summers_[1].reset();
     mixers_[1].reset(p, 1);
   }
   dual_ = dual;
   for (int m = 0; m < kNumManuals; ++m)
-    if (keys.changed[m]) buses_[m].setLatched(keys.latched[m]);
+    if (keys.changed[m]) {
+      buses_[m].setLatched(keys.latched[m]);
+      topSplit_[m].setLatched(keys.latched[m]);
+    }
+  topSplit_[0].onFrame(p);
+  if (dual_) topSplit_[1].onFrame(p);
   mixers_[0].onFrame(p, 0, ctx);
   if (dual_) mixers_[1].onFrame(p, 1, ctx);
   perc_.onFrame(p, ctx);
@@ -118,6 +126,7 @@ void Organ::renderChunk(float* L, float* R, int h, const FrameCtx& ctx) {
     if (probe_)
       for (int b = 0; b < kNumBuses; ++b) VTX3_SIGNAL(probe_, Point::Bus, m * kNumBuses + b, bus.b[b], nv);
     filters_[m].process(bus, fout, nv, ctx);
+    topSplit_[m].process(tones, fout, nv, ctx);
     if (probe_)
       for (int b = 0; b < kNumBuses; ++b) VTX3_SIGNAL(probe_, Point::FilterOut, m * kNumBuses + b, fout.b[b], nv);
     summers_[m].process(fout, pout, nv, ctx);
@@ -206,6 +215,7 @@ void Organ::forEachState(StateVisitor& v) const {
   tonegen_.forEachState(v);
   for (int m = 0; m < kNumManuals; ++m) {
     filters_[m].forEachState(v);
+    topSplit_[m].forEachState(v);
     summers_[m].forEachState(v);
     mixers_[m].forEachState(v);
   }
