@@ -29,6 +29,10 @@ target_compile_features(vtx3_tests PRIVATE cxx_std_17)
 vtx3_apply_warnings(vtx3_tests)
 # Test code that computes inputs (generators, hashes of rendered output) follows the same FP rules.
 vtx3_apply_determinism(vtx3_tests)
+if(MSVC)
+  # UTF-8 command line: without it ctest cannot select the test cases with non-ASCII names.
+  target_sources(vtx3_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/common/utf8.manifest")
+endif()
 
 # Golden/test data: every tests/golden/*.txt is embedded and registered under its file stem, readable in
 # tests with vtx3test::goldenText("<stem>") (tests/common/harness.h). No file needs editing to add one.

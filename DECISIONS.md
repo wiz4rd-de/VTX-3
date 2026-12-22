@@ -1010,6 +1010,9 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   UnmatchedTestSpec` (one golden render set and the harp table), `tools/check_licences.py titles` and
   `tools/check_branding.py`. The alternatives are comma-separated because Catch2 v3 joins separate test-spec
   arguments with AND. `--warn UnmatchedTestSpec` fails the run if either name stops matching. Spec: owner rule.
+- **Test names on Windows:** `vtx3_tests` carries a manifest (`tests/common/utf8.manifest`) that makes UTF-8 its code
+  page. ctest passes each test name on the command line, and Windows otherwise converts the section sign in some
+  names to the ANSI code page, so that Catch2 finds no such test and fails. Spec: AC-B1.
 - **Benchmark command:** `tools/bench/run_bench.sh` (S8), whose output is also copied into the job summary.
   Spec: AC-N1.1.
 
