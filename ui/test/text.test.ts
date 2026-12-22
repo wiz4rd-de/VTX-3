@@ -44,22 +44,20 @@ describe('AC-U3.1 contrast script', () => {
   it('theme.css holds exactly the §11 tokens', () => {
     const css = readFileSync(fileURLToPath(new URL('../src/theme.css', import.meta.url)), 'utf8');
     expect(parseTokens(css)).toEqual({
-      '--body': '#1A1816',
-      '--panel': '#151515',
-      '--wood': '#5A3A22',
-      '--overlay': '#24221F',
-      '--tooltip': '#0E0E0E',
-      '--legend': '#ECE8DC',
-      '--legend-dim': '#A9A49A',
-      '--cap-brown': '#6B3F26',
-      '--cap-ivory': '#E9E2CE',
-      '--shaft': '#C9C9C6',
-      '--knob': '#101010',
-      '--knob-rim': '#B8B8B4',
-      '--pointer': '#ECE8DC',
-      '--button': '#2A2A2A',
-      '--led-on': '#FF3B2F',
-      '--led-off': '#3A1512',
+      '--body': '#141110',
+      '--panel': '#2F2B29',
+      '--wood': '#5E3220',
+      '--overlay': '#262220',
+      '--tooltip': '#0E0D0D',
+      '--legend': '#ECE9E1',
+      '--legend-dim': '#ABA69E',
+      '--cap-grey': '#64605E',
+      '--cap-ivory': '#E4E1D4',
+      '--shaft': '#1D1C20',
+      '--knob': '#151416',
+      '--pointer': '#F2EFE8',
+      '--led-on': '#FF2A3F',
+      '--led-off': '#35100F',
     });
   });
 

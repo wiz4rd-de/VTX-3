@@ -48,9 +48,10 @@ async function shot(name, query, o = {}) {
 }
 
 const demo = '?demo=1';
-await shot('single-100', demo);
+const SINGLE = { w: 852, h: 480 };
+await shot('single-100', demo, SINGLE);
 await shot('dual-100', `${demo}&mode=dual`);
-await shot('single-edited-notice', `${demo}&edited=1&notice=Stored%20to%203`);
+await shot('single-edited-notice', `${demo}&edited=1&notice=Stored%20to%203`, SINGLE);
 await shot('dual-50', `${demo}&mode=dual`, { w: 700, h: 240 });
 await shot('dual-200', `${demo}&mode=dual`, { w: 2800, h: 960 });
 await shot('letterbox', demo, { w: 1400, h: 800 });

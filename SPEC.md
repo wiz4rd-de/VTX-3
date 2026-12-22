@@ -1,6 +1,6 @@
 # VTX-3 — Product Spec
 
-Nov 11, 2026 · Marco Funk · v1.2 (ambiguity-reviewed; every change from v1.1 is listed in `VTX3-REVIEW.md`) · v1.3 Nov 30, 2026: R-E10 overdrive pot law, OD 0 is linear · v1.4 Nov 30, 2026: soft op-amp rails (R-E10) and output knee (R-E12) (`DECISIONS.md`, "Owner changes") · v1.5 Dec 22, 2026: product renamed to VTX-3 (`DECISIONS.md`, "Owner changes")
+Nov 11, 2026 · Marco Funk · v1.2 (ambiguity-reviewed; every change from v1.1 is listed in `VTX3-REVIEW.md`) · v1.3 Nov 30, 2026: R-E10 overdrive pot law, OD 0 is linear · v1.4 Nov 30, 2026: soft op-amp rails (R-E10) and output knee (R-E12) (`DECISIONS.md`, "Owner changes") · v1.5 Dec 22, 2026: product renamed to VTX-3 (`DECISIONS.md`, "Owner changes") · v1.6 Dec 22, 2026: panel layout and look after the owner's photo of the hardware, and a canvas width that depends on the mode (§4.4, §5.1, §5.2, §7.7, §11, F-6; `DECISIONS.md`, "Owner changes")
 
 This is the single source of truth for building VTX-3. Sections 1–13 and 15 are decided. §14 lists what is deliberately left to the implementer. Anything this spec does not cover is handled by the rule in KICKOFF.md: choose the simplest behaviour consistent with the overview, glossary and existing rules — the one that adds no new state, setting or UI — record it in `DECISIONS.md`, and continue.
 
@@ -84,7 +84,7 @@ Every term below is used with exactly this meaning in the rest of the spec.
 | **Overlay** | The registration manager, Settings or Service modal. At most one overlay is open at a time. |
 | **Notice** | A one-line message shown for 4 s (§5.3). |
 | **Status message** | A one-line message that stays while its condition lasts (§5.3). |
-| **Legend** | For a knob or drawbar: its host display name of §4.6 (`Upper 8'`, `Percussion volume`, `Volume`). For a button: the text printed on it. |
+| **Legend** | For a knob or drawbar: its host display name of §4.6 (`Upper 8'`, `Percussion volume`, `Volume`). For a button: its name `4′`, `2⅔′`, `ROTARY ON`, `SLOW/FAST`, `DRAWBAR`, `I`, `II` or `III` (the panel prints it with a group legend, §5.2). |
 | **Core** | The C++ library `vtx3_core` that owns all organ and panel state (§9.4). |
 | **Host** | The DAW running the plugin. |
 | **Volt** | The engine's signal unit. All levels in §7 are volts at the named circuit node. |
@@ -164,7 +164,7 @@ Volume, Tune and the two channels are saved in state. Expression is not saved an
 
 Each trim has a "Reset" control that restores its default, and the overlay has "Reset all". A trim change takes effect at the next frame boundary. Trims are stored as integer multiples of their step.
 
-**Zoom.** Desktop (plugin and standalone): a percentage sets the window size (percentage × 1400 × 480) immediately. Fit: on the first open, the window opens at 100 % if that fits the screen, otherwise at the largest 10 % step that fits; resizing the window by hand sets the scale directly and selects Fit. The window always reopens at its last scale, which is saved in state. Web: a percentage caps the scale and the canvas fits the viewport up to that cap; Fit fits the viewport.
+**Zoom.** Desktop (plugin and standalone): a percentage sets the window size (percentage × the canvas of the mode, §5.1) immediately. Fit: on the first open, the window opens at 100 % if that fits the screen, otherwise at the largest 10 % step that fits; resizing the window by hand sets the scale directly and selects Fit. The window always reopens at its last scale, which is saved in state. A mode change keeps the scale and changes the width (F-6). Web: a percentage caps the scale and the canvas fits the viewport up to that cap; Fit fits the viewport. On the web Single is scaled as if it were as wide as Dual, so its controls keep their size and the panel gets narrower; only below 100 % does it use the width it saves.
 
 ### 4.5 Files
 
@@ -233,26 +233,30 @@ The blob is little-endian. It begins with the ASCII magic `VTX3` and a u16 versi
 
 ### 5.1 Canvas and scaling
 
-One fixed layout of **1400 × 480 logical px**, drawn entirely as SVG/HTML vectors; no raster images. The layout is scaled uniformly to fit the window, keeping its aspect ratio and letterboxing the remainder in `--body`; the scale is clamped to 50–200 %, and the layout never reflows. Desktop windows have a fixed-aspect constrainer, minimum 700 × 240, maximum 2800 × 960; on the web the scale stops at 50 % and the page scrolls. Overlays are **900 × 420 logical px**, scaled with the canvas and centred, over a dimmed panel. All pointer distances in R-U1 are logical px.
+One fixed layout per mode, **852 × 480 logical px** in Single and **1400 × 480** in Dual, drawn entirely as SVG/HTML vectors; no raster images. The layout is scaled uniformly to fit the window, keeping its aspect ratio and letterboxing the remainder in `--body`; the scale is clamped to 50–200 %, and the layout never reflows. Desktop windows have a fixed-aspect constrainer, minimum 50 %, maximum 200 % of the mode's canvas; on the web the scale stops at 50 % and the page scrolls. Overlays are **900 × 420 logical px** (820 × 420 in Single), scaled with the canvas and centred, over a dimmed panel. All pointer distances in R-U1 are logical px.
 
 ### 5.2 Panel layout
 
-Boxes (x, y, w, h); inside each box the controls appear in the order listed.
+The panel follows the hardware: a walnut body with a lid above, end cheeks left and right and a rail below, around two charcoal plates. The **upper plate** (y 66–326) carries the small knobs and the drawbars, the **lower plate** (y 326–466) the large knobs and the switches. The plates reach from cheek to cheek: x 40–812 in Single, x 40–1360 in Dual. The wordmark `VTX-3` stands small in the lower right corner of the upper plate.
+
+Boxes (x, y, w, h); inside each box the controls appear in the order listed. "+548" is the offset of the lower manual.
 
 | Section | Box | Contents |
 | --- | --- | --- |
-| Registration bar | 20, 12, 1360, 40 | ◀ and ▶ buttons; slot number and name (`12 GOSPEL`; an empty name shows `12`), followed by a dot while EDITED; STORE button; MANAGER button; SETTINGS button; notice area (right-aligned) |
-| Master | 20, 64, 150, 396 | TUNE knob; VOLUME knob |
-| Tone | 186, 64, 150, 396 | BASS, TREBLE, OVERDRIVE, KEY CLICK knobs (2 × 2, in that reading order) |
-| Percussion | 352, 64, 170, 396 | 4′ and 2⅔′ buttons; VOLUME and DECAY knobs |
-| Upper | 538, 64, 330, 396 | nine drawbars; below them the selector buttons DRAWBAR, I, II, III |
-| Lower | 884, 64, 330, 396 | Dual: nine drawbars and selector buttons as Upper. Single: no controls; the box shows the wordmark `VTX-3` |
-| Rotary | 1230, 64, 150, 396 | ROTARY ON button; SLOW/FAST button |
+| Registration bar (on the lid) | 52, 10, 748 (Dual 1296), 40 | ◀ and ▶ buttons; slot number and name (`12 GOSPEL`; an empty name shows `12`), followed by a dot while EDITED; STORE button; MANAGER button; SETTINGS button; notice area (right-aligned) |
+| Tone (upper plate) | 48, 66, 218, 256 | Small knobs in three rows of two: TUNE, OVERDRIVE; BASS, TREBLE; PERCUS VOL, PERCUS DECAY |
+| Upper (upper plate) | 272, 66, 476, 256 | nine drawbars |
+| Lower (upper plate) | 820, 66, 476, 256 | Dual only: nine drawbars |
+| Master (lower plate) | 48, 330, 218, 130 | Large knobs VOLUME, KEY CLICK |
+| Percussion (lower plate) | 290, 330, 110, 130 | Ivory buttons `4′`, `2⅔′`; group legend PERCUSSION |
+| Upper selector (lower plate) | 424, 330, 228, 130 | Grey buttons `I`, `II`, `III` under a bracket PRESET, then DRAWBARS |
+| Lower selector (lower plate) | 972, 330, 228, 130 | Dual only: as Upper selector |
+| Rotary (lower plate) | 660 (Dual +548), 330, 114, 130 | Ivory buttons `ON` (ROTARY ON) and `FAST` (SLOW/FAST); group legend ROTARY EFFECT |
 
-- **Drawbars** are 28 px wide with a 240 px travel, pulled downwards: position 0 is fully up, 8 fully down. The shaft shows the numbers 1–8 as it is pulled out, and the footage is printed on the cap. Cap colours: `--cap-brown` for 16′, 5⅓′, 2⅔′, 1⅗′, 1⅓′; `--cap-ivory` for 8′, 4′, 2′, 1′.
-- **Knobs** are 48 px rotary with a pointer, 300° of travel, scale 0–10; BASS and TREBLE have a centre mark. Position = value/127.
-- **Buttons** are 30 × 30 with an LED. 4′, 2⅔′ and ROTARY ON are toggles, LED lit while on. SLOW/FAST is a toggle, LED lit while FAST. Selector buttons are radio buttons, LED on the selected one; clicking the selected one changes nothing.
-- In Dual mode the Upper and Lower boxes carry the headers `UPPER` and `LOWER`; in Single mode the Upper box carries no header.
+- **Drawbars** are 45 px wide with a 160 px travel (20 px per position), pulled downwards from under the lid: position 0 is fully up, 8 fully down. The black shaft shows white numbers as it is pulled out, 1 next to the cap; the footage is printed on the cap's front face. Cap colours: `--cap-grey` for 16′, 5⅓′, 2⅔′, 1⅗′, 1⅓′; `--cap-ivory` for 8′, 4′, 2′, 1′.
+- **Knobs** are black rotaries with a white pointer line, 44 px (small, fluted) or 62 px (large, smooth) wide, 300° of travel, with eleven scale ticks and no numbers. Position = value/127.
+- **Buttons** are 38 × 64 rocker-style switches with a round red LED at the top. 4′, 2⅔′ and ROTARY ON are toggles, LED lit while on. SLOW/FAST is a toggle, LED lit while FAST. Selector buttons are radio buttons, LED on the selected one; clicking the selected one changes nothing.
+- In Dual mode a bracket with the legend `UPPER` or `LOWER` stands below each set of drawbars; in Single mode there is none.
 - Every knob and drawbar shows its value on hover and accepts typed entry (R-U1, R-P3).
 
 ### 5.3 Registration bar, notices and status messages
@@ -332,7 +336,7 @@ There is no confirmation and no undo.
 ### F-6 Changing mode
 
 1. At the next frame boundary the engine switches. Single → Dual: the lower manual starts with no keys down. Dual → Single: all lower-manual keys are released at once.
-2. The panel redraws. The panel state, bank, current slot, EDITED flag and performance settings are unchanged.
+2. The panel redraws, wider in Dual and narrower in Single, at the same scale. Desktop windows change their width with it; if the Dual window does not fit on the screen, it opens at the largest 10 % step below the current scale that fits, which becomes the saved scale, with Zoom Fit. The standalone window moves as far as needed to stay on its screen. If a plugin host does not grant the new size, the whole panel is scaled into the area the host gives, and the saved scale is unchanged. The panel state, bank, current slot, EDITED flag and performance settings are unchanged.
 3. Upper-manual keys that are down keep sounding.
 
 ### F-7 Close, reload, relaunch
@@ -607,7 +611,7 @@ The base octave starts at 60 at every start and is not saved.
 **R-U1 Pointer.** Distances are logical px (§5.1). During a drag the value is `start value + trunc(distance / px per unit)`, clamped.
 
 - Knobs: drag vertically, upwards increases (1 unit per 2 px, Ctrl/Cmd 1 unit per 8 px); wheel: one notch up +1, down −1 (Shift ±10); a pixel-mode wheel or trackpad counts one notch per 100 px of accumulated delta. Double-click to type (R-P3 scale; Enter commits as round(v × 12.7), or for TUNE as round(cents × 64/50) + 64; Esc reverts; out-of-range clamps; non-numbers revert).
-- Drawbars: drag vertically, one position per 30 px, downwards increases; wheel: one notch down +1 position, up −1; double-click to type 0–8.
+- Drawbars: drag vertically, one position per 20 px (the drawn travel), downwards increases; wheel: one notch down +1 position, up −1; double-click to type 0–8.
 - Buttons: click. Hover shows the tooltip and never changes a value.
 - A wheel event over a knob or drawbar is consumed (`preventDefault`); elsewhere it scrolls the page as usual.
 
@@ -617,7 +621,7 @@ The base octave starts at 60 at every start and is not saved.
 
 **R-U3 Accessibility and contrast.**
 
-- Every control is reachable with Tab in visual order: registration bar, then the sections left to right, inside each section in the order of §5.2; overlays in reading order. Focus stays inside an open overlay.
+- Every control is reachable with Tab in visual order: registration bar, then the sections of the upper plate and those of the lower plate, each left to right, inside each section in the order of §5.2; overlays in reading order. Focus stays inside an open overlay.
 - Every control has an ARIA name equal to its legend (drawbars: `Upper 16'` …). The visible focus ring is 2 px `--legend`.
 - Overlay text (`--legend` on `--overlay`) and tooltip text (`--legend` on `--tooltip`) reach at least 4.5:1. Panel legends and drawbar numbers are exempt as a hardware replica and keep their ARIA names.
 
@@ -634,7 +638,7 @@ The base octave starts at 60 at every start and is not saved.
 | Microsoft WebView2 SDK | Microsoft's WebView2 SDK licence (BSD-style) | Windows only, fetched by the build, statically linked loader |
 | Svelte | MIT | Shipped in the UI bundle |
 | Vite, Vitest, Playwright, Catch2, axe-core | MIT / Apache-2.0 / BSL-1.0 / MPL-2.0 | Build and test only |
-| Barlow Condensed, Oswald | SIL OFL 1.1 | Bundled as woff2 |
+| Arimo, Oswald | SIL OFL 1.1 | Bundled as woff2 |
 | pluginval | GPL-3 | Downloaded by CI as a separate tool; never in the repo, never linked |
 | Service and owner's manuals | manufacturer's copyright | Numbers only; no scans, images or text in the repo |
 
@@ -763,22 +767,22 @@ None. VTX-3 uses no APIs, accounts or keys. Local platform services have defined
 
 ## 11. Visual direction
 
-**Look.** A late-1970s portable organ: a flat black metal panel between dark wood end cheeks (flat vector texture), white condensed legends, chrome-rimmed black knobs, brown and ivory drawbar caps, square push buttons with red LEDs. The registration bar is visibly an addition: a thin dark strip above the panel in the overlay style.
+**Look.** The hardware panel in the owner's photo: satin charcoal plates in a walnut body (vector grain, no raster texture), white grotesque capitals with thin bracket lines, black knobs with a white pointer line, black drawbar shafts with white numbers, grey and ivory two-step caps, tall grey and ivory switches in black cut-outs with round red LEDs. The registration bar is visibly an addition: dark plates let into the walnut lid. No manufacturer's logo or model lettering (R-L5).
 
 **Tokens**, frozen in `ui/src/theme.css`:
 
 ```css
 :root {
-  --body: #1A1816;  --panel: #151515;  --wood: #5A3A22;
-  --overlay: #24221F;  --tooltip: #0E0E0E;
-  --legend: #ECE8DC;  --legend-dim: #A9A49A;
-  --cap-brown: #6B3F26;  --cap-ivory: #E9E2CE;  --shaft: #C9C9C6;
-  --knob: #101010;  --knob-rim: #B8B8B4;  --pointer: #ECE8DC;
-  --button: #2A2A2A;  --led-on: #FF3B2F;  --led-off: #3A1512;
+  --body: #141110;  --panel: #2F2B29;  --wood: #5E3220;
+  --overlay: #262220;  --tooltip: #0E0D0D;
+  --legend: #ECE9E1;  --legend-dim: #ABA69E;
+  --cap-grey: #64605E;  --cap-ivory: #E4E1D4;  --shaft: #1D1C20;
+  --knob: #151416;  --pointer: #F2EFE8;
+  --led-on: #FF2A3F;  --led-off: #35100F;
 }
 ```
 
-**Fonts.** Barlow Condensed 500/600 for legends and numbers (`font-variant-numeric: tabular-nums`); Oswald 500 for the wordmark. Both bundled as woff2.
+**Fonts.** Arimo 500/600 for legends and numbers (`font-variant-numeric: tabular-nums`); Oswald 500 for the wordmark. Both bundled as woff2.
 
 ## 12. Out of scope
 
@@ -864,7 +868,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
-| AC-P1.1 | Every control, both modes | Moved | Its §4.1 / §4.2 value changes; the Lower section has controls only in Dual; Single shows the wordmark there |
+| AC-P1.1 | Every control, both modes | Moved | Its §4.1 / §4.2 value changes; the lower manual has controls only in Dual; the wordmark shows in both |
 | AC-P2.1 | CLEAN | Each edit source; an unchanged-value host write (tested first); TUNE and VOLUME; a rename of the current slot | EDITED; still CLEAN; still CLEAN; still CLEAN |
 | AC-P3.1 | Every knob at 0, 64, 127 and every drawbar at 0, 4, 8 | Tooltip and host strings | Identical and formatted per R-P3 (`Upper 8' 4 = -12.0 dB`; drawbar 0 = `off`) |
 | AC-P4.1 | — | A free slot of the default bank is read | Fields and name equal R-P4 |
@@ -873,6 +877,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-F4.1 | EDITED on slot 3 | STORE; "Store here" on row 9 | Slot 3 written with name, CLEAN, notice "Stored to 3"; slot 9 written and current |
 | AC-F5.1 | Registration manager | Load `.vtx3`; load `.vtx3bank`; rename a row to `é😀abcdefghijklm`; drag row 2 → 9; export bank and registration; a `.wav`; two files dropped; Cancel in the file dialog | Each as F-5 / §4.3 / §5.4 with the stated notices; the name becomes `??abcdefghij`; Cancel changes nothing |
 | AC-F6.1 | Dual with keys held on both manuals | Mode → Single → Dual | Lower keys released, upper keep sounding; panel redraws; lower fields unchanged after the round trip |
+| AC-F6.2 | Desktop editor and web page, Single, one scale | Mode → Dual → Single; the same in a host that keeps its window size | Width 852 → 1400 → 852 × scale, height and saved scale unchanged; in that host the editor stays inside the area it has, saved scale unchanged |
 | AC-F7.1 | Standalone (`VTX3_STATE_DIR`) and web | A drawbar edit and a STORE, quit within 1 s / reload; a failed standalone write; IndexedDB disabled | The same state returns; the previous `state.bin` stays intact and the status line and status message show; the status message "Changes will not be saved in this browser." shows |
 | AC-F8.1 | Service overlay | High rotor slow rate typed 1.50, 9, abc; Reset; a trim change while CLEAN | 1.50; 2.00; reverted; 0.83; still CLEAN; values survive a restart |
 | AC-D1.1 | Every §4.7 field set to non-default values | `saveState` → `loadState` | All fields equal; expression is 127 |
@@ -897,7 +902,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-K1.1 | Play on | Each mapped key | The R-K1 note, octave or footswitch effect occurs on the upper manual |
 | AC-K2.1 | Play on | Key repeat; octave change while held; blur; text focus; play toggled off; Ctrl+A; `isComposing`; Tab | No repeat note-on; the original note is released; all released ×3; no note ×2; focus moves |
 | AC-K2.2 | The plugin build | First open | Play is off; M turns it on |
-| AC-U1.1 | Knobs, drawbars, TUNE | Knob drag 20 px up, Ctrl-drag 20 px up, one wheel notch up, Shift + one notch up, typing 12 / abc; TUNE typed 10; drawbar drag 60 px down, typed 5, typed 9; a focused drawbar with Down, End | +10, +2, +1, +10, clamp 127 / revert; tune 77 (+10.2 cents); +2 positions, 5, 8; +1, 8 |
+| AC-U1.1 | Knobs, drawbars, TUNE | Knob drag 20 px up, Ctrl-drag 20 px up, one wheel notch up, Shift + one notch up, typing 12 / abc; TUNE typed 10; drawbar drag 60 px down, typed 5, typed 9; a focused drawbar with Down, End | +10, +2, +1, +10, clamp 127 / revert; tune 77 (+10.2 cents); +3 positions, 5, 8; +1, 8 |
 | AC-U2.1 | — | Each R-U2 shortcut | Its action occurs and no note sounds |
 | AC-U3.1 | Both modes | Tab from the first control to the last; axe-core; contrast script over `theme.css` | Every control receives focus once in R-U3 order with a visible ring; no missing names; R-U3 pairs ≥ 4.5:1 |
 | AC-SC1 | Chromium on Linux | Screenshots at 50/100/200 % in both modes, the manager, Settings, Service | ≤ 0.1 % pixel difference from committed baselines (generated by the implementer) |
@@ -921,7 +926,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | R-K1, R-K2 | AC-K1.1, AC-K2.x |
 | R-U1 – R-U3 | AC-U1.1 – AC-U3.1 |
 | R-L1 – R-L5 | AC-L1.1, AC-L4.1, AC-L5.1 |
-| F-1 – F-8 | AC-F1.1, AC-P2.1 (F-2), AC-F3.1, AC-F4.1, AC-F5.1, AC-F6.1, AC-F7.1, AC-F8.1 |
+| F-1 – F-8 | AC-F1.1, AC-P2.1 (F-2), AC-F3.1, AC-F4.1, AC-F5.1, AC-F6.1, AC-F6.2, AC-F7.1, AC-F8.1 |
 | §4.6, §5, §9, §15 | AC-PL1–PL3, AC-SC1–SC3, AC-N1.1, AC-B1/B2, AC-D6.1 |
 
 ## 14. Implementer's latitude
@@ -997,7 +1002,7 @@ Each row is a (D) value a document check or a hardware measurement can replace, 
 | Tone control | ± 12 dB, 250 Hz, 3 kHz | Derive from the Baxandall values, or sweep at min / centre / max |
 | Rotary effect | f_c, m, slow rates, AM depth and phase, mix gains, 800 Hz high-pass, pre-filter of the high path, 1.0 s high-rotor time constant | Sine sweeps and impulses into RETURN, recorded at the output on slow, fast and during switching; frequency-count both BBD clocks |
 | Dual mode | shared master oscillator, percussion on upper only | Two-manual service manual |
-| Panel artwork, cap colours, control positions | §5.2, §11 | Owner's manual photos |
+| Panel artwork, cap colours, control positions | §5.2, §11 | The owner's photo of a hardware panel (left block of a one-manual instrument) |
 | Real devices and browsers | — | Play the standalone and plugin with a real MIDI keyboard on each OS, in at least one DAW per format; the web build in Chrome, Edge and Safari |
 | Distribution | — | Signed and notarised installers; public hosting; a name and trade-dress check before any release |
 

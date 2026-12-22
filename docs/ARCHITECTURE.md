@@ -404,7 +404,7 @@ when there are several. The event path encodes into buffers allocated at constru
 
 - `display`: knobs and drawbars: the R-P3 tooltip `<legend> <v> = <engine value>` (also the host string);
   buttons (`perc_4 perc_223 rot_on rot_fast`): `<legend>: <state>` — `4': on`, `2 2/3': off`,
-  `ROTARY ON: off`, `SLOW/FAST: FAST` (legend = the printed `SLOW/FAST`, §5.2; DECISIONS.md); selectors
+  `ROTARY ON: off`, `SLOW/FAST: FAST` (legend `SLOW/FAST`, printed `FAST`, §5.2; DECISIONS.md); selectors
   (`u_sel l_sel`): the selected choice name (`II`); trims: the "Shown as" text (`0.70 Hz`); settings: their
   label (`Single`, `Mono`, `on`, `Fit` / `120 %`, `ALL` / `3`); `expression`, `window_scale`: "".
 - `typed`: the "v shown and typed" text that pre-fills a type-in field (`7.9`, `+10.2`, `4`, trims `0.70`);

@@ -271,23 +271,23 @@ export function drawbarKeys(prefix: 'u' | 'l'): string[] {
   return FOOTAGES.map(([id]) => `${prefix}_${id}`);
 }
 
-/** R-U3 Tab order: registration bar, then the sections left to right, each in §5.2 order (data-testids). */
+/** R-U3 Tab order: registration bar, then the upper and the lower plate, left to right in §5.2 order (data-testids). */
 export function tabOrder(mode: 'single' | 'dual'): string[] {
   const bar = ['bar-prev', 'bar-next', 'bar-slot', 'bar-store', 'bar-manager', 'bar-settings'];
-  const manual = (p: 'u' | 'l') => [...drawbarKeys(p), `${p}_sel_0`, `${p}_sel_1`, `${p}_sel_2`, `${p}_sel_3`];
+  const manuals = mode === 'dual' ? (['u', 'l'] as const) : (['u'] as const);
   const panel = [
     'g_tune',
-    'g_volume',
+    'overdrive',
     'bass',
     'treble',
-    'overdrive',
+    'perc_vol',
+    'perc_decay',
+    ...manuals.flatMap((p) => drawbarKeys(p)),
+    'g_volume',
     'click',
     'perc_4',
     'perc_223',
-    'perc_vol',
-    'perc_decay',
-    ...manual('u'),
-    ...(mode === 'dual' ? manual('l') : []),
+    ...manuals.flatMap((p) => [1, 2, 3, 0].map((i) => `${p}_sel_${i}`)),
     'rot_on',
     'rot_fast',
   ];

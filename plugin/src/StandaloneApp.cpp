@@ -26,14 +26,14 @@ namespace vtx3plug {
 
 namespace {
 
-const juce::Colour kBody{0xff1a1816};
+const juce::Colour kBody{0xff141110};
 constexpr const char* kNoAudioOutput = "No audio output available.";  // §5.3 / §10 status message
 constexpr const char* kKnownMidiInputs = "knownMidiInputs";
 
 int64_t nowMs() { return static_cast<int64_t>(juce::Time::getMillisecondCounterHiRes()); }
 
-// The window shows only the editor. Its resize limits are the editor's (fixed aspect ratio, 700 x 240 ...
-// 2800 x 960 for the content, §5.1), applied to the content area inside the native frame.
+// The window shows only the editor. Its resize limits are the editor's (fixed aspect ratio of the mode's
+// canvas, 50 ... 200 %, §5.1), applied to the content area inside the native frame.
 class MainWindow final : public juce::DocumentWindow {
 public:
   MainWindow() : DocumentWindow("VTX-3", kBody, DocumentWindow::minimiseButton | DocumentWindow::closeButton) {
@@ -45,12 +45,30 @@ public:
 
   void setEditor(juce::AudioProcessorEditor* e) {
     constrainer_.editor = e;
+    editor_ = dynamic_cast<Editor*>(e);
     setContentNonOwned(e, true);
   }
 
   void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
 
+  // The window follows the editor's size. When the editor grows by itself (Dual, F-6, or a zoom percentage), the
+  // window moves left or up as far as needed to stay on its screen; a resize by hand never moves it.
+  void childBoundsChanged(juce::Component* child) override {
+    DocumentWindow::childBoundsChanged(child);
+    if (editor_ == nullptr || child != editor_ || !editor_->applyingSize() || !isShowing()) return;
+    const auto* d = juce::Desktop::getInstance().getDisplays().getDisplayForRect(getScreenBounds());
+    if (d == nullptr) return;
+    juce::BorderSize<int> frame;
+    if (auto* peer = getPeer())
+      if (const auto f = peer->getFrameSizeIfPresent()) frame = *f;
+    const auto outer = frame.addedTo(getBounds());
+    const auto moved = outer.constrainedWithin(d->userBounds.toNearestIntEdges());
+    if (moved.getPosition() != outer.getPosition())
+      setTopLeftPosition(getPosition() + (moved.getPosition() - outer.getPosition()));
+  }
+
 private:
+  Editor* editor_ = nullptr;
   struct ContentConstrainer final : juce::BorderedComponentBoundsConstrainer {
     juce::ResizableWindow* window = nullptr;
     juce::AudioProcessorEditor* editor = nullptr;

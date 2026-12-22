@@ -27,6 +27,13 @@ public:
   void zoomSelected(int percent);
   // Sets the window to a scale (per mille) without treating it as a manual resize.
   void applyScale(int perMille);
+  // Single / Dual changed (F-6): the window takes the width of the mode's canvas at the same scale.
+  void modeChanged();
+  // Half a second after a mode change: takes the size the host really granted. (Public for the tests, which run
+  // no message loop.)
+  void settle();
+  // True while the editor itself sets its size (as opposed to the host or the window frame).
+  bool applyingSize() const { return applyingSize_; }
 
   bool hasWebView() const { return browser_ != nullptr; }
 
@@ -35,10 +42,16 @@ public:
   }
 
 private:
+  void applyLimits();
+  void setOwnSize(int w, int h);
+  void setScale(int perMille);
+
   Processor& proc_;
   std::unique_ptr<juce::WebBrowserComponent> browser_;
   juce::Label fallback_;
+  bool dual_;
   bool applyingSize_ = false;
+  int settling_ = 0;  // mode changes whose new size the host may not have answered yet
   int scale_ = 1000;
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Editor)
