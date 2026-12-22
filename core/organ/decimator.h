@@ -1,11 +1,12 @@
 // R-E1 decimator: voice path (4 f_s) -> host rate, flat +-0.1 dB to f_pass = min(20 kHz, 0.4535 f_s),
-// >= 90 dB attenuation from f_s - f_pass. latencySamples() = group delay in host samples, rounded (the
-// plugin reports it).
+// >= 90 dB attenuation from f_s / 2. latencySamples() = group delay in host samples, rounded (the plugin
+// reports it).
 //
-// Design (§14 latitude): one linear-phase FIR at the voice rate, a Kaiser-windowed quarter-band (4th-band)
-// low-pass with its cutoff at f_s / 2 (the midpoint of f_pass and f_s - f_pass), designed in prepare()
-// for a 100 dB stop band. Its length N = 8 D + 1 makes the group delay exactly D host samples:
-// host sample i is the FIR output at voice sample 4 i. D = 35 at 44.1 kHz, 20 at 48 kHz, 6 at 96 kHz.
+// Design (§14 latitude): one linear-phase FIR at the voice rate, a Kaiser-windowed low-pass with its cutoff
+// midway between f_pass and f_s / 2, designed in prepare() for a 100 dB stop band. The stop band starts at
+// f_s / 2 so that nothing folds back into the band between f_pass and f_s / 2 either: that is what the
+// whole-band aliasing limit of AudioPluginsCore measures (tests/aliasing). Its length N = 8 D + 1 makes the group delay exactly D host samples:
+// host sample i is the FIR output at voice sample 4 i. D = 69 at 44.1 kHz, 39 at 48 kHz, 11 at 96 kHz.
 #pragma once
 
 #include <vector>

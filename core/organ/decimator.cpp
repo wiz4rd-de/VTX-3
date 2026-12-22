@@ -22,21 +22,6 @@ double besselI0(double x) {
   return sum;
 }
 
-// sin(pi k / 4) exactly (k integer).
-double sinQuarterPi(int k) {
-  const double r = dmath::sqrt(0.5);
-  switch (((k % 8) + 8) % 8) {
-    case 0: return 0.0;
-    case 1: return r;
-    case 2: return 1.0;
-    case 3: return r;
-    case 4: return 0.0;
-    case 5: return -r;
-    case 6: return -1.0;
-    default: return -r;
-  }
-}
-
 }  // namespace
 
 void Decimator::prepare(int hostRate) {
@@ -44,7 +29,7 @@ void Decimator::prepare(int hostRate) {
   const double fs = static_cast<double>(hostRate);
   const double fv = fs * kOversample;
   const double fpass = kDecimPassbandMaxHz < kDecimPassbandRatio * fs ? kDecimPassbandMaxHz : kDecimPassbandRatio * fs;
-  const double fstop = fs - fpass;
+  const double fstop = 0.5 * fs;                               // nothing above f_s / 2 may fold back
   const double dw = 2.0 * dmath::kPi * (fstop - fpass) / fv;   // transition width, rad per voice sample
   const double a = kDesignStopbandDb;
   // Kaiser's estimate of the order, rounded up to a multiple of 8 so the group delay is whole host samples.
@@ -54,13 +39,15 @@ void Decimator::prepare(int hostRate) {
   latency_ = d;
   n_ = 8 * d + 1;
   const int c = 4 * d;                                         // centre tap
+  const double wc = dmath::kPi * (fpass + fstop) / fv;         // cutoff, rad per voice sample: mid-transition
   const double beta = 0.1102 * (a - 8.7);
   const double i0beta = besselI0(beta);
 
   taps_.assign(static_cast<std::size_t>(n_), 0.0);
   for (int k = 0; k <= c; ++k) {
-    // Ideal 4th-band low-pass sin(pi k/4) / (pi k), cutoff at fv / 8 = fs / 2; exactly 0 at k = 4, 8, ...
-    const double ideal = (k == 0) ? 0.25 : sinQuarterPi(k) / (dmath::kPi * static_cast<double>(k));
+    // Ideal low-pass sin(wc k) / (pi k).
+    const double ideal =
+        (k == 0) ? wc / dmath::kPi : dmath::sin(wc * static_cast<double>(k)) / (dmath::kPi * static_cast<double>(k));
     const double r = static_cast<double>(k) / static_cast<double>(c);
     const double w = besselI0(beta * dmath::sqrt(1.0 - r * r)) / i0beta;
     taps_[static_cast<std::size_t>(c + k)] = ideal * w;

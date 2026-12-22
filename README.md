@@ -5,8 +5,8 @@ and a locally hosted web build, sharing one Svelte UI. `SPEC.md` is the product 
 describes the code, `docs/STATE.md` the saved state, `docs/LICENSES.md` the licences, `DECISIONS.md` every choice
 the spec left open.
 
-Every command below runs from the repository root. Network access is needed at build time only (the JUCE
-submodule, Catch2, npm packages, the WebView2 SDK on Windows, emsdk, pluginval, Playwright's browsers); VTX-3
+Every command below runs from the repository root. Network access is needed at build time only
+(AudioPluginsCore, JUCE, Catch2, npm packages, the WebView2 SDK on Windows, emsdk, pluginval, Playwright's browsers); VTX-3
 itself never uses the network.
 
 ## Requirements
@@ -45,20 +45,26 @@ git clone https://github.com/emscripten-core/emsdk.git ~/emsdk
 
 ```sh
 git clone <repository-url> vtx3 && cd vtx3
-git submodule update --init --depth 1      # JUCE 9.0.5 in third_party/JUCE
+tools/fetch_core.sh --juce                 # AudioPluginsCore and JUCE in .cache/deps
 ```
 
-The submodule is needed for plugin builds and by the test AC-L4.1 (it reads JUCE's SPDX file).
+[AudioPluginsCore](https://github.com/wiz4rd-de/AudioPluginsCore) pins JUCE, Catch2 and pluginval;
+`cmake/Versions.cmake` pins its release (v2.0.0: JUCE 9.0.7, Catch2 v3.16.1, pluginval v1.0.4). CMake fetches what
+a build needs into `.cache/deps/` itself. The script is only needed for the test AC-L4.1 in a build without the
+plugin (it reads JUCE's SPDX file). To update, change the release tag there and the JUCE version in
+`docs/LICENSES.md`.
 
 ## CMake options
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `VTX3_BUILD_TESTS` | ON | Catch2 test binary `vtx3_tests` (links `vtx3_core_test`, the core with the test interface), the licence and branding tests, and with the plugin `vtx3_plugin_tests` |
+| `VTX3_BUILD_TESTS` | ON | Catch2 test binary `vtx3_tests` (links `vtx3_core_test`, the core with the test interface), the licence and branding tests, and with the plugin `vtx3_plugin_tests`, the aliasing tests `VTX3Tests` and a pluginval test |
 | `VTX3_BUILD_BENCH` | = `VTX3_BUILD_TESTS` | render benchmark `vtx3_bench` (`tools/bench`, links the release core) |
-| `VTX3_BUILD_PLUGIN` | OFF | JUCE plugin and standalone (adds `third_party/JUCE` and `plugin/`) |
+| `VTX3_BUILD_PLUGIN` | OFF | JUCE plugin and standalone (adds AudioPluginsCore with JUCE, and `plugin/`) |
 | `VTX3_BUILD_WEB` | OFF | Web AudioWorklet module (Emscripten only; `web/`, configured by `web/build.sh`) |
 | `VTX3_UI_DIST_DIR` | empty | an already built `ui/dist` for the plugin build, so it runs no npm |
+| `TEMPLATE_ALIASING_THRESHOLD_DB` | -90 | AudioPluginsCore's aliasing limit for AC-E1.5, in dB relative to the fundamental |
+| `TEMPLATE_PLUGINVAL_STRICTNESS` | 10 | strictness of the pluginval test in `ctest` (`TEMPLATE_ENABLE_PLUGINVAL=OFF` leaves it out) |
 | `VTX3_STANDALONE_TEST_BUILD` | `VTX3_BUILD_TESTS` | the standalone honours `VTX3_STATE_DIR` and `VTX3_LAUNCH_CHECK_MS` |
 
 ## Core library and tests
@@ -91,6 +97,9 @@ tools/run_pluginval.sh build-plugin                            # Linux: xvfb-run
   `%CommonProgramFiles%\VST3` (Windows: the build needs an elevated prompt), `~/.vst3` (Linux).
 - `ctest` here runs the core suite, the plugin tests (prefix `plugin: `, with the real `AudioProcessor`) and the AC-L
   checks, AC-L5.1 including this build's plugin metadata (Info.plist, `moduleinfo.json`, …).
+- The aliasing tests (AC-E1.5, prefix `VTX3Tests: `) play single notes through the plugin and fail when more than
+  -90 dB of the output, relative to the fundamental, is not a harmonic of the note. Alone:
+  `ctest --test-dir build-plugin -R aliasing`.
 - `tools/run_pluginval.sh` (AC-PL1) downloads pluginval v1.0.4 (GPL-3.0, a separate tool: never committed or
   linked) into `.cache/pluginval/`, checks its SHA-256 and validates at strictness 5: the VST3, and on macOS the
   installed AU. On Windows run it from Git Bash.
@@ -190,8 +199,8 @@ The only way to check the Ubuntu criteria (AC-B1, the cross-OS AC-E1.3 hashes, A
 another OS before CI. The script runs the Ubuntu commands above in an `ubuntu:24.04` container (pinned by
 digest; `linux/amd64`, as the GitHub runners, which Docker Desktop on Apple silicon runs with Rosetta) with the
 README's packages, clang and Node.js 22, on a copy of the working tree without its ignored files (no host build
-directories). It needs Docker and network access (packages, Catch2, the JUCE submodule if
-`third_party/JUCE` is not checked out, npm, pluginval); `JOBS` sets the parallelism (default 8, capped by the
+directories). It needs Docker and network access (packages, AudioPluginsCore, Catch2,
+JUCE, npm, pluginval); `JOBS` sets the parallelism (default 8, capped by the
 container's memory) and the log goes to `build-linux-docker/`. Under emulation a full `all` run takes much longer
 than natively, and its benchmark numbers would mean nothing, so it runs no benchmark.
 

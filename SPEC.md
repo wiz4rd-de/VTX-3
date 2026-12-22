@@ -1,6 +1,6 @@
 # VTX-3 — Product Spec
 
-Nov 11, 2026 · Marco Funk · v1.2 (ambiguity-reviewed; every change from v1.1 is listed in `VTX3-REVIEW.md`) · v1.3 Nov 30, 2026: R-E10 overdrive pot law, OD 0 is linear · v1.4 Nov 30, 2026: soft op-amp rails (R-E10) and output knee (R-E12) (`DECISIONS.md`, "Owner changes") · v1.5 Dec 22, 2026: product renamed to VTX-3 (`DECISIONS.md`, "Owner changes")
+Nov 11, 2026 · Marco Funk · v1.2 (ambiguity-reviewed; every change from v1.1 is listed in `VTX3-REVIEW.md`) · v1.3 Nov 30, 2026: R-E10 overdrive pot law, OD 0 is linear · v1.4 Nov 30, 2026: soft op-amp rails (R-E10) and output knee (R-E12) (`DECISIONS.md`, "Owner changes") · v1.5 Dec 22, 2026: product renamed to VTX-3 (`DECISIONS.md`, "Owner changes") · v1.7 Dec 22, 2026: build on AudioPluginsCore, whole-band aliasing limit (R-E1, R-L2, AC-E1.5; `DECISIONS.md`, "Owner changes")
 
 This is the single source of truth for building VTX-3. Sections 1–13 and 15 are decided. §14 lists what is deliberately left to the implementer. Anything this spec does not cover is handled by the rule in KICKOFF.md: choose the simplest behaviour consistent with the overview, glossary and existing rules — the one that adds no new state, setting or UI — record it in `DECISIONS.md`, and continue.
 
@@ -354,7 +354,7 @@ The engine rules define what VTX-3 sounds like; the tests in §13.1 check them n
 
 **R-E1 Rates, timing, smoothing.**
 
-- The engine runs at the host sample rate f_s, rounded to an integer number of Hz; supported and tested host rates are 44.1–192 kHz. The voice path runs at **4 f_s** (D) and is decimated to f_s by a filter that is flat within ± 0.1 dB from 0 to f_pass = min(20 kHz, 0.4535 f_s) and attenuates ≥ 90 dB from f_s − f_pass upwards; the rotary effect, volume and output run at f_s.
+- The engine runs at the host sample rate f_s, rounded to an integer number of Hz; supported and tested host rates are 44.1–192 kHz. The voice path runs at **4 f_s** (D) and is decimated to f_s by a filter that is flat within ± 0.1 dB from 0 to f_pass = min(20 kHz, 0.4535 f_s) and attenuates ≥ 90 dB from f_s / 2 upwards; the rotary effect, volume and output run at f_s.
 - An absolute host-sample counter starts at 0 at `prepare()`. **Frame boundary** j (j = 0, 1, 2, …) is host sample `B_j = ceil(j × 13 × f_s / 5000)`, computed in 64-bit integer arithmetic (2.6 ms = 13/5000 s); the voice path applies it at voice-path sample 4 B_j. Frames are independent of host block boundaries.
 - All incoming events take effect at the first frame boundary at or after their absolute sample position, so results do not depend on host block size. The position of a MIDI event is its block's start plus its sample offset. Commands and host parameter changes are stamped with the start of the block in which the audio thread first reads them; test builds may stamp commands with an explicit absolute position.
 - Knob-driven gains (PV, KC, BA, TR, volume, expression) and drawbar gains move from their current value to a new target linearly over **5 ms** (D): round(0.005 × rate) samples at the rate of the stage that applies them, starting at the frame boundary, ending exactly on the target. A new target during a ramp starts a new ramp from the current value. For BA and TR the shelf gain in dB ramps. OD moves its pot resistance R_p the same way. Selector and ROTARY ON changes use the 1 ms laws of R-E7 and R-E11. PD, the percussion switches, RF, tune and the trims step at the frame boundary.
@@ -629,7 +629,8 @@ The base octave starts at 60 at every start and is not saved.
 
 | Source | Licence | Rule |
 | --- | --- | --- |
-| JUCE 9.x (latest release tag, pinned) | Starter EULA | Git submodule, unmodified; includes lunasvg (MIT), listed in `docs/LICENSES.md` |
+| JUCE 9.x (the release AudioPluginsCore pins) | Starter EULA | Fetched by the build, unmodified; includes lunasvg (MIT), listed in `docs/LICENSES.md` |
+| AudioPluginsCore (own shared build and test code, pinned release tag) | MIT | Build and test only, fetched by the build; pins JUCE, Catch2 and pluginval |
 | VST3 SDK | MIT | Via JUCE |
 | Microsoft WebView2 SDK | Microsoft's WebView2 SDK licence (BSD-style) | Windows only, fetched by the build, statically linked loader |
 | Svelte | MIT | Shipped in the UI bundle |
@@ -640,7 +641,7 @@ The base octave starts at 60 at every start and is not saved.
 
 Other third-party components are allowed only under MIT, BSD, ISC, zlib, Apache-2.0, BSL-1.0 or OFL (MPL-2.0 for build and test tools only), each recorded in `docs/LICENSES.md` and `DECISIONS.md`.
 
-**R-L3 Licence check (CI).** The build fails if any git-tracked first-party file contains the full title of the GNU GPL or of the GNU AGPL. Excluded: the JUCE submodule and other submodules, `docs/`, `SPEC.md` and `KICKOFF.md`. The check script assembles the titles from fragments so it does not contain them itself.
+**R-L3 Licence check (CI).** The build fails if any git-tracked first-party file contains the full title of the GNU GPL or of the GNU AGPL. Excluded: submodules, `docs/`, `SPEC.md` and `KICKOFF.md`. The check script assembles the titles from fragments so it does not contain them itself.
 
 **R-L4 `docs/LICENSES.md`** lists every shipped component with its licence, and the build and test tools separately.
 
@@ -808,6 +809,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E1.2 | The same MIDI stream (notes, CCs, program changes at fixed absolute positions) | Rendered with host block sizes 1, 7, 64, 513, 8192, 0 | Bit-identical to the block-64 render; 0 renders nothing |
 | AC-E1.3 (goldens) | 16 renders: default-bank slots 2–9 × rotary as stored / RO on with RF FAST, each set before `prepare()`, 48 kHz; note-ons for keys 13, 25, 29, 32 at sample 0, note-offs at 48 000, 72 000 samples rendered | Rendered on all three OSes and WASM | SHA-256 of the interleaved little-endian float32 output equals the committed golden hash |
 | AC-E1.4 | KC 0 → 127 and U3 0 → 8 written at one frame boundary | Gains observed | Each reaches its target linearly in 5 ms ± 1 sample |
+| AC-E1.5 | Plugin at 44.1 and 48 kHz; one drawbar at 8, percussion, click and rotary off, volume 127; OD 0, 64, 127, and OD, BA, TR 127 | Single notes on every footage, fundamentals from 100 Hz, output measured with AudioPluginsCore's aliasing meter | Everything from 0 Hz to f_s / 2 that is not DC or a harmonic of the note sums to < −90 dB relative to the fundamental (`TEMPLATE_ALIASING_THRESHOLD_DB`) |
 | AC-E2.1 | Tune 64 | Tones 85–96 captured | Frequencies 2 000 240 / N for the twelve N of R-E2 ± 0.01 cent; each within ± 2 cents of 4434.92 … 8372.02 Hz (R); deviations from equal temperament equal the R-E2 list ± 0.02 cent |
 | AC-E2.2 | Tune 64 | Tones 0, 12, 24, 48, 84 and tones 1–11 captured | Tone t − 12k = tone t / 2^k exactly; tone 0 = 32.69 Hz; no tone above tone 96 exists; every divided tone has duty 50 % ± 0.1 %; each edge of tone t − 12 coincides with a falling edge of tone t within one voice-path sample |
 | AC-E2.3 | Tune 0, 64, 127 | Tone 57 (A5 divider) measured | −50.0, 0, +49.2 cents ± 0.05 cent relative to tune 64; phases continuous across the change |
@@ -945,7 +947,7 @@ These are yours to decide. Record every such choice in `DECISIONS.md`.
     SPEC.md  KICKOFF.md  CMakeLists.txt  package.json
     core/include/vtx3/  core/organ/ (tonegen.cpp keyscan.cpp harp_table.h filters.cpp mixer.cpp
                                      percussion.cpp click.cpp overdrive.cpp tone.cpp rotary.cpp constants.h)
-    core/panel/  third_party/JUCE (submodule)
+    core/panel/
     tests/ (engine/ panel/ golden/)  plugin/  web/ (worklet.cpp, build.sh)
     ui/src/ (panel/ manager/ settings/ bridge.ts keyboard.ts theme.css fonts/)
     banks/ (vtx3-default.vtx3bank, default/*.json)  tools/ (make_default_bank.py, bench/, capture/)

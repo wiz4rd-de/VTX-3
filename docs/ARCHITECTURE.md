@@ -35,7 +35,8 @@ core/panel/                               panel model, text, files, state codec,
 core/src/                                 instrument glue: queues, token, frame loop, MIDI parser, params table, test access
 tests/common/  tests/engine/  tests/panel/  tests/golden/   Catch2 tests; helpers; golden data
 tools/harp_golden.py                      independent generator of tests/golden/harp_61x9.txt (AC-E4.1)
-third_party/JUCE                          JUCE 9.0.5 submodule (plugin slice only)
+cmake/Versions.cmake                      the AudioPluginsCore pin: JUCE (plugin builds), Catch2, pluginval
+tests/aliasing/                           AC-E1.5, AudioPluginsCore's aliasing meter on the plugin (C++20)
 ```
 
 Later slices add `plugin/` (S10), `web/` (S11), `ui/` (S9), `banks/` and `tools/make_default_bank.py` (S7),
@@ -95,7 +96,7 @@ tests/run_wasm_tests.sh "AC-E5.1*"         # a test spec
 ```
 
 - Targets: `vtx3_core` (release core, used by plugin/web) and `vtx3_core_test` (same sources with
-  `VTX3_TEST_BUILD=1`: the test interface and probes). `vtx3_tests` links `vtx3_core_test` and Catch2 v3.9.1.
+  `VTX3_TEST_BUILD=1`: the test interface and probes). `vtx3_tests` links `vtx3_core_test` and Catch2 (the version AudioPluginsCore pins).
 - Every target whose code computes rendered output **or test inputs** is compiled with the determinism flags
   (`-ffp-contract=off`, no fast-math; MSVC `/fp:precise`). Test generators must be deterministic too: the
   same test computes the same inputs natively and under WASM.

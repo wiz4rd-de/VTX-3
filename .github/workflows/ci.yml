@@ -41,8 +41,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: JUCE submodule (its SPDX file lists the code of the linked modules)
-        run: git submodule update --init --depth 1
+      - name: JUCE at AudioPluginsCore's pin (its SPDX file lists the code of the linked modules)
+        run: tools/fetch_core.sh --juce
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -154,8 +154,6 @@ jobs:
           for lang in C CXX OBJC OBJCXX; do echo "CMAKE_${lang}_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"; done
           CCACHE_DIR="$HOME/.ccache" ccache --zero-stats
 
-      - name: Submodules (README)
-        run: git submodule update --init --depth 1
       - name: Configure (README; plugin and tests)
         run: |
           # shellcheck disable=SC2086

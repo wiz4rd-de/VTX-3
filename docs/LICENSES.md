@@ -6,7 +6,7 @@ licence (SPEC R-L2, R-L4), then, separately, the build and test tools, which nev
 
 `tools/check_licences.py components` (ctest `AC-L4.1 …`, and CI) checks this file against machine-readable
 sources: the JUCE modules the plugin links (`plugin/CMakeLists.txt`, closed over the module dependencies in
-`third_party/JUCE/JUCE.spdx.json`) with the third-party code they contain, the WebView2 SDK pin, the Emscripten
+`JUCE.spdx.json` of the JUCE checkout in `.cache/deps`) with the third-party code they contain, the WebView2 SDK pin, the Emscripten
 pin of `web/build.sh`, the npm production dependencies (`npm ls --omit=dev --all`), the fonts of
 `ui/src/fonts/fonts.css`, and the whole npm tree of `package-lock.json` (every platform). A row matches by its
 first cell (the name), its version and its licence. The same script applies R-L2's licence rule to every npm
@@ -18,28 +18,28 @@ the previous 12 months).
 
 ## 1. Shipped components
 
-### 1.1 JUCE 9.0.5 (plugin and standalone; `third_party/JUCE`, git submodule, unmodified)
+### 1.1 JUCE 9.0.7 (plugin and standalone; fetched by the build at the version AudioPluginsCore pins, unmodified)
 
 The modules the plugin links. All are JUCE's own code under the JUCE 9 Starter EULA.
 
 | Component | Version | Licence | Notes |
 | --- | --- | --- | --- |
-| `juce_audio_basics` | 9.0.5 | JUCE 9 Starter EULA | |
-| `juce_audio_devices` | 9.0.5 | JUCE 9 Starter EULA | standalone audio and MIDI devices |
-| `juce_audio_formats` | 9.0.5 | JUCE 9 Starter EULA | dependency of `juce_audio_utils` |
-| `juce_audio_plugin_client` | 9.0.5 | JUCE 9 Starter EULA | VST3 / AU / Standalone wrappers |
-| `juce_audio_processors` | 9.0.5 | JUCE 9 Starter EULA | |
-| `juce_audio_processors_headless` | 9.0.5 | JUCE 9 Starter EULA | |
-| `juce_audio_utils` | 9.0.5 | JUCE 9 Starter EULA | device selector of the standalone |
-| `juce_core` | 9.0.5 | JUCE 9 Starter EULA | |
-| `juce_data_structures` | 9.0.5 | JUCE 9 Starter EULA | |
-| `juce_events` | 9.0.5 | JUCE 9 Starter EULA | |
-| `juce_graphics` | 9.0.5 | JUCE 9 Starter EULA | |
-| `juce_gui_basics` | 9.0.5 | JUCE 9 Starter EULA | |
-| `juce_gui_extra` | 9.0.5 | JUCE 9 Starter EULA | `WebBrowserComponent` |
+| `juce_audio_basics` | 9.0.7 | JUCE 9 Starter EULA | |
+| `juce_audio_devices` | 9.0.7 | JUCE 9 Starter EULA | standalone audio and MIDI devices |
+| `juce_audio_formats` | 9.0.7 | JUCE 9 Starter EULA | dependency of `juce_audio_utils` |
+| `juce_audio_plugin_client` | 9.0.7 | JUCE 9 Starter EULA | VST3 / AU / Standalone wrappers |
+| `juce_audio_processors` | 9.0.7 | JUCE 9 Starter EULA | |
+| `juce_audio_processors_headless` | 9.0.7 | JUCE 9 Starter EULA | |
+| `juce_audio_utils` | 9.0.7 | JUCE 9 Starter EULA | device selector of the standalone |
+| `juce_core` | 9.0.7 | JUCE 9 Starter EULA | |
+| `juce_data_structures` | 9.0.7 | JUCE 9 Starter EULA | |
+| `juce_events` | 9.0.7 | JUCE 9 Starter EULA | |
+| `juce_graphics` | 9.0.7 | JUCE 9 Starter EULA | |
+| `juce_gui_basics` | 9.0.7 | JUCE 9 Starter EULA | |
+| `juce_gui_extra` | 9.0.7 | JUCE 9 Starter EULA | `WebBrowserComponent` |
 | `@juce-framework/webview` | 1.0.0 | JUCE 9 Starter EULA | JUCE's own interop script, compiled into `juce_gui_extra` and injected into the editor's page; the UI does not import the npm package |
 
-Third-party code inside those modules, as JUCE 9.0.5's `JUCE.spdx.json` lists it (SPDX identifiers). JUCE
+Third-party code inside those modules, as JUCE 9.0.7's `JUCE.spdx.json` lists it (SPDX identifiers). JUCE
 compiles it into the module; listed for every OS even where a platform API replaces it.
 
 | Component | Version | Licence | Notes |
@@ -136,11 +136,12 @@ linked, not in the repository) may have any licence; pluginval is GPL-3.0 and is
 | CMake | ≥ 3.25 | BSD-3-Clause | |
 | Ninja | any | Apache-2.0 | |
 | Apple clang (Xcode), MSVC (Visual Studio 2022), GCC | — | the vendors' licences | compilers; GCC is GPL-3.0, its runtime exception covers the output |
-| Catch2 | 3.9.1 | BSL-1.0 | fetched by CMake (`FetchContent`), linked into the test binaries only |
+| AudioPluginsCore | v2.0.0 | MIT | Marco Funk's shared CMake modules and test harness; fetched by CMake, its harness is compiled into `VTX3Tests` only |
+| Catch2 | 3.16.1 | BSL-1.0 | fetched by CMake (`FetchContent`), linked into the test binaries only |
 | emsdk / Emscripten | 6.0.13 | MIT or University of Illinois/NCSA | toolchain of the WASM tests, the web build and the WASM benchmark |
 | Node.js | ≥ 22.12 (CI: 22.23.4) | MIT | runs the UI tool chain, the WASM tests and benchmark; bundles npm (Artistic-2.0) |
 | Python | ≥ 3.10 | PSF-2.0 | `tools/*.py` (standard library only) |
-| Git | any | GPL-2.0 | version control, submodules; run, never linked |
+| Git | any | GPL-2.0 | version control, fetching sources; run, never linked |
 | pluginval | v1.0.4 | GPL-3.0 | downloaded by `tools/run_pluginval.sh` into `.cache/pluginval/` (SHA-256 pinned); never committed, vendored or linked |
 | Microsoft.Web.WebView2 (SDK headers) | 1.0.3485.44 | BSD-3-Clause | build input on Windows; its static loader ships (section 1.2) |
 | Playwright browsers | Chromium 158.0.8127.18 (r1254), WebKit r2388 | Chromium: BSD-3-Clause and others; WebKit: LGPL-2.1 and BSD-2-Clause | downloaded by `npx playwright install` for the e2e tests |

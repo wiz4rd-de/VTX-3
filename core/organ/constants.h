@@ -15,7 +15,7 @@ constexpr int kOversample = 4;                      // (D) R-E1: voice path at 4
 constexpr double kDecimPassbandMaxHz = 20000.0;     // (D) R-E1: f_pass = min(20 kHz, 0.4535 f_s)
 constexpr double kDecimPassbandRatio = 0.4535;      // (D) R-E1
 constexpr double kDecimPassbandRippleDb = 0.1;      // (D) R-E1: flat within +-0.1 dB up to f_pass
-constexpr double kDecimStopbandDb = 90.0;           // (D) R-E1: >= 90 dB from f_s - f_pass upwards
+constexpr double kDecimStopbandDb = 90.0;           // (D) R-E1: >= 90 dB from f_s / 2 upwards
 constexpr int64_t kFrameNum = 13;                   // (D) R-E1/R-E3: frame = 13/5000 s = 2.6 ms
 constexpr int64_t kFrameDen = 5000;                 // (D) R-E1/R-E3
 constexpr int kFrameBits = 65;                      // (R) R-E3: 65-bit scan frame
