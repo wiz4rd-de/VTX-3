@@ -55,12 +55,12 @@ double passbandEdge(double fs) { return std::min(20000.0, 0.4535 * fs); }
 
 struct BandResult {
   double passDevDb = 0.0;      // max |dB| deviation from 0 dB over 0 .. f_pass
-  double stopDb = 0.0;         // max level in dB from f_s - f_pass to the voice-rate Nyquist frequency
+  double stopDb = 0.0;         // max level in dB from f_s / 2 to the voice-rate Nyquist frequency
 };
 
 BandResult bands(const DecimatorResponse& r, std::size_t fftSize) {
   const double fv = 4.0 * r.fs;
-  const double fp = passbandEdge(r.fs), fst = r.fs - fp;
+  const double fp = passbandEdge(r.fs), fst = 0.5 * r.fs;
   std::vector<b::Cplx> a(fftSize, b::Cplx(0.0, 0.0));
   for (std::size_t j = 0; j < r.h.size(); ++j) a[j] = b::Cplx(r.h[j], 0.0);
   fft(a);
@@ -88,7 +88,7 @@ std::size_t peakIndex(const std::vector<double>& h) {
 
 }  // namespace
 
-TEST_CASE("R-E1 decimator: flat +-0.1 dB to f_pass, >= 90 dB from f_s - f_pass, at 44.1 to 192 kHz",
+TEST_CASE("R-E1 decimator: flat +-0.1 dB to f_pass, >= 90 dB from f_s / 2, at 44.1 to 192 kHz",
           "[engine][decimator]") {
   for (double fs : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
     const DecimatorResponse r = measureDecimator(fs);
@@ -143,7 +143,7 @@ TEST_CASE("AC-E1.1 an impulse at the tone-control input peaks latencySamples() l
     for (std::size_t i = 1; i < out.L.size(); ++i)
       if (std::fabs(out.L[i]) > std::fabs(out.L[peak])) peak = i;
     INFO("fs " << fs << " latency " << latency << " peak at " << peak);
-    CHECK(std::fabs(out.L[peak]) > 0.05f);
+    CHECK(std::fabs(out.L[peak]) > 0.02f);   // the impulse, not silence: 0.25 x the centre tap (0.18 to 0.24)
     CHECK(std::llabs(static_cast<long long>(peak) - (kAt + latency)) <= 1);
     CHECK(std::memcmp(out.L.data(), out.R.data(), out.L.size() * sizeof(float)) == 0);
   }

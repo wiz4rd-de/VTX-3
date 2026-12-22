@@ -23,8 +23,6 @@ target_link_libraries(vtx3_plugin_tests
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)
 
-include(FetchContent)
-FetchContent_GetProperties(Catch2)
 list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
 include(Catch)
 catch_discover_tests(vtx3_plugin_tests DISCOVERY_MODE PRE_TEST TEST_PREFIX "plugin: ")

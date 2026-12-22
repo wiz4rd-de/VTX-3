@@ -1,7 +1,5 @@
 # vtx3_tests: one Catch2 binary for every core criterion, built natively and with emcc (run under Node).
 # Sources are globbed so parallel work can add test files without editing CMake.
-include(FetchContent)
-
 if(EMSCRIPTEN)
   # Catch2 needs C++ exceptions; native Wasm exception handling (legacy encoding, supported by Node 22+).
   # Only test code and Catch2 use it; vtx3_core_test is compiled exactly like the web build's core.
@@ -9,13 +7,15 @@ if(EMSCRIPTEN)
   string(APPEND CMAKE_EXE_LINKER_FLAGS " -fwasm-exceptions -sWASM_LEGACY_EXCEPTIONS=1")
 endif()
 
-set(CATCH_INSTALL_DOCS OFF CACHE BOOL "" FORCE)
-set(CATCH_INSTALL_EXTRAS OFF CACHE BOOL "" FORCE)
-FetchContent_Declare(Catch2
-  GIT_REPOSITORY https://github.com/catchorg/Catch2.git
-  GIT_TAG v3.9.1
-  GIT_SHALLOW TRUE)
-FetchContent_MakeAvailable(Catch2)
+# Catch2 at the version AudioPluginsCore pins. Plugin builds already have it from TemplateCore.cmake; the
+# core-only and WASM builds fetch it here, below the Emscripten flags above, which Catch2 needs too.
+if(NOT TARGET Catch2::Catch2)
+  set(CATCH_INSTALL_DOCS OFF CACHE BOOL "" FORCE)
+  set(CATCH_INSTALL_EXTRAS OFF CACHE BOOL "" FORCE)
+  include("${TEMPLATE_CORE_DIR}/cmake/CoreVersions.cmake")
+  include("${TEMPLATE_CORE_DIR}/cmake/Dependencies.cmake")
+  template_fetch_git(Catch2 "https://github.com/catchorg/Catch2.git" "${TEMPLATE_CATCH2_VERSION}")
+endif()
 
 file(GLOB VTX3_TEST_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/engine/*.cpp"
@@ -87,6 +87,8 @@ else()
     COMMAND Python3::Interpreter "${vtx3_compliance}" -v AC_L1_1_Titles)
   add_test(NAME "AC-L4.1 docs/LICENSES.md lists every shipped component"
     COMMAND Python3::Interpreter "${vtx3_compliance}" -v AC_L4_1_LicensesMd)
+  set_tests_properties("AC-L4.1 docs/LICENSES.md lists every shipped component" PROPERTIES
+    ENVIRONMENT "TEMPLATE_DEPS_CACHE_DIR=${TEMPLATE_DEPS_CACHE_DIR}")
   set(vtx3_branding_test "AC-L5.1 no R-L5 word in ui/src or plugin/ or the built plugin metadata")
   add_test(NAME "${vtx3_branding_test}" COMMAND Python3::Interpreter "${vtx3_compliance}" -v AC_L5_1_Branding)
   if(VTX3_BUILD_PLUGIN)

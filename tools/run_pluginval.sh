@@ -11,12 +11,11 @@
 #   (use this pluginval binary instead of downloading one). Linux needs a display (xvfb-run).
 set -euo pipefail
 
-VERSION="v1.0.4"
-SHA_macOS="3c4c533bda0c5059eea3ddaea752d757ee2025041f0f47e6bcb0e87f6082b29f"
-SHA_Linux="c01c49d8063965c4c2dea8324468336768f5c9139e0b1caebde14c2400b55352"
-SHA_Windows="c08e61ce3b96db41636f8ec7e76f4c7e2c13ebdac7fa1b5a1f52b4f32ec715ab"
-
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Version and SHA-256 per OS are AudioPluginsCore's pins.
+PINS="$("$ROOT/tools/fetch_core.sh")/cmake/CoreVersions.cmake"
+pin() { sed -nE "s/^set\($1 +\"([^\"]+)\"\).*/\1/p" "$PINS"; }
+VERSION="$(pin TEMPLATE_PLUGINVAL_VERSION)"
 BUILD="${1:-$ROOT/build-plugin}"
 [ $# -gt 0 ] && shift
 STRICTNESS="${PLUGINVAL_STRICTNESS:-5}"
@@ -51,9 +50,9 @@ else
     URL="https://github.com/Tracktion/pluginval/releases/download/$VERSION/pluginval_$OS.zip"
     echo "run_pluginval: downloading pluginval $VERSION ($OS)"
     curl -fsSL -o "$ZIP" "$URL"
-    want_var="SHA_$OS"
+    want="$(pin "TEMPLATE_PLUGINVAL_SHA256_$OS")"
     got="$(sha256 "$ZIP")"
-    if [ "$got" != "${!want_var}" ]; then
+    if [ "$got" != "$want" ]; then
       echo "run_pluginval: SHA-256 mismatch for $ZIP: $got" >&2
       rm -f "$ZIP"
       exit 2

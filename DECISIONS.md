@@ -7,15 +7,14 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
 
 - Branch: all work is committed on `develop/vcx3`; `main` is left for the owner to merge into (owner git rule: never
   commit on the default branch). Spec: KICKOFF "Setup".
-- JUCE 9.0.5 (tag `9.0.5`, commit `d60b7a78030661574a615b586d9325ba7a7fa7dd`), latest 9.x release tag on 2026-11-11, as
-  git submodule `third_party/JUCE`, unmodified. Spec: R-L2.
-- Catch2 v3.9.1. Spec: §14.
+- AudioPluginsCore v2.0.0 (`cmake/Versions.cmake`) pins JUCE 9.0.7, Catch2 v3.16.1 and pluginval v1.0.4 (since SPEC
+  v1.7, "Owner changes"; before, VTX-3 pinned JUCE 9.0.5 as a submodule and Catch2 v3.9.1 itself). Spec: R-L2, §14.
 - emsdk / emcc 6.0.13 (the WASM goldens of AC-E1.3 depend on this pin). Spec: §14, §15.2.
-- Catch2 v3.9.1 is fetched by CMake `FetchContent` (git tag `v3.9.1`, shallow) at configure time; nothing is
-  vendored. Spec: §14.
+- AudioPluginsCore, JUCE and Catch2 are fetched by CMake `FetchContent` (git tags, shallow) into `.cache/deps/` at
+  configure time; nothing is vendored. Spec: §14.
 - Build: CMake >= 3.25 with Ninja; `CMAKE_BUILD_TYPE` defaults to Release (the engine tests render seconds of
   audio). `VTX3_BUILD_TESTS` defaults ON, `VTX3_BUILD_PLUGIN` and `VTX3_BUILD_WEB` OFF; the plugin option adds
-  `third_party/JUCE` (EXCLUDE_FROM_ALL) and `plugin/` only when it exists. Spec: §14, §15.1.
+  AudioPluginsCore with JUCE, and `plugin/`. Spec: §14, §15.1.
 - Core sources are globbed (`file(GLOB ... CONFIGURE_DEPENDS)` over `core/organ`, `core/panel`, `core/src`; tests
   over `tests/{engine,panel,common}`; golden data over `tests/golden/*.txt`, embedded into the test binary) so
   parallel slices add files without editing CMake. Spec: §14 (build latitude).
@@ -35,8 +34,8 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
 - Determinism lint: a CTest (`tests/check_determinism.cmake`) fails on platform math calls other than
   sqrt/fabs/floor/ceil/trunc/fmod and on `long double` under `core/` (dmath itself excluded). Spec: R-E14.
 - **Every pinned version in one list** (S14 final check; the entries that chose them are in the sections named):
-  - JUCE 9.0.5, commit `d60b7a78030661574a615b586d9325ba7a7fa7dd` (submodule; this section).
-  - Catch2 v3.9.1 (FetchContent tag; this section).
+  - AudioPluginsCore v2.0.0, tag commit `60fac2fb915e7378dbd7f2b1541ab8f8e62c7231`, and through it JUCE 9.0.7 and
+    Catch2 v3.16.1 (this section).
   - emsdk / emcc 6.0.13, emsdk tag commit `35659964bc2762fffec0d257997fb61475f765b7` (this section; "Web build";
     "Workflows").
   - Node.js 22.23.4 in CI and in `tools/linux-docker-check.sh` (nodejs.org `node-v22.23.4-linux-x64.tar.xz`,
@@ -48,7 +47,7 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   - Fonts copied from @fontsource/barlow-condensed 5.3.0 and @fontsource/oswald 5.3.0 ("UI").
   - WebView2 SDK 1.0.3485.44, SHA-256 `bc09150b179246ac90189649b13be8e6b11b3ac200e817e18df106e1f3cf489e`
     ("Plugin and standalone").
-  - pluginval v1.0.4, SHA-256 per OS in `tools/run_pluginval.sh` ("Plugin and standalone").
+  - pluginval v1.0.4, SHA-256 per OS in AudioPluginsCore's `cmake/CoreVersions.cmake` ("Plugin and standalone").
   - GitHub actions by commit SHA: checkout v7.0.1, setup-node v7.1.0, setup-python v7.1.0, cache v6.1.0,
     upload-artifact v7.0.2, ilammy/msvc-dev-cmd v1.13.0 ("Workflows"); Python 3.12 in CI; runners `macos-15`,
     `windows-2022`, `ubuntu-24.04` (GitHub images, not pinnable by digest).
@@ -270,12 +269,11 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
 ## Engine output stages (decimator, overdrive, tone, rotary, output)
 
 - Decimator design (R-E1, §14 latitude): one linear-phase FIR at the voice rate, a Kaiser-windowed
-  quarter-band low-pass (ideal response sin(pi k/4)/(pi k), every 4th tap exactly 0) with its cutoff at f_s/2, the
-  midpoint of f_pass and f_s - f_pass, designed in `prepare()` with dmath only (Bessel I0 by its power series,
-  sin(pi k/4) exact). Design stop band 100 dB (10 dB beyond R-E1); the length is Kaiser's estimate rounded up
+  low-pass with its cutoff midway between f_pass and f_s/2, designed in `prepare()` with dmath only (Bessel I0 by
+  its power series). Until SPEC v1.7 it was a quarter-band filter with its stop band from f_s - f_pass. Design stop band 100 dB (10 dB beyond R-E1); the length is Kaiser's estimate rounded up
   to N = 8 D + 1, so the group delay is exactly D host samples (host sample i is the FIR output at voice sample
-  4 i) and `latencySamples()` = D. N / D: 281 / 35 at 44.1 kHz (and every rate below), 161 / 20 at 48 kHz,
-  49 / 6 at 88.2 and 96 kHz, 41 / 5 at 176.4 and 192 kHz. Measured through the instrument at 44.1,
+  4 i) and `latencySamples()` = D. N / D: 553 / 69 at 44.1 kHz (and every rate below), 313 / 39 at 48 kHz,
+  97 / 12 at 88.2 kHz, 89 / 11 at 96 kHz, 73 / 9 at 176.4 and 192 kHz. Measured through the instrument at 44.1,
   48, 88.2, 96, 176.4, 192 kHz and every 3.7 kHz in between: passband deviation <= 0.0002 dB (limit 0.1 dB),
   stop band <= -99.5 dB (limit -90 dB). The dot product uses four partial sums in a fixed order. Spec: R-E1,
   §14.
@@ -653,14 +651,14 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   background is `--body`. Spec: R-L2, §9.2.
 - **pluginval:** **v1.0.4**, the latest stable release; the v2.0.0 betas are not used. `tools/run_pluginval.sh`
   downloads the release zip into `.cache/pluginval/` (git-ignored) and checks its SHA-256 (macOS `3c4c533b…`,
-  Linux `c01c49d8…`, Windows `c08e61ce…`, pinned in full in the script). It then runs
+  Linux `c01c49d8…`, Windows `c08e61ce…`, pinned in full by AudioPluginsCore). It then runs
   `--strictness-level 5 --validate-in-process`. Spec: AC-PL1, R-L2 (pluginval is GPL-3: never committed or
   linked).
   - VST3 is validated from the build's artefacts.
   - AU is validated from `~/Library/Audio/Plug-Ins/Components`, where hosts and `auval` find it
     (`COPY_PLUGIN_AFTER_BUILD`).
 - **`vtx3_plugin_tests`** is a `juce_add_console_app` target that compiles the plugin sources, without a format
-  wrapper, together with Catch2 v3.9.1 (custom `main` with `ScopedJuceInitialiser_GUI`). It is discovered by
+  wrapper, together with Catch2 (custom `main` with `ScopedJuceInitialiser_GUI`). It is discovered by
   ctest with the prefix `plugin: `.
   - Time is simulated: tests render blocks and call the 60 Hz timer body (`Processor::pump`) themselves, so
     "within 2 s" means 2 s of rendered samples.
@@ -953,8 +951,7 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
 - **Jobs of ci.yml:**
   - `licences`: the R-L2–R-L5 scripts and AC-L1.1 / AC-L4.1 / AC-L5.1.
   - `ui`: `npm run check`, `npm test`, `npm run test:contrast`, `npm run build`, `npm run check:dist`.
-  - `desktop` (matrix): the AC-B1 README commands from a clean checkout (`git submodule update --init --depth 1`,
-    configure with `VTX3_BUILD_PLUGIN=ON VTX3_BUILD_TESTS=ON`, build, `ctest`), pluginval (AC-PL1), the signing
+  - `desktop` (matrix): the AC-B1 README commands from a clean checkout (configure with `VTX3_BUILD_PLUGIN=ON VTX3_BUILD_TESTS=ON`, build, `ctest`), pluginval (AC-PL1), the signing
     steps. `ctest` covers the core suite (with the AC-E1.3 golden hashes, so each OS must reproduce the committed
     renders), the plugin tests and the AC-L tests.
   - `wasm`: `tests/run_wasm_tests.sh` under Node 22.
@@ -993,7 +990,7 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   - ccache for the macOS and Linux desktop legs, where JUCE dominates the build time, keyed per OS and commit
     and restored by prefix. It is enabled through the `CMAKE_<LANG>_COMPILER_LAUNCHER` environment variables, so
     the configure command stays the README's.
-  - Not cached: the JUCE submodule (a shallow fetch of a few seconds) and the Windows compile (ccache with MSVC
+  - Not cached: the JUCE checkout (a shallow fetch of a few seconds) and the Windows compile (ccache with MSVC
     depends on the debug-information flags).
   - Spec: §15.1.
 - **Signing.** The macOS steps import a certificate into a temporary keychain and `codesign` (hardened runtime,
@@ -1048,7 +1045,7 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
 ### LICENSES.md and the licence rule (R-L1, R-L2, R-L4, AC-L4.1)
 - **Machine-readable shipped list** (`tools/check_licences.py components`):
   - The JUCE modules the plugin links: the `juce::` targets of `plugin/CMakeLists.txt` plus
-    `juce_audio_plugin_client`, closed over the `DEPENDS_ON` relations of `third_party/JUCE/JUCE.spdx.json`.
+    `juce_audio_plugin_client`, closed over the `DEPENDS_ON` relations of JUCE's `JUCE.spdx.json`.
     That gives 13 modules.
   - The third-party packages those modules `CONTAIN` in the SPDX file, minus those this configuration does not
     compile. ASIO SDK (`JUCE_ASIO` 0), AAX SDK (not in `FORMATS`), Oboe (Android) and LV2/lilv/serd/sord/sratom
@@ -1104,7 +1101,7 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   - Spec: R-L5, AC-L5.1.
 
 ### README (§15.1)
-- The README documents prerequisites per OS, submodules, the core build, the plugin build (`build-plugin/`, the
+- The README documents prerequisites per OS, the core build, the plugin build (`build-plugin/`, the
   default of `tools/run_pluginval.sh`), the WASM tests, `web/build.sh` and `npm run web`, the UI, e2e, licence
   and branding checks, the benchmarks, the state locations (R-D2) and the `COPY_PLUGIN_AFTER_BUILD` install
   folders.
@@ -1282,3 +1279,27 @@ Changes the spec owner decided after the build (each one also changes `SPEC.md`,
   - Overlays are 820 px wide in Single; notices in the narrower registration bar take up to two lines.
   - The AC-SC1 baselines in `chromium-linux/` were regenerated in the pinned Playwright image. Those in
     `chromium-darwin/` need a Mac and still show the old panel.
+
+- **SPEC v1.7, AudioPluginsCore and its aliasing limit (2026-12-22).** What: the build is based on the owner's
+  AudioPluginsCore, pinned in `cmake/Versions.cmake` as in AudioPluginsTemplate. It decides the JUCE, Catch2 and
+  pluginval versions; the JUCE submodule is gone. Its aliasing meter checks the finished plugin (AC-E1.5,
+  `tests/aliasing`) and its pluginval test (strictness 10) runs in `ctest`. Why: the owner asked for the template's
+  aliasing checks and thresholds, and for one place that pins JUCE for all plugins.
+  - **The limits differ.** SPEC had two: each single alias <= -70 dB for a generator tone (AC-E2.4, 20 Hz-20 kHz, at
+    the voice rate) and <= -60 dB for the overdrive (AC-E10.2). The core's is -90 dB for the sum of everything that
+    is not a harmonic, from 0 Hz to f_s/2, at the plugin output. AC-E2.4 and AC-E10.2 stay: they check stages.
+  - **Steeper decimator (R-E1).** With the old stop band from f_s - f_pass, 26 of 370 sampled notes at each setting
+    (27 with bass and treble at 127) missed -90 dB, the worst at -28 dB (7464 Hz at 44.1 kHz). In all of them the
+    strongest alias lay between 20 kHz and f_s/2, where R-E1 allowed it. With the stop band from f_s/2 every
+    sampled note is at or below -105 dB. Cost: latency 69 instead of 35 samples at 44.1 kHz (1.6 ms) and 39 instead
+    of 20 at 48 kHz (0.8 ms), reported to the host, and twice the filter's work. The passband to f_pass is still
+    flat within 0.1 dB. Re-pinned: the 16 AC-E1.3 goldens and the three Engine B parity hashes; GCC 13 and
+    emcc 6.0.13 give the same hashes. AC-E1.1's guard that its impulse is audible at all went from 0.05 to 0.02,
+    because the lower cutoff makes the centre tap smaller (0.044 at 96 kHz).
+  - **Not covered by AC-E1.5:** several drawbars at once and the rotary effect. Tones of different divider chains
+    and the rotary's sidebands are not harmonics, so the meter would count wanted sound as aliasing.
+  - **Kept from VTX-3 instead of the template:** its own `juce_add_plugin` block (the core's `add_template_plugin()`
+    has no web-view editor or custom standalone, and other formats and bundle IDs), its CI rule (nothing on pushes to
+    development branches), and C++17 for VTX-3's code (only `VTX3Tests` is C++20). The template's weekly sync is not
+    set up, because it would overwrite the CI workflows.
+  Spec: R-E1, R-L2, AC-E1.5, §14.

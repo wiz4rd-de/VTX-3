@@ -17,8 +17,7 @@
 #   LOG_DIR         where the log of each run goes (default build-linux-docker/ at the repository root)
 #
 # The container gets a copy of the working tree (tracked and untracked files, no ignored ones, so no host
-# build directories) and the JUCE submodule at the pinned commit: copied from third_party/JUCE when that
-# checkout is at the pinned commit, otherwise fetched from GitHub inside the container. The image is
+# build directories). AudioPluginsCore, JUCE and Catch2 are fetched inside the container. The image is
 # ubuntu:24.04 pinned by digest with the README's packages, clang, curl and unzip (tools/run_pluginval.sh)
 # and Node.js from nodejs.org (pinned version and SHA-256); it is tagged vtx3-linux-check:<hash of its
 # definition> and reused. Nothing is written to the host except the log.
@@ -29,7 +28,6 @@ set -euo pipefail
 UBUNTU_IMAGE="ubuntu:24.04@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852"
 NODE_VERSION="22.23.4"
 NODE_SHA256="1805bcd35e6815559bd2eb97db438d3fdb0eb3a5e6a977b7c1badca76337e9ce"  # node-v22.23.4-linux-x64.tar.xz
-JUCE_URL="https://github.com/juce-framework/JUCE.git"
 
 # ------------------------------------------------------------------------------------------------------------
 # Inside the container (/src is the copy of the repository).
@@ -45,17 +43,11 @@ if [ "${1:-}" = "--inside" ]; then
     JOBS="$mem_jobs"
   fi
   git config --global --add safe.directory '*'
-  if [ ! -f third_party/JUCE/CMakeLists.txt ]; then
-    echo "== JUCE $JUCE_SHA from $JUCE_URL"
-    git init -q third_party/JUCE
-    git -C third_party/JUCE fetch -q --depth 1 "$JUCE_URL" "$JUCE_SHA"
-    git -C third_party/JUCE checkout -q FETCH_HEAD
-  fi
   # The licence and branding checks read the git index (`git ls-files`): index the copy as the host's
-  # working tree, with JUCE as the submodule entry (gitlink) at the pinned commit.
+  # working tree.
   git init -q .
-  git add -A -- . ':!third_party/JUCE'
-  git update-index --add --cacheinfo "160000,$JUCE_SHA,third_party/JUCE"
+  git add -A
+  tools/fetch_core.sh --juce  # AC-L4.1 reads JUCE's SPDX file, in the core steps too
   echo "== $(uname -sm), $(. /etc/os-release && echo "$PRETTY_NAME"), $(nproc) CPUs, $((mem_kb / 1024)) MB, $JOBS jobs"
   echo "== gcc $(gcc -dumpfullversion), $(clang --version | head -1), cmake $(cmake --version | sed -n 1p | cut -d' ' -f3)," \
     "ninja $(ninja --version), node $(node --version), npm $(npm --version), python $(python3 --version | cut -d' ' -f2)"
@@ -124,9 +116,6 @@ for step in "${STEPS[@]}"; do
 done
 command -v docker > /dev/null || { echo "linux-docker-check: docker not found" >&2; exit 2; }
 
-JUCE_SHA="$(git -C "$ROOT" ls-files -s third_party/JUCE | awk '$1 == "160000" { print $2 }')"
-[ -n "$JUCE_SHA" ] || { echo "linux-docker-check: third_party/JUCE is not a submodule entry" >&2; exit 2; }
-
 DOCKERFILE="$(cat << EOF
 FROM $UBUNTU_IMAGE
 ENV DEBIAN_FRONTEND=noninteractive
@@ -152,8 +141,7 @@ if ! docker image inspect "$IMAGE" > /dev/null 2>&1; then
   printf '%s\n' "$DOCKERFILE" | docker build --platform "$PLATFORM" -t "$IMAGE" -
 fi
 
-# The file list: tracked and untracked files of the working tree, without ignored files and without the
-# submodule entry; plus the JUCE checkout when it is at the pinned commit.
+# The file list: tracked and untracked files of the working tree, without ignored files.
 LIST="$(mktemp)"
 NAME="vtx3-linux-check-$$"
 cleanup() { rm -f "$LIST"; docker rm -f "$NAME" > /dev/null 2>&1 || true; }
@@ -163,11 +151,6 @@ trap cleanup EXIT
   git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do
     [ -f "$f" ] || [ -L "$f" ] && printf '%s\0' "$f"
   done
-  if [ "$(git -C third_party/JUCE rev-parse HEAD 2> /dev/null || true)" = "$JUCE_SHA" ]; then
-    git -C third_party/JUCE ls-files -z | while IFS= read -r -d '' f; do
-      [ -f "third_party/JUCE/$f" ] && printf '%s\0' "third_party/JUCE/$f"
-    done
-  fi
 ) > "$LIST"
 TAR_FLAGS=()
 if tar --version 2> /dev/null | grep -q bsdtar; then TAR_FLAGS=(--no-mac-metadata --no-xattrs); fi
@@ -175,8 +158,8 @@ if tar --version 2> /dev/null | grep -q bsdtar; then TAR_FLAGS=(--no-mac-metadat
 mkdir -p "$LOG_DIR"
 LOG="$LOG_DIR/linux-docker-check-$(date +%Y%m%d-%H%M%S).log"
 echo "linux-docker-check: $IMAGE, steps: ${STEPS[*]}, log: $LOG"
-docker create --name "$NAME" --platform "$PLATFORM" --init -e JOBS="$JOBS" -e JUCE_SHA="$JUCE_SHA" \
-  -e JUCE_URL="$JUCE_URL" "$IMAGE" bash /src/tools/linux-docker-check.sh --inside "${STEPS[@]}" > /dev/null
+docker create --name "$NAME" --platform "$PLATFORM" --init -e JOBS="$JOBS" \
+  "$IMAGE" bash /src/tools/linux-docker-check.sh --inside "${STEPS[@]}" > /dev/null
 (cd "$ROOT" && COPYFILE_DISABLE=1 tar "${TAR_FLAGS[@]}" --null --no-recursion -T "$LIST" -cf -) |
   docker cp - "$NAME":/src
 status=0
