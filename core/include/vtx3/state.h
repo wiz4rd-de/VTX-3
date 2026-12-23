@@ -28,7 +28,7 @@ struct CoreState {
   NamedRegistration panel;             // panel state and its name
   uint8_t currentSlot;                 // 1..64
   uint8_t edited;                      // 1 = EDITED, 0 = CLEAN (R-P2)
-  int16_t global[kNumGlobalParams];    // Param::Volume .. Param::TrimDrawbarLaw at index(p) - 30
+  int16_t global[kNumGlobalParams];    // Param::Volume .. Param::TopFilters at index(p) - 30
 
   int get(Param p) const {
     return isRegistrationField(p) ? panel.reg.field[index(p)] : global[index(p) - kNumRegistrationFields];
@@ -41,7 +41,7 @@ struct CoreState {
 
 // A serialised state blob (§4.7). Fixed capacity so that the type is a POD that can be handed between
 // threads without allocation; blobs longer than kCapacity (a far-future version) are treated as
-// unreadable. The version-1 layout is documented in docs/STATE.md (S7).
+// unreadable. The layout is documented in docs/STATE.md (S7).
 struct StateBlob {
   static constexpr uint32_t kCapacity = 64 * 1024;
   uint32_t size = 0;

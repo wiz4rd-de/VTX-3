@@ -80,6 +80,8 @@ export function settingDisplay(key: string, v: number): string {
       return v ? 'Dual' : 'Single';
     case 'rot_stereo':
       return v ? 'Stereo' : 'Mono';
+    case 'top_filters':
+      return v ? 'Gentle' : 'Original';
     case 'kbd_play':
       return v ? 'on' : 'off';
     case 'zoom':

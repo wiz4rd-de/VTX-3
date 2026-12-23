@@ -19,13 +19,15 @@ enum class Param : uint8_t {
   Mode, RotaryOutput, KeyboardPlay, Zoom, WindowScale,
   // Service trims, §4.4, as integer multiples of their step.
   TrimSlowLow, TrimSlowHigh, TrimDepthLow, TrimDepthHigh, TrimAmDepth, TrimDrawbarLaw,
+  // Setting added in v1.8 (§4.4); last, so that the earlier indices keep their values.
+  TopFilters,
   Count
 };
 
-constexpr int kNumParams = static_cast<int>(Param::Count);   // 46
+constexpr int kNumParams = static_cast<int>(Param::Count);   // 47
 constexpr int kNumRegistrationFields = 30;                    // U1 .. RF
 constexpr int kNumHostParams = 32;                            // U1 .. RF, Volume, Tune
-constexpr int kNumGlobalParams = kNumParams - kNumRegistrationFields;  // Volume .. TrimDrawbarLaw
+constexpr int kNumGlobalParams = kNumParams - kNumRegistrationFields;  // Volume .. TopFilters
 constexpr int kNumTrims = 6;
 constexpr int kNumSlots = 64;
 constexpr int kNameMaxChars = 12;
@@ -58,7 +60,7 @@ struct ParamInfo {
   bool saved;         // part of the state blob (§4.7); everything except Expression
 };
 
-// The table of all 46 params, indexed by index(Param).
+// The table of all 47 params, indexed by index(Param).
 const ParamInfo& paramInfo(Param p);
 // Looks up a bridge key (`u_8`, `g_volume`, `trim_law`, ...). Returns false if unknown.
 bool paramFromKey(const char* key, Param& out);

@@ -18,12 +18,16 @@ namespace vtx3 {
 namespace {
 
 constexpr uint8_t kMagic[4] = {'V', 'T', 'X', '3'};
-constexpr uint16_t kVersion = 1;
+constexpr uint16_t kVersion = 2;
 constexpr uint32_t kHeaderBytes = 4 + 2 + 4;                     // magic, version, prefix length
 constexpr uint32_t kRegistrationBytes = kNumRegistrationFields + 1 + kNameMaxChars;   // 43
-constexpr int kNumSavedGlobals = kNumGlobalParams - 1;           // everything except Expression
+constexpr int kNumSavedGlobals = 15;                              // version 1: Volume .. TrimDrawbarLaw without Expression
+constexpr int kNumSavedV2 = 1;                                   // version 2: TopFilters
 constexpr uint32_t kPrefixBytes = 1 + 1 + kRegistrationBytes * (1 + kNumSlots) + 2 * kNumSavedGlobals;
+constexpr uint32_t kV2Bytes = 2 * kNumSavedV2;                    // the version-2 fields
+constexpr uint32_t kV2LengthBytes = 4;                           // u32 before them: their length
 constexpr uint32_t kCrcBytes = 4;
+static_assert(kNumSavedGlobals + kNumSavedV2 == kNumGlobalParams - 1, "every global except Expression is saved");
 
 // The saved global params in blob order (docs/STATE.md).
 constexpr std::array<Param, kNumSavedGlobals> kSavedGlobals = {
@@ -31,6 +35,8 @@ constexpr std::array<Param, kNumSavedGlobals> kSavedGlobals = {
     Param::RotaryOutput, Param::KeyboardPlay, Param::Zoom,        Param::WindowScale,   Param::TrimSlowLow,
     Param::TrimSlowHigh, Param::TrimDepthLow, Param::TrimDepthHigh, Param::TrimAmDepth, Param::TrimDrawbarLaw,
 };
+// The fields version 2 appends after the version-1 prefix.
+constexpr std::array<Param, kNumSavedV2> kSavedV2 = {Param::TopFilters};
 
 constexpr std::array<uint32_t, 256> makeCrcTable() {
   std::array<uint32_t, 256> t{};
@@ -177,7 +183,9 @@ LoadResult decodeState(const StateBlob& blob, CoreState& out) {
   if (version == 0) return LoadResult::Corrupt;
   const uint32_t prefix = r.u32();
   if (prefix != kPrefixBytes || kHeaderBytes + prefix > body) return LoadResult::Corrupt;   // truncated
-  if (version == kVersion && kHeaderBytes + prefix != body) return LoadResult::Corrupt;
+  const uint32_t appended = body - kHeaderBytes - prefix;
+  if (version == 1 && appended != 0) return LoadResult::Corrupt;
+  if (version == kVersion && appended != kV2LengthBytes + kV2Bytes) return LoadResult::Corrupt;
 
   CoreState s;
   firstRunState(s, paramInfo(Param::KeyboardPlay).def != 0);
@@ -191,9 +199,21 @@ LoadResult decodeState(const StateBlob& blob, CoreState& out) {
     const int v = static_cast<int16_t>(r.u16());
     s.set(p, isValidValue(p, v) ? v : paramInfo(p).def);
   }
+  // The version-2 fields; a version-1 blob leaves them at their defaults. A later version keeps this layout
+  // in front of its own fields (docs/STATE.md); one that does not is read as far as version 1.
+  if (version >= 2 && appended >= kV2LengthBytes + kV2Bytes) {
+    const bool ours = r.u32() == kV2Bytes;
+    if (!ours && version == kVersion) return LoadResult::Corrupt;
+    if (ours) {
+      for (Param p : kSavedV2) {
+        const int v = static_cast<int16_t>(r.u16());
+        s.set(p, isValidValue(p, v) ? v : paramInfo(p).def);
+      }
+    }
+  }
   s.set(Param::Expression, paramInfo(Param::Expression).def);
   out = s;
-  return version == kVersion ? LoadResult::Ok : LoadResult::OkNewerVersion;
+  return version <= kVersion ? LoadResult::Ok : LoadResult::OkNewerVersion;
 }
 
 void encodeState(const CoreState& s, StateBlob& blob) {
@@ -206,6 +226,8 @@ void encodeState(const CoreState& s, StateBlob& blob) {
   w.registration(s.panel);
   for (const NamedRegistration& b : s.bank) w.registration(b);
   for (Param p : kSavedGlobals) w.u16(static_cast<uint16_t>(static_cast<int16_t>(s.get(p))));
+  w.u32(kV2Bytes);
+  for (Param p : kSavedV2) w.u16(static_cast<uint16_t>(static_cast<int16_t>(s.get(p))));
   const uint32_t crc = crc32(blob.data, blob.size);
   w.u32(crc);
 }

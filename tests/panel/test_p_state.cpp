@@ -14,6 +14,7 @@ using namespace vtx3ptest;
 namespace {
 
 constexpr uint32_t kV1Size = 2841;
+constexpr uint32_t kSize = kV1Size + 6;   // version 2: u32 length + TopFilters
 
 void putCrc(std::vector<uint8_t>& b) {
   const uint32_t c = crc32(b.data(), b.size() - 4);
@@ -45,7 +46,8 @@ std::unique_ptr<Instrument> everythingChanged() {
       {Param::Volume, 55},        {Param::Tune, 3},           {Param::UpperChannel, 16}, {Param::LowerChannel, 5},
       {Param::Mode, 1},           {Param::RotaryOutput, 1},   {Param::KeyboardPlay, 0},  {Param::Zoom, 170},
       {Param::WindowScale, 1250}, {Param::TrimSlowLow, 200},  {Param::TrimSlowHigh, 20}, {Param::TrimDepthLow, 0},
-      {Param::TrimDepthHigh, 200}, {Param::TrimAmDepth, 100}, {Param::TrimDrawbarLaw, 20}, {Param::Expression, 50}};
+      {Param::TrimDepthHigh, 200}, {Param::TrimAmDepth, 100}, {Param::TrimDrawbarLaw, 20}, {Param::Expression, 50},
+      {Param::TopFilters, 1}};
   for (const auto& g : globals) inst->post(Command::setParam(g.first, g.second));
   inst->idle();
   events(*inst);
@@ -75,7 +77,7 @@ TEST_CASE("AC-D1.1 every §4.7 field survives saveState -> loadState; expression
 
   std::unique_ptr<StateBlob> blob(new StateBlob());
   a->saveState(*blob);
-  CHECK(blob->size == kV1Size);
+  CHECK(blob->size == kSize);
   auto b = firstRun();
   REQUIRE(b->loadState(*blob));
   b->idle();
@@ -101,7 +103,7 @@ TEST_CASE("AC-D1.2 corrupt blobs reset with the notice; newer versions load thei
           "[panel][state]") {
   auto a = everythingChanged();
   const std::vector<uint8_t> good = blobOf(*a);
-  REQUIRE(good.size() == kV1Size);
+  REQUIRE(good.size() == kSize);
   REQUIRE(std::memcmp(good.data(), "VTX3", 4) == 0);
 
   std::vector<std::vector<uint8_t>> corrupt;
@@ -128,7 +130,16 @@ TEST_CASE("AC-D1.2 corrupt blobs reset with the notice; newer versions load thei
   putCrc(x);
   corrupt.push_back(x);
   x = good;
-  x.insert(x.end() - 4, 7, 0);  // version 1 with trailing bytes
+  x.insert(x.end() - 4, 7, 0);  // version 2 with trailing bytes
+  putCrc(x);
+  corrupt.push_back(x);
+  x = good;
+  x[4] = 1;                     // version 1 with trailing bytes (the version-2 fields)
+  putCrc(x);
+  corrupt.push_back(x);
+  x = good;
+  x[4] = 2;
+  x[kV1Size - 4] = 3;           // version 2 with a wrong length of its own fields
   putCrc(x);
   corrupt.push_back(x);
   corrupt.push_back({1, 2, 3});
@@ -154,7 +165,7 @@ TEST_CASE("AC-D1.2 corrupt blobs reset with the notice; newer versions load thei
     CHECK(sameState(stateOf(*inst), first));
   }
 
-  // A newer version: the version-1 prefix is loaded, the appended fields are ignored, no notice.
+  // A newer version: the fields up to version 2 are loaded, the appended fields are ignored, no notice.
   x = good;
   x[4] = 3;
   x.insert(x.end() - 4, {0xAA, 0xBB, 0xCC, 0xDD, 0xEE});
@@ -184,7 +195,7 @@ TEST_CASE("AC-D1.2 corrupt blobs reset with the notice; newer versions load thei
 TEST_CASE("§4.7 out-of-range fields in a blob read as their INIT / default value", "[panel][state]") {
   auto a = firstRun();
   std::vector<uint8_t> x = blobOf(*a);
-  REQUIRE(x.size() == kV1Size);
+  REQUIRE(x.size() == kSize);
   // Offsets of docs/STATE.md.
   x[10] = 99;                  // current slot
   x[11] = 5;                   // EDITED
@@ -201,6 +212,7 @@ TEST_CASE("§4.7 out-of-range fields in a blob read as their INIT / default valu
   x[2807 + 16] = 0xFF;         // WindowScale -1: default 0
   x[2807 + 17] = 0xFF;
   x[2807 + 28] = 41;           // drawbar law 41: default 30
+  x[2841] = 2;                 // TopFilters 2: default 0
   putCrc(x);
   CoreState s;
   REQUIRE(decodeState(*toBlob(x), s) == LoadResult::Ok);
@@ -215,6 +227,7 @@ TEST_CASE("§4.7 out-of-range fields in a blob read as their INIT / default valu
   CHECK(s.get(Param::Zoom) == kZoomFit);
   CHECK(s.get(Param::WindowScale) == kWindowScaleUnset);
   CHECK(s.get(Param::TrimDrawbarLaw) == 30);
+  CHECK(s.get(Param::TopFilters) == 0);
   CHECK(s.get(Param::Expression) == 127);
 }
 
@@ -239,6 +252,7 @@ TEST_CASE("AC-D4.1 empty storage starts in the R-D4 state with the §4.2 / §4.4
     CHECK(s.get(Param::LowerChannel) == 2);
     CHECK(s.get(Param::Mode) == 0);
     CHECK(s.get(Param::RotaryOutput) == 0);
+    CHECK(s.get(Param::TopFilters) == 0);
     CHECK(s.get(Param::KeyboardPlay) == (platform == 0 ? 1 : 0));
     CHECK(s.get(Param::Zoom) == kZoomFit);
     CHECK(s.get(Param::WindowScale) == kWindowScaleUnset);
@@ -254,6 +268,21 @@ TEST_CASE("AC-D4.1 empty storage starts in the R-D4 state with the §4.2 / §4.4
   CoreState expect;
   firstRunState(expect, true);
   CHECK(sameState(stateOf(*fresh), expect));
+}
+
+TEST_CASE("§4.7 a version-1 blob loads completely, with Top filters on Original", "[panel][state]") {
+  auto a = everythingChanged();
+  std::vector<uint8_t> x = blobOf(*a);
+  x.erase(x.begin() + kV1Size - 4, x.end() - 4);   // drop the version-2 fields
+  x[4] = 1;
+  putCrc(x);
+  REQUIRE(x.size() == kV1Size);
+  CoreState s;
+  REQUIRE(decodeState(*toBlob(x), s) == LoadResult::Ok);
+  CHECK(s.get(Param::TopFilters) == 0);
+  CoreState expect = stateOf(*a);
+  expect.set(Param::TopFilters, 0);
+  CHECK(sameState(s, expect));
 }
 
 TEST_CASE("§4.7 CRC-32 is IEEE 802.3", "[panel][state]") {

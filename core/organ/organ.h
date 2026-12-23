@@ -1,5 +1,5 @@
 // The signal chain (foundation glue, frozen interface): tone generator -> per manual (buses -> fixed filters
-// -> footage summers -> drawbar/preset mixer) -> X = M_upper + M_lower + PERC + CLICK -> overdrive -> tone
+// [-> gentle top filters] -> footage summers -> drawbar/preset mixer) -> X = M_upper + M_lower + PERC + CLICK -> overdrive -> tone
 // control -> decimator -> rotary -> volume/output. Owns every stage, the scratch buffers and the probe
 // points of the test interface. Driven by the instrument (core/src/instrument.cpp): frame() at every frame
 // boundary, render() for spans inside one frame.
@@ -23,6 +23,7 @@
 #include "organ/summers.h"
 #include "organ/tone.h"
 #include "organ/tonegen.h"
+#include "organ/top_split.h"
 
 namespace vtx3::organ {
 
@@ -66,6 +67,7 @@ private:
   ToneGenerator tonegen_;
   HarpBuses buses_[kNumManuals];
   FixedFilterBank filters_[kNumManuals];
+  TopSplit topSplit_[kNumManuals];
   FootageSummers summers_[kNumManuals];
   ManualMixer mixers_[kNumManuals];
   Percussion perc_;

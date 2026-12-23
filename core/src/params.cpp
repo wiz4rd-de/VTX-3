@@ -58,6 +58,7 @@ constexpr std::array<ParamInfo, kNumParams> kParams = {{
     {Param::TrimDepthHigh, "trim_depth_high", "High rotor depth", 0, 200, 100, 1, K::Trim, true},
     {Param::TrimAmDepth, "trim_am", "High rotor AM depth", 0, 100, 35, 1, K::Trim, true},
     {Param::TrimDrawbarLaw, "trim_law", "Drawbar law", 20, 40, 30, 1, K::Trim, true},
+    {Param::TopFilters, "top_filters", "Top filters", 0, 1, 0, 1, K::Setting, true},
 }};
 
 constexpr bool tableInOrder() {

@@ -1314,3 +1314,28 @@ Changes the spec owner decided after the build (each one also changes `SPEC.md`,
     development branches), and C++17 for VTX-3's code (only `VTX3Tests` is C++20). The template's weekly sync is not
     set up, because it would overwrite the CI workflows.
   Spec: R-E1, R-L2, AC-E1.5, §14.
+
+- **SPEC v1.8, "Top filters" (2026-12-22): a gentler alternative for keys 42-61 of 5 1/3' and 2 2/3'.** What: a setting,
+  Original (default) / Gentle, in the Settings overlay (`Param::TopFilters`, bridge key `top_filters`). Why: the owner
+  heard the tone of these footages change from F4 (MIDI 77) up and preferred it weaker, but wanted the original kept.
+  - **Original is right.** The engine renders exactly what R-E4 to R-E6 say. The owner had the values compared with the
+    service manual: the tone ranges, F9 and F10, and the input resistors 100 kOhm and 200 kOhm are as transcribed. The
+    cause is that the keyer chip joins its last two tone groups (S21 + S23, S10 + S11), so one filter has to pass 20
+    tones. At key 42 the third harmonic, relative to the fundamental, rises from -45.6 to -13.7 dB on 5 1/3' and from
+    -44.4 to -18.1 dB on 2 2/3'; the other octave steps of these footages end at -23 to -31 dB.
+  - **Gentle** keeps the two groups apart (R-E4a), with filters the instrument already uses for these octaves. The third
+    harmonic at key 42 becomes -23.2 dB and -29.8 dB. The price is a second, similar step at key 55. The resistors
+    (200 kOhm twice, 220 kOhm twice) are chosen so that the level continues that of key 41; two times 200 kOhm in
+    parallel is also the 100 kOhm of bus 5, so on 5 1/3' the coupling corner is really unchanged. On 2 2/3' it is
+    defined as unchanged (117 Hz, far below these keys).
+  - **Implementation:** `core/organ/top_split.{h,cpp}`, between the fixed filters and the summers. On Original it neither
+    computes nor writes anything: every golden and parity hash is unchanged. The wide filters keep running on Gentle, so
+    switching back needs no settling. The probe points Bus and FilterOut show for bus 5 the joined bus and the
+    replaced (weighted) sum.
+  - **State:** version 2 appends the setting (`docs/STATE.md`); version-1 states and existing DAW projects load
+    unchanged. A build older than v1.8 loads a new state and ignores the setting. It is not a host parameter: the 32
+    of §4.6 stay as they are.
+  - The AC-SC1 baseline `chromium-linux/settings.png` was regenerated in the pinned Playwright image (one more row).
+    `chromium-darwin/settings.png` still shows the old overlay until it is regenerated on a Mac (README); no CI job
+    compares it.
+  Spec: §4.4, §4.7, §5.5, R-E4a, AC-E4.4 to AC-E4.6.

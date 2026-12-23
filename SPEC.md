@@ -1,6 +1,6 @@
 # VTX-3 — Product Spec
 
-Nov 11, 2026 · Marco Funk · v1.2 (ambiguity-reviewed; every change from v1.1 is listed in `VTX3-REVIEW.md`) · v1.3 Nov 30, 2026: R-E10 overdrive pot law, OD 0 is linear · v1.4 Nov 30, 2026: soft op-amp rails (R-E10) and output knee (R-E12) (`DECISIONS.md`, "Owner changes") · v1.5 Dec 22, 2026: product renamed to VTX-3 (`DECISIONS.md`, "Owner changes") · v1.6 Dec 22, 2026: panel layout and look after the owner's photo of the hardware, and a canvas width that depends on the mode (§4.4, §5.1, §5.2, §7.7, §11, F-6; `DECISIONS.md`, "Owner changes") · v1.7 Dec 22, 2026: build on AudioPluginsCore, whole-band aliasing limit (R-E1, R-L2, AC-E1.5; `DECISIONS.md`, "Owner changes")
+Nov 11, 2026 · Marco Funk · v1.2 (ambiguity-reviewed; every change from v1.1 is listed in `VTX3-REVIEW.md`) · v1.3 Nov 30, 2026: R-E10 overdrive pot law, OD 0 is linear · v1.4 Nov 30, 2026: soft op-amp rails (R-E10) and output knee (R-E12) (`DECISIONS.md`, "Owner changes") · v1.5 Dec 22, 2026: product renamed to VTX-3 (`DECISIONS.md`, "Owner changes") · v1.6 Dec 22, 2026: panel layout and look after the owner's photo of the hardware, and a canvas width that depends on the mode (§4.4, §5.1, §5.2, §7.7, §11, F-6; `DECISIONS.md`, "Owner changes") · v1.7 Dec 22, 2026: build on AudioPluginsCore, whole-band aliasing limit (R-E1, R-L2, AC-E1.5; `DECISIONS.md`, "Owner changes") · v1.8 Dec 22, 2026: "Top filters" setting, a gentler alternative for the top keys of 5⅓′ and 2⅔′, off by default (§4.4, §4.7, §5.5, R-E4a; `DECISIONS.md`, "Owner changes")
 
 This is the single source of truth for building VTX-3. Sections 1–13 and 15 are decided. §14 lists what is deliberately left to the implementer. Anything this spec does not cover is handled by the rule in KICKOFF.md: choose the simplest behaviour consistent with the overview, glossary and existing rules — the one that adds no new state, setting or UI — record it in `DECISIONS.md`, and continue.
 
@@ -47,7 +47,7 @@ VTX-3 runs in three builds, from one engine and one UI:
 
 The core loop is: pick a registration → play it (MIDI, computer keyboard or DAW) → move drawbars and knobs on the panel → store the registration to a slot → load and save banks.
 
-Added to the hardware, and nothing else: MIDI control and host parameters; computer-keyboard play; a registration memory of 64 slots with registration and bank files; an optional stereo output of the rotary effect; Dual mode (a second manual with its own drawbars); the Settings and Service overlays of §5.5.
+Added to the hardware, and nothing else: MIDI control and host parameters; computer-keyboard play; a registration memory of 64 slots with registration and bank files; an optional stereo output of the rotary effect; an optional gentler filtering of the top keys of 5⅓′ and 2⅔′ (R-E4a); Dual mode (a second manual with its own drawbars); the Settings and Service overlays of §5.5.
 
 ## 2. Glossary
 
@@ -147,6 +147,7 @@ Volume, Tune and the two channels are saved in state. Expression is not saved an
 | --- | --- | --- | --- |
 | Mode | Single / Dual | Single | state |
 | Rotary output | Mono / Stereo (R-E11) | Mono | state |
+| Top filters | Original / Gentle (R-E4a) | Original | state |
 | Computer keyboard play | on/off | on (standalone, web), off (plugin) | state |
 | Zoom | Fit, 50–200 % in steps of 10 | Fit | state (with the last desktop window scale) |
 | Audio/MIDI devices | standalone: JUCE's standard device selector (output device, sample rate, buffer size, MIDI inputs); web: Web MIDI inputs (checkboxes) | standalone: system default output, all MIDI inputs; web: all inputs. A MIDI input seen for the first time is enabled. | standalone: the JUCE standalone properties file; web: IndexedDB key `devices` (the IDs of the inputs the user unchecked) |
@@ -227,7 +228,7 @@ The 32 are the processor's own parameters. Parameters the JUCE VST3 wrapper adds
 
 State contains the bank with names, the panel state with its name and EDITED flag, the current slot, the saved performance settings (§4.2), the §4.4 settings marked "state" (including the last desktop window scale) and the six service trims. Notices, status messages, held keys and UI-only state (which overlay is open, the manager's selected row and scroll position, hover, typed text not yet committed) are not saved; the UI always starts with no overlay open.
 
-The blob is little-endian. It begins with the ASCII magic `VTX3` and a u16 version (1), and ends with a CRC32 (IEEE 802.3, little-endian) of everything before it. The field layout is latitude (§14) and documented in `docs/STATE.md`; it must let a reader find the end of the version-1 fields without knowing later versions. The version-1 fields form a prefix that later versions only append to. The CRC is checked over the whole blob first. Newer version: load the version-1 prefix, ignore the rest, no notice. Bad magic, CRC, truncation or version 0: discard, first-run state, notice "State was reset." Zero-length blob (a new plugin instance): first-run state, no notice.
+The blob is little-endian. It begins with the ASCII magic `VTX3` and a u16 version (2), and ends with a CRC32 (IEEE 802.3, little-endian) of everything before it. The field layout is latitude (§14) and documented in `docs/STATE.md`; it must let a reader find the end of the version-1 fields without knowing later versions. The version-1 fields form a prefix that later versions only append to; version 2 appends the Top filters setting. A version-1 blob loads completely, with Top filters on Original. The CRC is checked over the whole blob first. Newer version: load the fields known here (at least the version-1 prefix), ignore the rest, no notice. Bad magic, CRC, truncation or version 0: discard, first-run state, notice "State was reset." Zero-length blob (a new plugin instance): first-run state, no notice.
 
 ## 5. Screens
 
@@ -279,7 +280,7 @@ Boxes (x, y, w, h); inside each box the controls appear in the order listed. "+5
 
 ### 5.5 Settings and Service (overlays)
 
-- **Settings:** Mode as a two-button choice at the top (changing it redraws the panel immediately, F-6); Rotary output (Mono / Stereo); Computer keyboard play (on/off); Zoom (Fit, 50 %, 60 % … 200 %); Upper receive channel (ALL, 1–16); Lower receive channel (1–16, shown in Dual mode only); the device section; a "Service…" button that opens the Service overlay in place of Settings; Close.
+- **Settings:** Mode as a two-button choice at the top (changing it redraws the panel immediately, F-6); Rotary output (Mono / Stereo); Top filters 5⅓′ and 2⅔′ (Original / Gentle); Computer keyboard play (on/off); Zoom (Fit, 50 %, 60 % … 200 %); Upper receive channel (ALL, 1–16); Lower receive channel (1–16, shown in Dual mode only); the device section; a "Service…" button that opens the Service overlay in place of Settings; Close.
 - **Device section, standalone:** an "Audio/MIDI devices…" button that opens JUCE's standard device selector in its own window.
 - **Device section, plugin:** absent (the host owns devices).
 - **Device section, web:** checkboxes for the Web MIDI inputs. No Web MIDI (unsupported or permission denied): the section reads "MIDI not available — use the computer keyboard." Unplugged devices disappear from the list without an error.
@@ -411,6 +412,16 @@ Nothing above tone 96 (8372 Hz) is ever keyed. Every footage has exactly five bu
 - The drawing labels all five top-octave buses "F8"; the parts table has four F8 and one F8′. F8′ is placed on 2′ (D: its box alone carries a faint mark).
 
 **Bus signal:** `bus = A_S × Σ tone(t)` over the latched-down keys of the manual that map to this bus, with **A_S = 0.25 V** (D). The sum is linear (D). Where a folded key and an unfolded key select the same tone on the same bus (for example 1⅗′ on keys 46 and 58, both tone 85), the tone is counted twice. The bus is an ideal voltage source.
+
+**R-E4a Top filters** (D; the owner's choice, not the hardware). In the table above bus 5 of 5⅓′ (S21′) and of 2⅔′ (S10′) joins two tone groups of the chip and spans 20 tones, so its filter is wide and the tone gets audibly brighter from key 42 up. That is the setting **Original**, the default. **Gentle** keeps the two groups apart, each with its own fixed filter (R-E5) and input resistor:
+
+| Footage | Keys 42–54 | Keys 55–61 |
+| --- | --- | --- |
+| 5⅓′ | tones 60–72, F6\*, 200 k | tones 73–79, F7\*, 200 k |
+| 2⅔′ | tones 72–84, F7, 220 k | tones 85–91, F8′, 220 k |
+
+- The two bands replace the filtered bus 5 at the input of the footage summer, on both manuals. They therefore also reach the presets and the 2⅔′ percussion. The coupling corner of the summer (R-E6) is unchanged. All other keys and footages are unchanged.
+- A change crossfades linearly over 5 ms from the frame boundary at which it is applied. With the setting on Original and no crossfade running, the output is bit-identical to an engine without this rule.
 
 **R-E5 Fixed filters.** One per bus (S for every component value).
 
@@ -672,6 +683,7 @@ Other third-party components are allowed only under MIT, BSD, ISC, zlib, Apache-
 | Selector change with keys held | 1 ms crossfade; no click burst, no percussion trigger. |
 | Preset selected, then a drawbar moved | The field changes and sets EDITED; the sound does not change until DRAWBAR is selected. |
 | SLOW → FAST → SLOW within 1 s | Each rotor rate follows its own time constant from wherever it is; the low rotor barely moves. |
+| Top filters changed while sounding | Crossfades over 5 ms (R-E4a); no retrigger. |
 | Rotary output changed between Mono and Stereo while sounding | Takes effect at the next frame boundary; delay lines are not cleared. |
 | Mode Dual → Single with lower keys held | Lower keys are released; lower registration fields are kept. |
 | Mode Single → Dual with keys held from the lower receive channel | They stay on the upper manual until their note-offs, which release them there (R-M1). |
@@ -824,6 +836,9 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E4.1 | Each of the 61 keys, each footage alone | Bus captures | The tone and the bus of the R-E4 formula and table (a committed 61 × 9 golden table written out in the test data independently of `harp_table.h`); amplitude 0.25 V |
 | AC-E4.2 | 1′ only; then 1⅗′ only | 1′: keys 38 and 50; keys 49 and 61. 1⅗′: keys 46 and 58 separately, then together | 1′: tone 85 on bus 4 / tone 85 on bus 5; tone 96 on bus 4 / bus 5. 1⅗′: tone 85 on bus 5 each; twice the amplitude together |
 | AC-E4.3 | The harp table | Buses counted per fixed filter | 1, 3, 5, 8, 9, 7, 5, 4, 1, 1, 1 for F1 … F8, F8′, F9, F10; 45 in total, five per footage; 14 buses with 270 kΩ |
+| AC-E4.4 | Top filters Gentle; 5⅓′ alone, then 2⅔′ alone; each key 42–61 | Mixer output X measured against the tone | Fundamental and third harmonic up to 16 kHz equal the analytic chain of the R-E4a band ± 0.2 dB; at key 42 the third harmonic, relative to the fundamental, is at least 9 dB below Original |
+| AC-E4.5 | A chord on 5⅓′ and 2⅔′ held | Top filters switched to Gentle and back | Largest sample-to-sample step of X at most 1.25 × that without switching; after switching back X equals an unswitched render within 1e−12 V |
+| AC-E4.6 | Dual, Top filters Gentle against Original | (P) outputs captured for keys below 42 and for keys 42–61 | Below key 42 no footage changes (1e−15 V); from key 42 only 5⅓′ and 2⅔′ change; lower equals upper bit for bit |
 | AC-E5.1 | White noise or swept sines injected at each of the 45 buses, host rates 44.1, 48, 96 kHz | Response at the filter output | Within ± 0.5 dB of the analytic response of the R-E5 network from 20 Hz to 16 kHz, wherever the analytic response is within 60 dB of its maximum |
 | AC-E5.2 | 8′ only, drawbar 8, keys 13 … 24 one at a time | Level of the fundamental and of the third harmonic at the (P) output | Equal to the analytic value (square spectrum × filter × summer) ± 0.3 dB for every key |
 | AC-E6.1 | A 1 V sine injected at the fixed-filter output of each bus of each footage | (P) output | Gain R_f / R_in ± 0.1 dB at 10 kHz, inverted; first-order high-pass with −3 dB at the R-E6 corner of the footage ± 3 % |
@@ -883,7 +898,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-F7.1 | Standalone (`VTX3_STATE_DIR`) and web | A drawbar edit and a STORE, quit within 1 s / reload; a failed standalone write; IndexedDB disabled | The same state returns; the previous `state.bin` stays intact and the status line and status message show; the status message "Changes will not be saved in this browser." shows |
 | AC-F8.1 | Service overlay | High rotor slow rate typed 1.50, 9, abc; Reset; a trim change while CLEAN | 1.50; 2.00; reverted; 0.83; still CLEAN; values survive a restart |
 | AC-D1.1 | Every §4.7 field set to non-default values | `saveState` → `loadState` | All fields equal; expression is 127 |
-| AC-D1.2 | Blobs with bad CRC, bad magic, truncated, version 0; a newer-version blob; a zero-length blob | Loaded | First-run state and the notice; version-1 prefix loaded, no notice; first-run state, no notice |
+| AC-D1.2 | Blobs with bad CRC, bad magic, truncated, version 0; a newer-version blob; a version-1 blob; a zero-length blob | Loaded | First-run state and the notice; the known fields loaded, no notice; every field loaded and Top filters on Original; first-run state, no notice |
 | AC-D4.1 | Empty storage | Start | The R-D4 state including the §4.2 and §4.4 defaults and default trims |
 | AC-D5.1 | A `.vtx3` and a `.vtx3bank` written by VTX-3; files with `"vtx3": 2`, a missing key, 8 drawbars, a float, a drawbar value 9, a 20-character name, an extra key; a file of 1 MiB + 1 | Import then export; import | Byte-identical and in the §4.5 layout; rejected ×5 with the notice, name truncated to 12, extra key ignored; rejected |
 | AC-D5.2 | Panel-state names `GOSPEL 1`, empty, `___`, `con` | Export registration | `GOSPEL 1.vtx3`, `registration.vtx3`, `registration.vtx3`, `con_.vtx3` |

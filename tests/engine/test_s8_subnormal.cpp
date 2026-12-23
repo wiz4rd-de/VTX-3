@@ -60,7 +60,7 @@ std::vector<Scenario> scenarios() {
                 {Param::U6, 3}, {Param::U7, 2}, {Param::U8, 2}, {Param::U9, 1}, {Param::L2, 4}, {Param::L3, 8},
                 {Param::L4, 8}, {Param::L5, 3}, {Param::P4, 1}, {Param::P3, 1}, {Param::PD, 30}, {Param::KC, 127},
                 {Param::OD, 60}, {Param::BA, 90}, {Param::TR, 40}, {Param::RO, 1}, {Param::RF, 1},
-                {Param::RotaryOutput, 1}},
+                {Param::RotaryOutput, 1}, {Param::TopFilters, 1}},
        true},
       // The bypass paths: Single, tone flat, OD 0, rotary off.
       {"plain", {{Param::U3, 8}, {Param::U4, 8}, {Param::U9, 4}, {Param::P4, 1}, {Param::KC, 60}}, false},

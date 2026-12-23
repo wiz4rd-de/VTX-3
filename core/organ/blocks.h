@@ -56,6 +56,7 @@ struct EngineParams {
   void set(Param p, int x) { v[index(p)] = static_cast<int16_t>(x); }
   bool dual() const { return get(Param::Mode) == 1; }
   bool stereo() const { return get(Param::RotaryOutput) == 1; }
+  bool gentleTop() const { return get(Param::TopFilters) == 1; }
   // Drawbar position of footage f (0..8) on manual m.
   int drawbar(int manual, int footage) const {
     return get(manual == 0 ? upperDrawbar(footage) : lowerDrawbar(footage));
