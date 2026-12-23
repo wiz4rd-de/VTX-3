@@ -18,16 +18,11 @@
 #
 # The container gets a copy of the working tree (tracked and untracked files, no ignored ones, so no host
 # build directories). AudioPluginsCore, JUCE and Catch2 are fetched inside the container. The image is
-# ubuntu:24.04 pinned by digest with the README's packages, clang, curl and unzip (tools/run_pluginval.sh)
-# and Node.js from nodejs.org (pinned version and SHA-256); it is tagged vtx3-linux-check:<hash of its
-# definition> and reused. Nothing is written to the host except the log.
+# docker/Dockerfile (tools/docker-image.sh), shared with tools/docker-build.sh, which builds the plugins for use
+# on a Linux host. Nothing is written to the host except the log.
 #
 # Inside the container this script runs itself with --inside.
 set -euo pipefail
-
-UBUNTU_IMAGE="ubuntu:24.04@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852"
-NODE_VERSION="22.23.4"
-NODE_SHA256="1805bcd35e6815559bd2eb97db438d3fdb0eb3a5e6a977b7c1badca76337e9ce"  # node-v22.23.4-linux-x64.tar.xz
 
 # ------------------------------------------------------------------------------------------------------------
 # Inside the container (/src is the copy of the repository).
@@ -114,32 +109,8 @@ if [ "${STEPS[0]}" = all ]; then STEPS=(core core-clang plugin); fi
 for step in "${STEPS[@]}"; do
   case "$step" in core | core-clang | plugin) ;; *) echo "linux-docker-check: unknown step $step" >&2; exit 2 ;; esac
 done
-command -v docker > /dev/null || { echo "linux-docker-check: docker not found" >&2; exit 2; }
 
-DOCKERFILE="$(cat << EOF
-FROM $UBUNTU_IMAGE
-ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install -y --no-install-recommends \\
-      build-essential pkg-config cmake ninja-build git python3 \\
-      libasound2-dev libfreetype-dev libfontconfig1-dev \\
-      libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev \\
-      libgtk-3-dev libwebkit2gtk-4.1-dev xvfb xauth \\
-      clang curl unzip ca-certificates xz-utils \\
-    && rm -rf /var/lib/apt/lists/*
-RUN curl -fsSL -o /tmp/node.tar.xz https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-linux-x64.tar.xz \\
-    && echo "$NODE_SHA256  /tmp/node.tar.xz" | sha256sum -c - \\
-    && tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 \\
-    && rm /tmp/node.tar.xz
-RUN mkdir -p /src
-WORKDIR /src
-EOF
-)"
-if command -v sha256sum > /dev/null; then hash_cmd=(sha256sum); else hash_cmd=(shasum -a 256); fi
-IMAGE="vtx3-linux-check:$(printf '%s\n%s\n' "$PLATFORM" "$DOCKERFILE" | "${hash_cmd[@]}" | cut -c1-12)"
-if ! docker image inspect "$IMAGE" > /dev/null 2>&1; then
-  echo "linux-docker-check: building $IMAGE ($PLATFORM)"
-  printf '%s\n' "$DOCKERFILE" | docker build --platform "$PLATFORM" -t "$IMAGE" -
-fi
+IMAGE="$("$ROOT/tools/docker-image.sh" "$PLATFORM")"
 
 # The file list: tracked and untracked files of the working tree, without ignored files.
 LIST="$(mktemp)"

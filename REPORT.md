@@ -474,7 +474,7 @@ The full text of each entry is in `DECISIONS.md`.
 - Linux link fix: `core/CMakeLists.txt` sets `POSITION_INDEPENDENT_CODE ON` on `vtx3_core` and `vtx3_core_test` for native builds (PIE core broke `VTX-3.so`); goldens and hashes unchanged. §9.2, AC-B1, AC-PL1.
 - The README Ubuntu package list gains `curl` and `unzip` for `tools/run_pluginval.sh`; the GitHub runner images have both, so `ci.yml` is unchanged. §15.1.
 - Web-only files (`vtx3-core.*`, `vtx3-web*.js`, `*.wasm`, `*.wasm.map`) are excluded from the desktop bundle by a regex passed to `pack_ui.cmake`; the AC-SC3 plugin test checks this. §9.4, §15.2.
-- Two harmless GCC 13 warnings remain: `-Wtype-limits` in `core/organ/probe.cpp` and `-Wredundant-decls` for `createPluginFilter` in `plugin/src/StandaloneApp.cpp`; clang reports neither.
+- One harmless GCC 13 warning remains in first-party code: `-Wtype-limits` in `core/organ/probe.cpp` (test build only); clang does not report it.
 
 
 #### Spec conflicts

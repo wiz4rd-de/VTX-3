@@ -38,8 +38,9 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
     Catch2 v3.16.1 (this section).
   - emsdk / emcc 6.0.13, emsdk tag commit `35659964bc2762fffec0d257997fb61475f765b7` (this section; "Web build";
     "Workflows").
-  - Node.js 22.23.4 in CI and in `tools/linux-docker-check.sh` (nodejs.org `node-v22.23.4-linux-x64.tar.xz`,
-    SHA-256 `1805bcd35e6815559bd2eb97db438d3fdb0eb3a5e6a977b7c1badca76337e9ce`); Node >= 22.12 for local
+  - Node.js 22.23.4 in CI and in `docker/Dockerfile` (nodejs.org `node-v22.23.4-linux-x64.tar.xz`,
+    SHA-256 `1805bcd35e6815559bd2eb97db438d3fdb0eb3a5e6a977b7c1badca76337e9ce`; `-linux-arm64.tar.xz`,
+    SHA-256 `6287aa46b6c375d816e63ae66d024fbbfd70404825aabdfdf898a970871d2f4b`); Node >= 22.12 for local
     builds ("Workflows").
   - npm, exact (`package-lock.json`): svelte 5.57.3 (runtime), vite 8.3.7, @sveltejs/vite-plugin-svelte 7.3.1,
     vitest 5.1.0, svelte-check 4.7.8, typescript 6.0.3, @tsconfig/svelte 5.0.8, @types/node 22.20.5,
@@ -53,7 +54,7 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
     `windows-2022`, `ubuntu-24.04` (GitHub images, not pinnable by digest).
   - Docker: `ubuntu:24.04@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852` (the
     multi-platform index; its `linux/amd64` manifest is
-    `sha256:78d4744ead1f5b19b04d0df558ab182a5300903900755e515b2ca4d10eb2044d`) in `tools/linux-docker-check.sh`;
+    `sha256:78d4744ead1f5b19b04d0df558ab182a5300903900755e515b2ca4d10eb2044d`) in `docker/Dockerfile`;
     `mcr.microsoft.com/playwright:v1.65.0-noble@sha256:6e3fb709361521eb27161606e6da6d2674e5e89fa16516cb37d6fdd91372273d`
     (index; `linux/amd64` manifest `sha256:bc4fbb329a25287ed23e9216c97063646abdd1bf2da669a9895fa3e2078b2302`) in
     `tests/e2e/linux-docker.sh` ("Web build", "Linux run in Docker (macOS)").
@@ -1135,8 +1136,14 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   the README's packages plus clang, curl, unzip and Node 22.23.4 (nodejs.org, SHA-256 pinned). Steps: `core`
   (GCC), `core-clang`, `plugin` (plugin build, plugin ctest and pluginval VST3 under `xvfb-run -a`). The copy is
   indexed with `git add` and JUCE as a gitlink, because the licence and branding checks read `git ls-files`.
+  The image is `docker/Dockerfile`, built and tagged by `tools/docker-image.sh`.
   No benchmark runs there: numbers under emulation say nothing about a runner. Spec: KICKOFF "Operating systems
   you are not running on", AC-B1, AC-E1.3, AC-PL1.
+- **Plugin builds in Docker for Linux hosts: `tools/docker-build.sh`** (README "Linux: build in Docker"). It uses the
+  same image but keeps its output: the repository is bind-mounted and the container runs as the host user, as in
+  AudioPluginsTemplate's `scripts/docker-build.sh`. A build directory (`build-docker/`) and `node_modules` of its
+  own keep it apart from native builds. The container's `COPY_PLUGIN_AFTER_BUILD` install is lost with the
+  container, so the script installs the VST3 into the host's `~/.vst3` itself. Spec: §9.3, §15.1.
 - **Portability fix (Linux): the release core is position independent.** The first Linux plugin build failed
   to link the VST3 (`VTX-3.so`): `libvtx3_core.a` was compiled as PIE (Ubuntu's GCC default), and a shared object
   cannot use its PC-relative references to default-visibility symbols ("relocation R_X86_64_PC32 ... recompile
@@ -1152,10 +1159,10 @@ every retuned (D) constant. Each entry: **what**, **why**, **spec section**. App
   plugin built after a web build embedded them. `plugin/CMakeLists.txt` passes a regular expression for them
   (root-level `vtx3-core.*`, `vtx3-web*.js`, `*.wasm`, `*.wasm.map`) to `pack_ui.cmake`, which leaves them out;
   the AC-SC3 plugin test checks that none of them is served. Spec: §9.4 (desktop UI loading), §15.2.
-- Two GCC 13 warnings remain in first-party code, both harmless: `-Wtype-limits` in `core/organ/probe.cpp`
-  (a defensive `>= 0` on an enum with an unsigned underlying type, test build only) and `-Wredundant-decls` for
-  the `createPluginFilter` declaration in `plugin/src/StandaloneApp.cpp`, which JUCE's header repeats. Clang
-  reports neither.
+- One GCC 13 warning remains in first-party code, harmless: `-Wtype-limits` in `core/organ/probe.cpp` (a defensive
+  `>= 0` on an enum with an unsigned underlying type, test build only). GCC also reports `-Wdangling-reference` in
+  JUCE's `juce_LookAndFeel_V2.cpp`, a false positive (the reference points into the message box options, not into
+  the temporary `Span`); JUCE stays unmodified. Clang does not report the first.
 
 ## Spec conflicts
 
